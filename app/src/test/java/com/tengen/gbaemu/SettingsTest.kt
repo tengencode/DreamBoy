@@ -112,6 +112,24 @@ class SettingsTest {
     }
 
     @Test
+    fun turboSettingsRoundTripWithDefaults() { // 18
+        val empty = Settings.load(MemoryStore()) // also a 1.3.0 file: turbo 15 a second, no touch buttons
+        assertEquals(2, empty.turboFrames)
+        assertEquals(false, empty.touchTurbo)
+        val store = MemoryStore()
+        for (s in listOf(Settings(turboFrames = 3, touchTurbo = true), Settings(turboFrames = 1))) {
+            s.save(store)
+            assertEquals(s, Settings.load(store))
+        }
+        store.put("turbo_frames", 9)
+        assertEquals(2, Settings.load(store).turboFrames)
+        store.put("turbo_frames", 0)
+        assertEquals(2, Settings.load(store).turboFrames)
+        assertEquals(listOf(3, 2, 1), Settings.TURBO_FRAMES)
+        assertEquals(listOf("10 a second", "15 a second", "30 a second"), Settings.TURBO_NAMES)
+    }
+
+    @Test
     fun aSettingsFileFrom130GetsTheNewDefaults() {
         val store = MemoryStore()
         store.put("size", Settings.SIZE_INTEGER) // 1.3.0 knew neither colour_fix nor screen_filter

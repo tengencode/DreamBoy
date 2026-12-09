@@ -53,11 +53,29 @@ class KeyMapTest {
 
     @Test
     fun theControlsTableCoversEveryButtonOnceWithNames() {
-        assertEquals(4095, KeyMap.bindings.sumOf { it.bit }) // every bit exactly once: 10 GBA buttons, fast-forward, rewind
-        assertEquals(12, KeyMap.bindings.size)
+        // every bit exactly once: 10 GBA buttons, fast-forward, rewind, Turbo A and Turbo B (18)
+        assertEquals(16383, KeyMap.bindings.sumOf { it.bit })
+        assertEquals(14, KeyMap.bindings.size)
         for (b in KeyMap.bindings) {
-            assertTrue(b.button, b.keyboard.isNotEmpty() && b.gamepad.isNotEmpty())
+            val turbo = b.bit == KeyMap.TURBO_A || b.bit == KeyMap.TURBO_B // unbound by default
+            assertTrue(b.button, turbo || (b.keyboard.isNotEmpty() && b.gamepad.isNotEmpty()))
             for (code in b.keyboard.keys + b.gamepad.keys) assertTrue(b.button, KeyMap.bitFor(code) == b.bit)
+        }
+    }
+
+    @Test
+    fun aBoundTurboKeyGivesItsBit() { // 18
+        assertEquals(listOf("A", "B", "Turbo A", "Turbo B"), KeyMap.bindings.take(4).map { it.button })
+        val k = KeyBindings(MemoryStore())
+        try {
+            k.assign(KeyMap.TURBO_A, KeyBindings.KEYBOARD, KeyEvent.KEYCODE_C)
+            k.assign(KeyMap.TURBO_B, KeyBindings.CONTROLLER, KeyEvent.KEYCODE_BUTTON_Y)
+            k.use()
+            assertEquals(KeyMap.TURBO_A, KeyMap.bitFor(KeyEvent.KEYCODE_C))
+            assertEquals(KeyMap.TURBO_B, KeyMap.bitFor(KeyEvent.KEYCODE_BUTTON_Y))
+            assertEquals(KeyMap.TURBO_A or KeyMap.A, KeyMap.update(KeyMap.A, KeyEvent.KEYCODE_C, true))
+        } finally {
+            KeyBindings(MemoryStore()).use()
         }
     }
 

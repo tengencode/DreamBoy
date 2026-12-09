@@ -237,6 +237,13 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         SwitchRow("Buzz", s.buzz, { onChange(s.copy(buzz = it)) },
                             help = "Follows the phone's own touch-vibration setting.")
                         }
+                        Group { // Turbo (18): the speed is here because the touch buttons are where most players meet it
+                        SwitchRow("Turbo buttons", s.touchTurbo, { onChange(s.copy(touchTurbo = it)) },
+                            help = "Adds Turbo A and Turbo B to the built-in touch layouts. Not on imported skins.")
+                        ChoiceRow("Turbo speed", Settings.TURBO_NAMES, Settings.TURBO_FRAMES.indexOf(s.turboFrames),
+                            { onChange(s.copy(turboFrames = Settings.TURBO_FRAMES[it])) },
+                            help = "Presses a second while held, also for Turbo keys on a keyboard or controller.")
+                        }
                         Group {
                         val own = "This skin sets its own layout"
                         val edit = "Move and size every button and the game picture"
@@ -582,7 +589,7 @@ fun ChoiceDialog(title: String, options: List<String>, selected: Int, onPick: (I
     )
 }
 
-/** Each GBA button (and fast-forward, rewind) with its keyboard key and controller button; a tap waits for the new one. */
+/** Each GBA button (and fast-forward, rewind, Turbo A and B) with its keyboard key and controller button; a tap waits for the new one. */
 @Composable
 private fun KeyTable(keys: KeyBindings, keysChanged: Int, onPickKey: (Int, Int) -> Unit, onReset: () -> Unit) {
     val rows = remember(keysChanged) {

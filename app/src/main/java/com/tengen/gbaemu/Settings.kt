@@ -30,6 +30,9 @@ data class Settings(
     val greyLook: Int = Looks.AUTO, // grey Game Boy games' colours (17c): Looks.AUTO or a look's number
     val colourFix: Boolean = true, // GBA and Game Boy Color games in their screens' own colours (18)
     val filter: Int = NativeBridge.FILTER_NONE, // the screen filter (18): NativeBridge.FILTER_*
+    // Turbo A and Turbo B (18): frames on (= frames off) per press, one of [TURBO_FRAMES]; their touch buttons.
+    val turboFrames: Int = 2,
+    val touchTurbo: Boolean = false,
 ) {
     /** AAudio's own buffer, in bursts. */
     val soundBursts: Int get() = when (delay) {
@@ -80,6 +83,8 @@ data class Settings(
         store.put("grey_look", greyLook)
         store.put("colour_fix", flag(colourFix))
         store.put("screen_filter", filter)
+        store.put("turbo_frames", turboFrames)
+        store.put("touch_turbo", flag(touchTurbo))
     }
 
     companion object {
@@ -105,6 +110,8 @@ data class Settings(
         val LOOK_NAMES = listOf("Normal", "Faint", "Strong")
         val SPEEDS = listOf(2, 4, 8, NativeBridge.FF_MAX)
         val FILTER_NAMES = listOf("None", "LCD grid", "Scanlines")
+        val TURBO_FRAMES = listOf(3, 2, 1) // frames on (= off): about 10, 15, 30 presses a second at 60 frames
+        val TURBO_NAMES = listOf("10 a second", "15 a second", "30 a second")
 
         /** The shader's colour correction for a game of [console]: its own screen's, none for grey games or when [on] is off. */
         fun colourMode(on: Boolean, console: Console?): Int = when {
@@ -139,6 +146,8 @@ data class Settings(
                 greyLook = store.get("grey_look")?.takeIf(Looks::valid) ?: d.greyLook,
                 colourFix = bool(store, "colour_fix", d.colourFix),
                 filter = choice(store, "screen_filter", FILTER_NAMES.indices, d.filter),
+                turboFrames = choice(store, "turbo_frames", 1..3, d.turboFrames),
+                touchTurbo = bool(store, "touch_turbo", d.touchTurbo),
             )
         }
 

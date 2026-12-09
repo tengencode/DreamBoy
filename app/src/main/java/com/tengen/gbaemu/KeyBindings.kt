@@ -37,7 +37,7 @@ class KeyBindings(private val store: IntStore) {
 
     private fun default(bit: Int, device: Int): Int {
         val b = KeyMap.bindings.first { it.bit == bit }
-        return (if (device == KEYBOARD) b.keyboard else b.gamepad).keys.first()
+        return (if (device == KEYBOARD) b.keyboard else b.gamepad).keys.firstOrNull() ?: NONE
     }
 
     companion object {

@@ -88,6 +88,44 @@ class ScreensTest {
     }
 
     @Test
+    fun theTouchPageHasTheTurboGroup() { // 18
+        val s = mutableStateOf(Settings())
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.TOUCH, s.value, KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = { s.value = it }, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {})
+            }
+        }
+        compose.onNodeWithText("Adds Turbo A and Turbo B to the built-in touch layouts. Not on imported skins.").performScrollTo()
+        compose.onNodeWithText("Turbo buttons").performScrollTo().performClick()
+        assertEquals(true, s.value.touchTurbo)
+        compose.onNodeWithText("Presses a second while held, also for Turbo keys on a keyboard or controller.").performScrollTo()
+        compose.onNodeWithText("30 a second").performScrollTo().performClick()
+        assertEquals(1, s.value.turboFrames)
+        compose.onNodeWithText("10 a second").performScrollTo().performClick()
+        assertEquals(Settings(touchTurbo = true, turboFrames = 3), s.value)
+    }
+
+    @Test
+    fun theKeyTableListsTurboAAndB() { // 18
+        val picked = ArrayList<Pair<Int, Int>>()
+        val keys = KeyBindings(MemoryStore()).apply { assign(KeyMap.TURBO_B, KeyBindings.CONTROLLER, android.view.KeyEvent.KEYCODE_BUTTON_Y) }
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.KEYS, Settings(), keys, 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { bit, device -> picked += bit to device }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {})
+            }
+        }
+        compose.onNodeWithText("Turbo A").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Turbo B").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Button Y").performScrollTo().performClick()
+        assertEquals(listOf(KeyMap.TURBO_B to KeyBindings.CONTROLLER), picked)
+        compose.onAllNodesWithText("—").assertCountEquals(3) // Turbo A on both, Turbo B's keyboard key: unbound
+    }
+
+    @Test
     fun thePictureSummaryNamesAFilterOnlyWhenOneIsOn() {
         val s = mutableStateOf(Settings())
         compose.setContent {

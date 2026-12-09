@@ -1002,6 +1002,7 @@ class MainActivity : ComponentActivity() {
         // thread only gets a window when the view's surface is created (the old one kept the last frame).
         session++
         sendCheats() // after the ROM, its save file and the automatic state: before the first frame
+        NativeBridge.setTurbo(settings.turboFrames) // each game's emulator starts at the default speed
         NativeBridge.start()
         playing = true
         applyPicture()
@@ -1488,6 +1489,7 @@ class MainActivity : ComponentActivity() {
         applyBackground(s)
         NativeBridge.setSound(s.sound, s.soundBursts)
         NativeBridge.setRewindBudget(s.rewindBudget)
+        NativeBridge.setTurbo(s.turboFrames)
         NativeBridge.raSetHardcore(s.hardcore)
         raPopups.leaderboardNotes = s.leaderboardNotes
         raView = raPopups.view()

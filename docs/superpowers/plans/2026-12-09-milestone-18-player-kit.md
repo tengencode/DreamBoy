@@ -93,7 +93,7 @@ small pure-C piece on the emulation thread.
    Task 1 ✅ (`aHugeTargetIsRefusedBeforeAllocating`, `ipsCannotPassTheCap`, `bpsCopyOutsideIsRefused`,
    `anEndlessNumberIsRefused`).
 3. **A 1.3.0 settings file:** colour correction on, filter None, turbo speed 15, turbo touch buttons off, Turbo keys
-   unbound and every old binding unchanged → Tasks 6, 8 (`aSettingsFileFrom130GetsTheNewDefaults`,
+   unbound and every old binding unchanged → Tasks 6, 8 ✅ (`aSettingsFileFrom130GetsTheNewDefaults`,
    `oldBindingsStayAndTurboIsUnbound`).
 4. **Grey Game Boy games and correction:** a grey game is never corrected, also when the setting is on, and a Game Boy
    game that runs as Game Boy Color is corrected as one → Task 6 (`colourModeFollowsTheConsole`).
@@ -394,19 +394,19 @@ and stop), `Licences.kt`, `app/build.gradle.kts` (the licence copy), `third_part
   an empty map). The key table shows them like any row.
 - `Settings.turboFrames: Int = 2` (key `turbo_frames`, valid 1..3), `Settings.touchTurbo: Boolean = false` (key
   `touch_turbo`), `TURBO_NAMES` for frames 3, 2, 1 = "10 a second", "15 a second", "30 a second".
-- Touch buttons page, a group "Turbo": switch "Turbo buttons" (help: "Adds Turbo A and Turbo B to the built-in
+- Touch buttons page, a group "Turbo" (built without a heading: `DESIGN.md`'s groups carry none; its rows name it): switch "Turbo buttons" (help: "Adds Turbo A and Turbo B to the built-in
   touch layouts. Not on imported skins.") and choice "Turbo speed" (help: "Presses a second while held, also for
   Turbo keys on a keyboard or controller."). Task 9 makes the switch draw the buttons.
 
-- [ ] **Step 1:** Failing tests. `KeyBindingsTest`: `oldBindingsStayAndTurboIsUnbound` (a store from 1.3.0 → every old
+- [x] **Step 1:** Failing tests. `KeyBindingsTest`: `oldBindingsStayAndTurboIsUnbound` (a store from 1.3.0 → every old
   key as before, Turbo A / B `NONE`), `turboCanBeBoundAndTakesTheKeyFromAnother`. `KeyMapTest`:
   `aBoundTurboKeyGivesItsBit`. `SettingsTest`: `turboSettingsRoundTripWithDefaults` (empty store → 2, false;
   `turbo_frames = 9` → 2). `ScreensTest`: `theTouchPageHasTheTurboGroup`, `theKeyTableListsTurboAAndB`.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: bind Turbo A to a keyboard key,
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: bind Turbo A to a keyboard key,
   hold it in a game, see the repeat (the app's debug key log or the game).
-- [ ] **Step 5:** Commit `app: Turbo A and Turbo B keys and the turbo settings`.
+- [x] **Step 5:** Commit `app: Turbo A and Turbo B keys and the turbo settings`.
 
 ### Task 9: Turbo touch buttons
 
