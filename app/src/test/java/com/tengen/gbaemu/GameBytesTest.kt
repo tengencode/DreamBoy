@@ -1,0 +1,154 @@
+package com.tengen.gbaemu
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/** Reading a list entry's bytes: a plain game as before, a patch cartridge as its original with the patch applied. */
+class GameBytesTest {
+    /** A made-up 32 KiB Game Boy ROM with a valid header (so [Console.of] knows it by its content). */
+    private fun gbRom(fill: Int = 0) = ByteArray(0x8000) { (it * 7 + fill).toByte() }.also { rom ->
+        for (i in 0x134..0x14F) rom[i] = 0
+        "TEST".toByteArray().copyInto(rom, 0x134)
+        var sum = 0
+        for (i in 0x134..0x14C) sum = sum - rom[i] - 1
+        rom[0x14D] = sum.toByte()
+    }
+
+    private fun bytes(vararg parts: ByteArray) = ByteArrayOutputStream().apply { parts.forEach { write(it) } }.toByteArray()
+    private fun crc(b: ByteArray) = CRC32().apply { update(b) }.value
+    private fun le32(v: Long) = ByteArray(4) { (v shr (8 * it)).toByte() }
+
+    /** An IPS writing [value] at [offset]. */
+    private fun ips(offset: Int, value: Int) = bytes("PATCH".toByteArray(),
+        byteArrayOf((offset shr 16).toByte(), (offset shr 8).toByte(), offset.toByte(), 0, 1, value.toByte()), "EOF".toByteArray())
+
+    private fun varint(n: Long): ByteArray {
+        val out = ByteArrayOutputStream()
+        var v = n
+        while (true) {
+            val x = (v and 0x7F).toInt()
+            v = v shr 7
+            if (v == 0L) { out.write(0x80 or x); break }
+            out.write(x)
+            v--
+        }
+        return out.toByteArray()
+    }
+
+    /** A UPS from [source] to [target] (same size): one XOR run from the start, then the footer. */
+    private fun ups(source: ByteArray, target: ByteArray): ByteArray {
+        val xor = ByteArray(source.size) { (source[it].toInt() xor target[it].toInt()).toByte() }
+        val first = xor.indexOfFirst { it != 0.toByte() }
+        val last = xor.indexOfLast { it != 0.toByte() }
+        val body = bytes("UPS1".toByteArray(), varint(source.size.toLong()), varint(target.size.toLong()),
+            varint(first.toLong()), xor.copyOfRange(first, last + 1), byteArrayOf(0), le32(crc(source)), le32(crc(target)))
+        return bytes(body, le32(crc(body)))
+    }
+
+    private fun zip(name: String, data: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            z.putNextEntry(ZipEntry(name))
+            z.write(data)
+            z.closeEntry()
+        }
+        return out.toByteArray()
+    }
+
+    private val rom = gbRom()
+    private val id = GameId.of(rom)
+    private val game = GameEntry("docs/Game.gb", "content://tree/Game.gb", "Game", id = id, console = Console.GB)
+    private fun cart(kind: PatchKind, original: String = id) =
+        GameEntry("docs/Game${kind.ending}", "content://tree/Game${kind.ending}", "Game", patch = kind, original = original)
+
+    /** An opener over made-up files: uri -> bytes. */
+    private fun opener(vararg files: Pair<String, ByteArray>): (String) -> ByteArrayInputStream? {
+        val map = files.toMap()
+        return { uri -> map[uri]?.let(::ByteArrayInputStream) }
+    }
+
+    private fun noOriginal(block: () -> Any?): PatchMatch.State {
+        try {
+            block()
+        } catch (e: GameBytes.NoOriginal) {
+            return e.state
+        }
+        fail("no NoOriginal")
+        error("unreachable")
+    }
+
+    @Test
+    fun aPlainGameIsReadAsBefore() {
+        val read = GameBytes.read(game, listOf(game), opener(game.uri to rom))
+        assertArrayEquals(rom, read.bytes)
+        assertEquals(Console.GB, Console.of(read.bytes, read.nameHint))
+    }
+
+    @Test
+    fun aPatchCartridgeOpensPatched() {
+        val ips = cart(PatchKind.IPS)
+        val read = GameBytes.read(ips, listOf(game, ips), opener(game.uri to rom, ips.uri to ips(0x7FF0, 0x5A)))
+        val expected = rom.copyOf().also { it[0x7FF0] = 0x5A }
+        assertArrayEquals(expected, read.bytes)
+        assertNotEquals(id, GameId.of(read.bytes))
+        assertEquals(Console.GB, Console.of(read.bytes, read.nameHint))
+    }
+
+    @Test
+    fun theOriginalIsUntouched() {
+        val ips = cart(PatchKind.IPS)
+        val file = rom.copyOf()
+        GameBytes.read(ips, listOf(game, ips), opener(game.uri to file, ips.uri to ips(0x7FF0, 0x5A)))
+        assertArrayEquals(rom, file)
+    }
+
+    @Test
+    fun aPatchedGameHasItsOwnId() {
+        val ips = cart(PatchKind.IPS)
+        val patched = GameBytes.read(ips, listOf(game, ips), opener(game.uri to rom, ips.uri to ips(0x7FF0, 0x5A))).bytes
+        val dir = File("files")
+        assertNotEquals(SaveFiles.file(dir, id).name, SaveFiles.file(dir, GameId.of(patched)).name)
+    }
+
+    @Test
+    fun aZippedOriginalWorks() {
+        val zipped = game.copy(key = "docs/Game.zip", uri = "content://tree/Game.zip", console = null)
+        val ips = cart(PatchKind.IPS)
+        val read = GameBytes.read(ips, listOf(zipped, ips),
+            opener(zipped.uri to zip("Game (World).gb", rom), ips.uri to ips(0x7FF0, 0x5A)))
+        assertEquals(0x5A.toByte(), read.bytes[0x7FF0])
+        assertEquals("Game (World).gb", read.nameHint)
+        // a plain zipped game gives its inner name as the hint, too
+        assertEquals("Game (World).gb", GameBytes.read(zipped, listOf(zipped), opener(zipped.uri to zip("Game (World).gb", rom))).nameHint)
+    }
+
+    @Test
+    fun withoutItsOriginalItSaysWhy() {
+        val ups = cart(PatchKind.UPS, original = "12345678") // a game not in the list
+        val files = opener(game.uri to rom, ups.uri to ups(rom, gbRom(fill = 1)))
+        assertEquals(PatchMatch.State.Missing, noOriginal { GameBytes.read(ups, listOf(game, ups), files) })
+        val ips = cart(PatchKind.IPS, original = "") // asked once, not answered yet
+        assertEquals(PatchMatch.State.PickOriginal, noOriginal { GameBytes.read(ips, listOf(game, ips), files) })
+    }
+
+    @Test
+    fun aWrongUpsIsRefused() {
+        val other = gbRom(fill = 3) // made for another version of the game
+        val ups = cart(PatchKind.UPS)
+        try {
+            GameBytes.read(ups, listOf(game, ups), opener(game.uri to rom, ups.uri to ups(other, gbRom(fill = 1))))
+            fail("not refused")
+        } catch (e: Patch.Refused) {
+            assertEquals(Patch.Reason.WRONG_GAME, e.reason)
+        }
+    }
+}

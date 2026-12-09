@@ -1,0 +1,34 @@
+package com.tengen.gbaemu
+
+import java.io.IOException
+import java.io.InputStream
+
+/**
+ * A list entry's bytes: a plain game as [RomFile] reads it, or a patch cartridge as its original with the patch
+ * applied in memory (the original's file is only read). Pure: opening a uri is passed in.
+ */
+object GameBytes {
+    /** The bytes, and a file name [Console.of] can fall back on: the zip's inner name, else `x.<console>`. */
+    class Read(val bytes: ByteArray, val nameHint: String?)
+
+    /** A patch cartridge whose original is not known ([PatchMatch.State.PickOriginal]) or not in the list ([PatchMatch.State.Missing]). */
+    class NoOriginal(val state: PatchMatch.State) : Exception(state::class.simpleName)
+
+    /** Throws [RomFile.NotAGame], [Patch.Refused], [NoOriginal], or an IOException if a file can't be read. */
+    fun read(entry: GameEntry, games: List<GameEntry>, open: (uri: String) -> InputStream?): Read {
+        val kind = entry.patch ?: return plain(entry, open)
+        val state = PatchMatch.state(entry, games)
+        val original = (state as? PatchMatch.State.Ready)?.original ?: throw NoOriginal(state)
+        val patch = stream(entry, open).use(RomFile::readPatch).bytes
+        val source = plain(original, open)
+        return Read(Patch.apply(source.bytes, patch, kind), source.nameHint)
+    }
+
+    private fun plain(entry: GameEntry, open: (String) -> InputStream?): Read {
+        val named = stream(entry, open).use(RomFile::readNamed)
+        // a game nothing is known about is tried as a GBA game, as before there were others
+        return Read(named.bytes, named.zipName ?: "x." + (entry.console ?: Console.GBA).name.lowercase())
+    }
+
+    private fun stream(entry: GameEntry, open: (String) -> InputStream?) = open(entry.uri) ?: throw IOException("can't open ${entry.uri}")
+}

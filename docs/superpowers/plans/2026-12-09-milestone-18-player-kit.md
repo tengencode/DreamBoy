@@ -222,17 +222,24 @@ small pure-C piece on the emulation thread.
   replaces the list and is saved as today's ids are. (`library` gains `fun replace(games: List<GameEntry>)` if no
   existing call fits.)
 
-- [ ] **Step 1:** Failing tests in `GameBytesTest` (a made-up 32 KiB Game Boy ROM with a valid header built in the
+- [x] **Step 1:** Failing tests in `GameBytesTest` (a made-up 32 KiB Game Boy ROM with a valid header built in the
   test, and an in-memory opener): `aPlainGameIsReadAsBefore`; `aPatchCartridgeOpensPatched` (an IPS that changes one
   byte at `0x7FF0` → the patched bytes; `GameId.of` differs from the original's); `theOriginalIsUntouched` (the
   opener's array equals its copy after); `aPatchedGameHasItsOwnId` (the save file name `<id>.sav` differs from the
   original's); `aZippedOriginalWorks`; `withoutItsOriginalItSaysWhy` (`NoOriginal(Missing)` and
   `NoOriginal(PickOriginal)`); `aWrongUpsIsRefused` (`Patch.Refused(WRONG_GAME)`).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
-- [ ] **Step 3:** Implement `GameBytes`, then the `MainActivity` changes listed above.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest` passes; `bash tools/dev.sh androidtest` passes (nothing on-device
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
+- [x] **Step 3:** Implement `GameBytes`, then the `MainActivity` changes listed above.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest` passes; `bash tools/dev.sh androidtest` passes (nothing on-device
   changed meaning; `LibraryDeviceTest` included).
-- [ ] **Step 5:** Commit `app: a patch cartridge opens its original with the patch applied`.
+- [x] **Step 5:** Commit `app: a patch cartridge opens its original with the patch applied`.
+
+  *Done 2026-12-09 (as built):* `GameBytes.Read.nameHint` is never null — the zip's inner name, else
+  `"x." + (entry.console ?: GBA)` — so a game nothing is known about is still tried as a GBA game, as before; `open`'s
+  null-console branch (`NOT_A_GAME`) stays as a guard. `refreshLibrary` runs `PatchMatch.fill` in a second background
+  pass (`fillPatches`) started after the merge on the UI thread (only when the list holds a patch cartridge), and
+  writes back only ids and originals that are still empty, by key — no `library.replace` was needed. Until Task 4,
+  `open` shows `Patch.Refused`'s reason name or `NoOriginal`'s state name (`PickOriginal` / `Missing`) as the message.
 
 ### Task 4: The patch screens
 

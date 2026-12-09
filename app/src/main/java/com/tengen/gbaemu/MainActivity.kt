@@ -517,10 +517,11 @@ class MainActivity : ComponentActivity() {
         }
         val run = ++scanRun
         scanning = true
+        val games = library.games
         thread(name = "library-scan") {
             val found = folder?.let { FolderScan.scan(contentResolver, it) }
             val name = folder?.let { FolderScan.folderName(contentResolver, it) }
-            val ids = unknown.mapNotNull { g -> readGame(Uri.parse(g.uri))?.let { g.key to GameId.of(it) } }.toMap()
+            val ids = unknown.mapNotNull { g -> readEntry(g, games)?.let { g.key to GameId.of(it) } }.toMap()
             val sizes = unsized.mapNotNull { g -> fileInfo(Uri.parse(g.uri))?.second?.takeIf { it > 0 }?.let { g.key to it } }.toMap()
             runOnUiThread {
                 if (run != scanRun) return@runOnUiThread
@@ -536,19 +537,53 @@ class MainActivity : ComponentActivity() {
                 rows = library.rows()
                 libraryRefresh++
                 startBoxArt()
+                if (library.games.any { it.patch != null }) fillPatches(run)
             }
         }
     }
 
-    private fun newBoxHelper() = BoxArtHelper(File(filesDir, "boxart"), boxArt, Net::get,
-        { g -> readGame(Uri.parse(g.uri)) }, BoxPicture::shrink)
+    /**
+     * Patch cartridges' originals, off the main thread ([PatchMatch.fill]: a UPS / BPS patch's footer, an IPS patch's
+     * one game of its name, and the ids of games never opened when a UPS / BPS patch matches none). Only ids and
+     * originals still empty are filled in, so whatever happened to the list meanwhile stays.
+     */
+    private fun fillPatches(run: Int) {
+        val games = library.games
+        thread(name = "patch-match") {
+            val filled = PatchMatch.fill(games,
+                readId = { g -> readEntry(g, games)?.let(GameId::of) },
+                sourceOf = { g ->
+                    try {
+                        contentResolver.openInputStream(Uri.parse(g.uri))?.use(RomFile::readPatch)?.let { Patch.sourceId(it.bytes, g.patch!!) }
+                    } catch (e: Exception) {
+                        null
+                    }
+                })
+            val news = filled.filter { it !in games }.associateBy { it.key }
+            if (news.isEmpty()) return@thread
+            runOnUiThread {
+                if (run != scanRun) return@runOnUiThread
+                for (g in library.games) news[g.key]?.let { n ->
+                    library.played(g.copy(id = g.id.ifEmpty { n.id }, original = g.original.ifEmpty { n.original }))
+                }
+                library.save()
+                rows = library.rows()
+                libraryRefresh++
+            }
+        }
+    }
+
+    private fun newBoxHelper(): BoxArtHelper {
+        val games = library.games
+        return BoxArtHelper(File(filesDir, "boxart"), boxArt, Net::get, { g -> readEntry(g, games) }, BoxPicture::shrink)
+    }
 
     /** Box art for the games without one, on a background thread, while the game list shows (and the setting is on). */
     private fun startBoxArt() {
         if (!settings.boxArt || playing || boxHelper != null) return
         val h = newBoxHelper()
         boxHelper = h
-        val games = library.rows()
+        val games = library.rows().filter { it.patch == null } // a patch cartridge is never looked up online
         thread(name = "box-art") {
             h.run(games,
                 onId = { g, id ->
@@ -568,16 +603,20 @@ class MainActivity : ComponentActivity() {
         boxHelper = null
     }
 
-    /** The game's box, if it has one (small cards only). */
-    private fun boxOf(g: GameEntry): Bitmap? =
-        if (g.id.isEmpty()) null else boxArt.picture(g.id)?.let { BitmapFactory.decodeFile(it.path) }
+    /** The game's box, if it has one (small cards only); a patch cartridge without its own shows its original's. */
+    private fun boxOf(g: GameEntry): Bitmap? {
+        val original = if (g.patch == null) null else (PatchMatch.state(g, library.games) as? PatchMatch.State.Ready)?.original
+        val file = listOfNotNull(g.id, original?.id).filter { it.isNotEmpty() }.firstNotNullOfOrNull { boxArt.picture(it) }
+        return file?.let { BitmapFactory.decodeFile(it.path) }
+    }
 
     /** A picture the user picked as [boxFor]'s box. */
     private fun boxChosen(uri: Uri) {
         val g = boxFor ?: return
         boxFor = null
+        val games = library.games
         thread(name = "box-picture") { // the picture (up to 50 MiB) and the game may be on a slow or remote provider
-            val id = g.id.ifEmpty { readGame(Uri.parse(g.uri))?.let(GameId::of) }
+            val id = g.id.ifEmpty { readEntry(g, games)?.let(GameId::of) }
             val ok = id != null && readUpTo(uri, 50 shl 20)?.let(BoxPicture::shrink)?.let { boxArt.own(id, it) } == true
             runOnUiThread {
                 if (id != null && g.id.isEmpty()) {
@@ -613,17 +652,19 @@ class MainActivity : ComponentActivity() {
         old.edit().clear().apply()
     }
 
-    /** The game's bytes (from a game file or a .zip), or null. */
-    private fun readGame(uri: Uri): ByteArray? = try {
-        contentResolver.openInputStream(uri)?.use(RomFile::read)
+    /** A list entry's bytes (from a game file or a .zip; a patch cartridge's original, patched), or null. */
+    private fun readEntry(g: GameEntry, games: List<GameEntry>): ByteArray? = try {
+        GameBytes.read(g, games, ::openUri).bytes
     } catch (e: Exception) {
         null
     }
 
+    private fun openUri(uri: String): InputStream? = contentResolver.openInputStream(Uri.parse(uri))
+
     /** The game's id, reading the game if the list doesn't know it yet (then remembered); null if it can't be read. */
     private fun idOf(g: GameEntry): String? {
         if (g.id.isNotEmpty()) return g.id
-        val bytes = readGame(Uri.parse(g.uri)) ?: run { toast("Can't open ${g.name}."); return null }
+        val bytes = readEntry(g, library.games) ?: run { toast("Can't open ${g.name}."); return null }
         val id = GameId.of(bytes)
         library.played(g.copy(id = id))
         library.save()
@@ -697,29 +738,29 @@ class MainActivity : ComponentActivity() {
         stopBoxArt()
         val slow = Runnable { if (busy == null) busy = OPENING }
         handler.postDelayed(slow, 300)
+        val games = library.games
         thread(name = "open-game") {
             val read: Any? = try {
-                contentResolver.openInputStream(Uri.parse(entry.uri))?.use(RomFile::readNamed)
-            } catch (e: RomFile.NotAGame) {
-                e
+                GameBytes.read(entry, games, ::openUri)
             } catch (e: Exception) {
-                null
+                e
             }
-            val bytes: Any? = (read as? RomFile.Named)?.bytes ?: read
-            val id = (bytes as? ByteArray)?.let(GameId::of)
-            // The console: by the game's own bytes; else by the zip's inner name or what the list knows from the
-            // file's name; a game nothing is known about is tried as a GBA game, as before there were others.
-            val console = (bytes as? ByteArray)?.let { Console.of(it, (read as? RomFile.Named)?.zipName) }
-                ?: entry.console ?: Console.GBA
+            // The console: by the game's own (patched) bytes; else by the zip's inner name or what the list knows
+            // from the file's name (GameBytes.Read.nameHint).
+            val console = (read as? GameBytes.Read)?.let { Console.of(it.bytes, it.nameHint) }
+            val id = (read as? GameBytes.Read)?.bytes?.let(GameId::of)
             runOnUiThread {
                 opening = false
                 handler.removeCallbacks(slow)
                 if (busy == OPENING) busy = null
                 if (isDestroyed) return@runOnUiThread
                 when {
-                    bytes is RomFile.NotAGame -> message = NOT_A_GAME
-                    bytes !is ByteArray || id == null -> message = "Can't open ${entry.name}."
-                    else -> openRead(entry.copy(console = console), resumeAuto, bytes, id)
+                    read is RomFile.NotAGame -> message = NOT_A_GAME
+                    // shortcut: the reason's name until Task 4 puts these in words
+                    read is Patch.Refused || read is GameBytes.NoOriginal -> message = (read as Exception).message
+                    read !is GameBytes.Read || id == null -> message = "Can't open ${entry.name}."
+                    console == null -> message = NOT_A_GAME
+                    else -> openRead(entry.copy(console = console), resumeAuto, read.bytes, id)
                 }
             }
         }
