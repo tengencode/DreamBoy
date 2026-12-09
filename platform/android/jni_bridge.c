@@ -24,6 +24,7 @@ static bool s_sound = true;
 static int s_sound_bursts = 2;
 static int s_fit_mode;        /* fit_mode_t */
 static bool s_smooth;
+static int s_colour, s_filter; /* VIDEO_COLOUR_*, VIDEO_FILTER_* */
 static uint32_t s_background = 0xFF000000u; /* round the picture: the skin's body (8b) */
 /* The next game's own settings (used by the next loadRom only). */
 static int s_next_save_type = EMU_AUTO, s_next_clock = EMU_AUTO;
@@ -142,13 +143,17 @@ JNIEXPORT void JNICALL JNI_FN(setSound)(JNIEnv *env, jobject self, jboolean on, 
     if (s_emu) emu_set_sound(s_emu, s_sound, bursts);
 }
 
-/* How the picture fills the screen (fit_mode_t) and whether pixels are smoothed: from the next frame on. */
-JNIEXPORT void JNICALL JNI_FN(setPicture)(JNIEnv *env, jobject self, jint fit_mode, jboolean smooth) {
+/* How the picture fills the screen (fit_mode_t), whether pixels are smoothed, the colour correction (VIDEO_COLOUR_*)
+ * and the screen filter (VIDEO_FILTER_*): from the next frame on. */
+JNIEXPORT void JNICALL JNI_FN(setPicture)(JNIEnv *env, jobject self, jint fit_mode, jboolean smooth, jint colour,
+                                          jint filter) {
     (void)env;
     (void)self;
     s_fit_mode = fit_mode;
     s_smooth = smooth == JNI_TRUE;
-    if (s_render) render_set_picture(s_render, s_fit_mode, s_smooth);
+    s_colour = colour;
+    s_filter = filter;
+    if (s_render) render_set_picture(s_render, s_fit_mode, s_smooth, s_colour, s_filter);
 }
 
 /* The colour round the picture (0xAARRGGBB: the skin's body): from the next frame on. */
@@ -303,7 +308,7 @@ JNIEXPORT void JNICALL JNI_FN(start)(JNIEnv *env, jobject self) {
     if (!s_render) {
         s_render = render_create(emu_frames(s_emu));
         if (s_render) {
-            render_set_picture(s_render, s_fit_mode, s_smooth);
+            render_set_picture(s_render, s_fit_mode, s_smooth, s_colour, s_filter);
             render_set_background(s_render, s_background);
         }
     }
@@ -523,17 +528,19 @@ JNIEXPORT jstring JNICALL JNI_FN(debugRunFramesViaRewind)(JNIEnv *env, jobject s
     return run_headless(env, rom, frames, -1, rewind_at, rewind_steps);
 }
 
-/* Draws one frame offscreen with the real OpenGL code, round it the colour background (0xAARRGGBB); RGBA pixels top
- * row first, or null. */
-JNIEXPORT jintArray JNICALL JNI_FN(debugDrawFrameOn)(JNIEnv *env, jobject self, jshortArray pixels, jint width,
-                                                     jint height, jint fit_mode, jboolean smooth, jint background) {
+/* Draws one frame offscreen with the real OpenGL code, round it the colour background (0xAARRGGBB), with the colour
+ * correction and filter given (VIDEO_COLOUR_*, VIDEO_FILTER_*); RGBA pixels top row first, or null. */
+JNIEXPORT jintArray JNICALL JNI_FN(debugDrawFrameLook)(JNIEnv *env, jobject self, jshortArray pixels, jint width,
+                                                       jint height, jint fit_mode, jboolean smooth, jint background,
+                                                       jint colour, jint filter) {
     (void)self;
     jsize count = (*env)->GetArrayLength(env, pixels); /* a Game Boy Advance frame or a Game Boy one */
     int fw = count == 160 * 144 ? 160 : 240, fh = count == 160 * 144 ? 144 : 160;
     if (count != fw * fh || width <= 0 || height <= 0) return NULL;
     jshort *px = (*env)->GetShortArrayElements(env, pixels, NULL);
     uint32_t *out = malloc((size_t)width * (size_t)height * 4);
-    bool ok = out && gl_readback((const uint16_t *)px, fw, fh, width, height, fit_mode, smooth == JNI_TRUE, (uint32_t)background, out);
+    bool ok = out && gl_readback((const uint16_t *)px, fw, fh, width, height, fit_mode, smooth == JNI_TRUE, (uint32_t)background,
+                             colour, filter, out);
     (*env)->ReleaseShortArrayElements(env, pixels, px, JNI_ABORT);
     jintArray result = NULL;
     if (ok) {
@@ -542,6 +549,12 @@ JNIEXPORT jintArray JNICALL JNI_FN(debugDrawFrameOn)(JNIEnv *env, jobject self, 
     }
     free(out);
     return result;
+}
+
+/* As debugDrawFrameLook with neither colour correction nor a filter. */
+JNIEXPORT jintArray JNICALL JNI_FN(debugDrawFrameOn)(JNIEnv *env, jobject self, jshortArray pixels, jint width,
+                                                     jint height, jint fit_mode, jboolean smooth, jint background) {
+    return JNI_FN(debugDrawFrameLook)(env, self, pixels, width, height, fit_mode, smooth, background, 0, 0);
 }
 
 /* As debugDrawFrameOn on black. */

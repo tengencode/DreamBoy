@@ -1478,7 +1478,7 @@ class MainActivity : ComponentActivity() {
         NativeBridge.setBackground(if (chosenSkin(s, gameConsole.family, importedSkins) != null) 0xFF000000.toInt() else Skins.at(s.skin).body)
 
     private fun applySettings(s: Settings) {
-        NativeBridge.setPicture(s.size, s.smooth)
+        NativeBridge.setPicture(s.size, s.smooth, NativeBridge.COLOUR_NONE, NativeBridge.FILTER_NONE) // Task 6: the settings
         NativeBridge.setLook(Looks.forGame(s, current?.takeIf { playing }?.id?.let(gameSettings::of) ?: GameSettings.Game()))
         applyBackground(s)
         NativeBridge.setSound(s.sound, s.soundBursts)

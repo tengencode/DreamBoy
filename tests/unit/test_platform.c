@@ -132,6 +132,19 @@ TEST(picture_is_drawn_only_when_something_changed) {
     CHECK(!picture_needs_draw(&last, now, false));
 }
 
+TEST(picture_is_drawn_again_when_colour_or_filter_changes) { /* a paused game shows a new setting at once */
+    picture_look_t last = {0};
+    picture_look_t now = {2424, 1080, FIT_ASPECT, 240, 160, false, 0xFF000000u, 0, 0};
+    CHECK(picture_needs_draw(&last, now, false));
+    CHECK(!picture_needs_draw(&last, now, false));
+    now.colour = 1; /* VIDEO_COLOUR_GBA */
+    CHECK(picture_needs_draw(&last, now, false));
+    CHECK(!picture_needs_draw(&last, now, false));
+    now.filter = 2; /* VIDEO_FILTER_SCANLINES */
+    CHECK(picture_needs_draw(&last, now, false));
+    CHECK(!picture_needs_draw(&last, now, false));
+}
+
 /* ---- frame pacer ---- */
 
 TEST(pacer_first_frame_is_due_one_period_after_now) {

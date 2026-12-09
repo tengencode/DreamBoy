@@ -28,6 +28,7 @@ typedef struct {
     int frame_w, frame_h;
     bool smooth;
     uint32_t background;
+    int colour, filter; /* VIDEO_COLOUR_*, VIDEO_FILTER_* */
 } picture_look_t;
 
 /* Whether the picture must be drawn again: a fresh frame, or a look different from *last (then kept in *last).

@@ -22,7 +22,7 @@ class SettingsDeviceTest {
         NativeBridge.setBios(null)
         NativeBridge.setRewindBudget(64L * 1024 * 1024)
         NativeBridge.setSound(true, 2)
-        NativeBridge.setPicture(Settings.SIZE_FIT, false)
+        NativeBridge.setPicture(Settings.SIZE_FIT, false, NativeBridge.COLOUR_NONE, NativeBridge.FILTER_NONE)
         dir.deleteRecursively()
     }
 

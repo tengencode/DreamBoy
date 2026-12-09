@@ -27,7 +27,8 @@ fit_rect_t fit_rect_mode(int width, int height, int frame_w, int frame_h, fit_mo
 
 bool picture_needs_draw(picture_look_t *last, picture_look_t now, bool fresh) {
     bool same = last->w == now.w && last->h == now.h && last->mode == now.mode && last->smooth == now.smooth &&
-                last->background == now.background && last->frame_w == now.frame_w && last->frame_h == now.frame_h;
+                last->background == now.background && last->frame_w == now.frame_w && last->frame_h == now.frame_h &&
+                last->colour == now.colour && last->filter == now.filter;
     *last = now;
     return fresh || !same;
 }

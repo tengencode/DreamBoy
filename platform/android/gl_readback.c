@@ -6,7 +6,7 @@
 #include "video_gl.h"
 
 bool gl_readback(const uint16_t *pixels, int frame_w, int frame_h, int width, int height, int fit_mode, bool smooth, uint32_t background,
-                 uint32_t *out) {
+                 int colour, int filter, uint32_t *out) {
     egl_ctx_t e;
     if (!egl_ctx_init(&e, true)) return false;
     const EGLint pb_attrs[] = {EGL_WIDTH, width, EGL_HEIGHT, height, EGL_NONE};
@@ -16,7 +16,7 @@ bool gl_readback(const uint16_t *pixels, int frame_w, int frame_h, int width, in
     if (ok) ok = video_gl_init(&v);
     if (ok) {
         video_gl_upload(&v, pixels, frame_w, frame_h);
-        video_gl_draw(&v, width, height, fit_mode, smooth, background);
+        video_gl_draw(&v, width, height, fit_mode, smooth, background, colour, filter);
         glPixelStorei(GL_PACK_ALIGNMENT, 4);
         glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, out);
         ok = glGetError() == GL_NO_ERROR;

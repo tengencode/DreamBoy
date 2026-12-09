@@ -308,7 +308,7 @@ game sheet's `ActionSheet`, standard dialogs on the cart colour; no new kind of 
   `debugDrawFrameLook(pixels, width, height, fitMode, smooth, background, colour, filter): IntArray?` (the existing
   `debugDrawFrame*` call it with 0, 0); constants `COLOUR_NONE/GBA/GBC`, `FILTER_NONE/GRID/SCANLINES`.
 
-- [ ] **Step 1:** Failing tests. PC: `picture_is_drawn_again_when_colour_or_filter_changes`. On-device in
+- [x] **Step 1:** Failing tests. PC: `picture_is_drawn_again_when_colour_or_filter_changes`. On-device in
   `PictureTest` (a Kotlin reference of the two formulas lives in the test; compare within ±2 per channel):
   `withBothOffTheOutputIsAsBefore` (all 32768 colours in one 240 × 160 frame at 1×: every pixel equals today's
   `(c << 3) | (c >> 2)`); `gbaCorrectionFollowsTheModel` and `gbcCorrectionFollowsTheModel` (all 32768 colours at 1×
@@ -317,10 +317,10 @@ game sheet's `ActionSheet`, standard dialogs on the cart colour; no new kind of 
   `scanlinesDarkenTheLowerHalfOfEachRow` (rows 2–3 of a 4-pixel cell × 0.70, rows 0–1 unchanged);
   `filtersFadeOutWhenPixelsAreSmall` (a 480 × 320 surface: output equals filter none);
   `correctionComesBeforeTheFilter` (GBA + grid at (0,0) = corrected × 0.75).
-- [ ] **Step 2:** `bash tools/dev.sh unit picture`, `bash tools/dev.sh androidtest` — the new ones fail.
-- [ ] **Step 3:** Implement. Kotlin callers of `setPicture` pass `COLOUR_NONE, FILTER_NONE` until Task 6.
-- [ ] **Step 4:** `bash tools/dev.sh unit`, `test`, `androidtest` pass; `FingerprintTest` unchanged.
-- [ ] **Step 5:** Commit `android: colour correction and screen filters in the picture shader`.
+- [x] **Step 2:** `bash tools/dev.sh unit picture`, `bash tools/dev.sh androidtest` — the new ones fail.
+- [x] **Step 3:** Implement. Kotlin callers of `setPicture` pass `COLOUR_NONE, FILTER_NONE` until Task 6.
+- [x] **Step 4:** `bash tools/dev.sh unit`, `test`, `androidtest` pass; `FingerprintTest` unchanged.
+- [x] **Step 5:** Commit `android: colour correction and screen filters in the picture shader`.
 
 ### Task 6: The picture settings
 

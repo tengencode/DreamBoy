@@ -49,8 +49,19 @@ object NativeBridge {
     /** Sound on/off and AAudio's buffer in bursts (2, 4, 8): at once, and for the next games. */
     external fun setSound(on: Boolean, bursts: Int)
 
-    /** How the picture fills the screen (Settings.SIZE_*) and whether pixels are smoothed: at once. */
-    external fun setPicture(fitMode: Int, smooth: Boolean)
+    /** How the picture fills the screen (Settings.SIZE_*), whether pixels are smoothed, the colour correction
+     *  (COLOUR_*) and the screen filter (FILTER_*): at once. */
+    external fun setPicture(fitMode: Int, smooth: Boolean, colour: Int, filter: Int)
+
+    /** Colour correction (video_gl.h VIDEO_COLOUR_*): each console's own screen; none for grey Game Boy games. */
+    const val COLOUR_NONE = 0
+    const val COLOUR_GBA = 1
+    const val COLOUR_GBC = 2
+
+    /** Screen filters (video_gl.h VIDEO_FILTER_*). */
+    const val FILTER_NONE = 0
+    const val FILTER_GRID = 1
+    const val FILTER_SCANLINES = 2
 
     /** The colour round the game picture (ARGB: the skin's body, 8b), from the next frame on. */
     external fun setBackground(argb: Int)
@@ -245,4 +256,8 @@ object NativeBridge {
     /** As debugDrawFrameWith, round the picture the colour [background] (ARGB) instead of black. */
     external fun debugDrawFrameOn(pixels: ShortArray, width: Int, height: Int, fitMode: Int, smooth: Boolean,
                                   background: Int): IntArray?
+
+    /** As debugDrawFrameOn, with a colour correction (COLOUR_*) and a screen filter (FILTER_*). */
+    external fun debugDrawFrameLook(pixels: ShortArray, width: Int, height: Int, fitMode: Int, smooth: Boolean,
+                                    background: Int, colour: Int, filter: Int): IntArray?
 }
