@@ -68,6 +68,31 @@ class RomFileTest {
     }
 
     @Test
+    fun readsAPatchFromAZip() {
+        val patch = "PATCH".toByteArray() + byteArrayOf(0, 0, 1, 0, 1, 9) + "EOF".toByteArray()
+        val named = RomFile.readPatch(ByteArrayInputStream(zip("readme.txt" to other, "dir/My Hack.UPS" to patch)))
+        assertArrayEquals(patch, named.bytes)
+        assertEquals("dir/My Hack.UPS", named.zipName)
+        val plain = RomFile.readPatch(ByteArrayInputStream(patch)) // a plain patch file is read as it is
+        assertArrayEquals(patch, plain.bytes)
+        assertEquals(null, plain.zipName)
+        try {
+            RomFile.readPatch(ByteArrayInputStream(zip("a.gba" to game)))
+            fail("a zip without a patch")
+        } catch (e: RomFile.NotAGame) {
+            assertEquals("no patch file inside this zip", e.message)
+        }
+    }
+
+    @Test
+    fun aZipsFirstGameOrPatchDecides() {
+        assertEquals("b.ips", RomFile.zipFirstName(ByteArrayInputStream(zip("readme.txt" to other, "b.ips" to other, "a.gba" to game))))
+        assertEquals("a.gba", RomFile.zipFirstName(ByteArrayInputStream(zip("a.gba" to game, "b.ips" to other))))
+        assertEquals(null, RomFile.zipFirstName(ByteArrayInputStream(zip("readme.txt" to other))))
+        assertEquals(null, RomFile.zipFirstName(ByteArrayInputStream(game))) // not a zip at all
+    }
+
+    @Test
     fun over32MiBIsRefusedAndExactly32MiBIsRead() {
         assertNotAGame(ByteArray(RomFile.MAX_SIZE + 1), "33 MiB")
         assertNotAGame(zip("big.gba" to ByteArray(RomFile.MAX_SIZE + 1)), "33 MiB zipped")

@@ -87,7 +87,7 @@ small pure-C piece on the emulation thread.
 ## Review focus
 
 1. **A 1.3.0 game list** (no `patch` / `original` fields) is read and written back byte-identical, and a list holding a
-   patch cartridge round-trips → Task 2 (`aListFrom130ReadsAndWritesUnchanged`, `aPatchCartridgeRoundTrips`).
+   patch cartridge round-trips → Task 2 ✅ (`aListFrom130ReadsAndWritesUnchanged`, `aPatchCartridgeRoundTrips`).
 2. **A hostile or broken patch:** a UPS / BPS header claiming a 4 GiB target, an IPS record at the end of its reach (under 32 MiB), a BPS copy
    reaching outside source or target, a varint that never ends — refused with a reason, no huge allocation, no crash →
    Task 1 ✅ (`aHugeTargetIsRefusedBeforeAllocating`, `ipsCannotPassTheCap`, `bpsCopyOutsideIsRefused`,
@@ -182,7 +182,7 @@ small pure-C piece on the emulation thread.
     (`readId` if empty, and that game's id is kept too); (2) then, if `needsIds`, every plain game with an empty id
     gets `readId(it)` once. Returns the new list (games that could not be read stay as they were).
 
-- [ ] **Step 1:** Failing tests. `RomFileTest`: `readsAPatchFromAZip`, `aZipsFirstGameOrPatchDecides` (zip with
+- [x] **Step 1:** Failing tests. `RomFileTest`: `readsAPatchFromAZip`, `aZipsFirstGameOrPatchDecides` (zip with
   `b.ips` then `a.gba` → `"b.ips"`; the other order → `"a.gba"`). `LibraryTest`: `patchFilesAreListedAndNamed`
   (`isGameFile("x.UPS")`, `nameOf("Some Hack.bps") == "Some Hack"`), `aPatchCartridgeRoundTrips`,
   `aListFrom130ReadsAndWritesUnchanged` (a JSON string as 1.3.0 writes it → `toJson` gives the same string),
@@ -194,10 +194,10 @@ small pure-C piece on the emulation thread.
   `state` is `Ready`), `fillReadsNothingWhenAllIsKnown` (`readId` never called), `fillMatchesAnIpsByName`,
   `idsAreNeededOnlyForAnUnmatchedUpsOrBps`, `patchesAreNeverOriginals` (a patch cartridge whose `id` equals another
   patch's `original` is not its original; `choices` leaves patches out).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest` passes.
-- [ ] **Step 5:** Commit `app: patch files are listed as their own cartridges`.
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest` passes.
+- [x] **Step 5:** Commit `app: patch files are listed as their own cartridges`.
 
 ### Task 3: Opening a patched game
 
