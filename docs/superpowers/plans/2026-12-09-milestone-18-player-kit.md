@@ -88,9 +88,9 @@ small pure-C piece on the emulation thread.
 
 1. **A 1.3.0 game list** (no `patch` / `original` fields) is read and written back byte-identical, and a list holding a
    patch cartridge round-trips → Task 2 (`aListFrom130ReadsAndWritesUnchanged`, `aPatchCartridgeRoundTrips`).
-2. **A hostile or broken patch:** a UPS / BPS header claiming a 4 GiB target, an IPS record past 32 MiB, a BPS copy
+2. **A hostile or broken patch:** a UPS / BPS header claiming a 4 GiB target, an IPS record at the end of its reach (under 32 MiB), a BPS copy
    reaching outside source or target, a varint that never ends — refused with a reason, no huge allocation, no crash →
-   Task 1 (`aHugeTargetIsRefusedBeforeAllocating`, `ipsPastTheCapIsRefused`, `bpsCopyOutsideIsRefused`,
+   Task 1 ✅ (`aHugeTargetIsRefusedBeforeAllocating`, `ipsCannotPassTheCap`, `bpsCopyOutsideIsRefused`,
    `anEndlessNumberIsRefused`).
 3. **A 1.3.0 settings file:** colour correction on, filter None, turbo speed 15, turbo touch buttons off, Turbo keys
    unbound and every old binding unchanged → Tasks 6, 8 (`aSettingsFileFrom130GetsTheNewDefaults`,
@@ -127,16 +127,17 @@ small pure-C piece on the emulation thread.
   CRC32, target CRC32, patch CRC32 (of every byte before it), little-endian. Order of checks: magic and patch CRC →
   source size and source CRC (`WRONG_GAME`) → sizes against `RomFile.MAX_SIZE` before allocating (`TOO_BIG`) →
   apply → target CRC (`DAMAGED`). Any read past the end, a varint over 5 bytes, or a copy outside its array →
-  `DAMAGED`. IPS: a write that would pass `MAX_SIZE` → `TOO_BIG`. The result empty → `DAMAGED`.
+  `DAMAGED`. IPS can't pass `MAX_SIZE` (its farthest write ends at `0xFFFFFF + 0xFFFF`, about 16 MiB; found in
+  Task 1), so `TOO_BIG` is UPS / BPS only. The result empty → `DAMAGED`.
 
-- [ ] **Step 0:** `git checkout main && git checkout -b milestone-18`.
-- [ ] **Step 1:** Failing tests in `PatchTest` (helpers in the test build patches by hand: `ips(vararg records)`,
+- [x] **Step 0:** `git checkout main && git checkout -b milestone-18`.
+- [x] **Step 1:** Failing tests in `PatchTest` (helpers in the test build patches by hand: `ips(vararg records)`,
   `varint(n)`, `ups(source, target)` (XOR runs + footer), `bps(source, target, actions)` (each action kind encoded
   by hand + footer), `crc(bytes)` via `java.util.zip.CRC32`):
   `kindsAreToldByTheEndingInAnyCase` (`"A.IPS"` → IPS, `"a.bps"` → BPS, `"a.gba"` → null);
   `ipsPlainRecords`, `ipsRleRecord`, `ipsTruncates` (truncate size shorter than the source), `ipsGrowsTheFile`
-  (a record past the end), `ipsWithoutMagicIsDamaged`, `ipsPastTheCapIsRefused` (offset `0xFFFFFF`, size `0xFFFF`
-  over a `MAX_SIZE - 10` source → `TOO_BIG`);
+  (a record past the end), `ipsWithoutMagicIsDamaged`, `ipsCannotPassTheCap` (was `ipsPastTheCapIsRefused`: an RLE
+  record at offset `0xFFFFFF`, size `0xFFFF` gives a result of `0xFFFFFF + 0xFFFF` bytes, under `MAX_SIZE`);
   `upsXorsAndResizes` (target longer and shorter than source), `upsSourceIdIsTheFootersCrc`,
   `upsWrongSourceIsRefused` (`WRONG_GAME`), `upsBadPatchCrcIsDamaged`, `upsBadTargetCrcIsDamaged`;
   `bpsEveryActionKind` (one patch using source read, target read, source copy back and forward, target copy that
@@ -144,10 +145,10 @@ small pure-C piece on the emulation thread.
   `bpsCopyOutsideIsRefused`; `aHugeTargetIsRefusedBeforeAllocating` (UPS and BPS headers with target size
   `0xFFFFFFFF`, a valid footer → `TOO_BIG`), `anEndlessNumberIsRefused` (`0x00` bytes forever → `DAMAGED`);
   `theSourceIsNeverChanged` (a copy of the source equals it after each kind's `apply`).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — the new tests fail (do not compile).
-- [ ] **Step 3:** Implement `Patch.kt` as above.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest` passes.
-- [ ] **Step 5:** Commit `app: IPS, UPS and BPS patchers`.
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — the new tests fail (do not compile).
+- [x] **Step 3:** Implement `Patch.kt` as above.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest` passes.
+- [x] **Step 5:** Commit `app: IPS, UPS and BPS patchers`.
 
 ### Task 2: Patches in the games folder and the game list
 
