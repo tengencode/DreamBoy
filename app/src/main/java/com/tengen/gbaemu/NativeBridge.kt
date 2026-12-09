@@ -146,8 +146,11 @@ object NativeBridge {
     /** The game's window appeared/changed (or went away: null). False if OpenGL ES 3 cannot draw into it. */
     external fun setSurface(surface: Surface?): Boolean
 
-    /** Held GBA buttons (KeyMap bits). */
+    /** Held GBA buttons (KeyMap bits), plus TURBO_A / TURBO_B, which the emulation thread turns into A / B presses. */
     external fun setKeys(pressed: Int)
+
+    /** Turbo speed: frames on (= frames off), 1 / 2 / 3 (30 / 15 / 10 presses a second); anything else is 2. */
+    external fun setTurbo(frames: Int)
 
     /** Fast-forward: 0 = normal, 2/4/8 = that many times faster (sound sped up), FF_MAX = flat out, silent. */
     external fun setFastForward(speed: Int)

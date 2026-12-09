@@ -53,7 +53,9 @@ emu_t *emu_create(const uint8_t *rom, size_t size, const char *save_path, const 
 void emu_start(emu_t *e);
 void emu_pause(emu_t *e); /* returns once the thread has stopped and written the save (at most 1 s) */
 void emu_resume(emu_t *e); /* timing starts afresh: no rush of catch-up frames */
-void emu_set_keys(emu_t *e, uint16_t pressed); /* GBA_KEY_* mask */
+void emu_set_keys(emu_t *e, uint16_t pressed); /* GBA_KEY_* mask, plus TURBO_A_BIT / TURBO_B_BIT (turbo.h) */
+/* Turbo speed (any thread): frames on (= frames off), 1–3; anything else is 2. Hardcore does not limit it. */
+void emu_set_turbo(emu_t *e, int frames);
 
 #define EMU_FF_MAX (-1) /* fast-forward with no pacing and no sound */
 /* Fast-forward (any thread; from the next loop step): 0 or 1 = normal; 2, 4, 8 = that many frames per

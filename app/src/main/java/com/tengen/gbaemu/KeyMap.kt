@@ -20,6 +20,8 @@ object KeyMap {
     const val L = 1 shl 9
     const val FAST = 1 shl 10 // ⏩ fast-forward: tap or hold
     const val REWIND = 1 shl 11 // ⟲ rewind: hold
+    const val TURBO_A = 1 shl 12 // A pressed and released per game frames (platform/android/turbo.c)
+    const val TURBO_B = 1 shl 13
     const val GBA_BUTTONS = 0x3FF
 
     /** One GBA button and what presses it: keyboard keys and gamepad buttons (key code → name to show). */

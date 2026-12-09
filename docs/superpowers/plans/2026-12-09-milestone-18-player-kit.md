@@ -371,15 +371,15 @@ and stop), `Licences.kt`, `app/build.gradle.kts` (the licence copy), `third_part
   repeat is per game frame, also at fast-forward). `void emu_set_turbo(emu_t *e, int frames)` (atomic; the emulation
   thread re-inits on change). JNI `setTurbo(frames: Int)`. Hardcore does not limit it.
 
-- [ ] **Step 1:** Failing PC tests: `turbo_pattern_for_each_speed` (frames 1, 2, 3: Turbo A held 12 calls → A on
+- [x] **Step 1:** Failing PC tests: `turbo_pattern_for_each_speed` (frames 1, 2, 3: Turbo A held 12 calls → A on
   `1,0,1,0…` / `1,1,0,0…` / `1,1,1,0,0,0…`); `turbo_with_plain_a_held_keeps_a`; `turbo_restarts_with_each_press`
   (release one call, press again → on); `turbo_b_and_both`; `turbo_bits_never_reach_the_game` (bits 12–13 cleared;
   bits 10–11 too). On-device `KeyTest.turboAReachesTheGameAsA` (`setKeys(TURBO_A)`, a few frames:
   `debugKeysSeen() and KeyMap.A != 0`, `and TURBO_A == 0`).
-- [ ] **Step 2:** `bash tools/dev.sh unit turbo` — fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `bash tools/dev.sh unit`, `test`, `androidtest` pass.
-- [ ] **Step 5:** Commit `android: Turbo A and Turbo B repeat per game frame`.
+- [x] **Step 2:** `bash tools/dev.sh unit turbo` — fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `bash tools/dev.sh unit`, `test`, `androidtest` pass.
+- [x] **Step 5:** Commit `android: Turbo A and Turbo B repeat per game frame`.
 
 ### Task 8: Turbo keys and the turbo settings
 

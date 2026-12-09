@@ -44,4 +44,15 @@ class KeyTest {
         Thread.sleep(100)
         assertEquals("released", 0, NativeBridge.debugKeysSeen())
     }
+
+    @Test
+    fun turboAReachesTheGameAsA() {
+        startGame()
+        NativeBridge.setKeys(KeyMap.TURBO_A)
+        Thread.sleep(100) // six frames: on and off at every speed
+        val seen = NativeBridge.debugKeysSeen()
+        NativeBridge.setKeys(0)
+        assertEquals("A pressed", KeyMap.A, seen and KeyMap.A)
+        assertEquals("the turbo bit stays in the app", 0, seen and KeyMap.TURBO_A)
+    }
 }

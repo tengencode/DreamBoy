@@ -1162,7 +1162,7 @@ class MainActivity : ComponentActivity() {
     /** Buttons to the game; ⏩ and ⟲ (touch or keys) to the switch and the emulation thread. */
     private fun sendKeys(now: Long = SystemClock.uptimeMillis()) {
         val all = KeyMap.merge(keyboardMask, touchMask)
-        NativeBridge.setKeys(all and KeyMap.GBA_BUTTONS)
+        NativeBridge.setKeys(all and (KeyMap.GBA_BUTTONS or KeyMap.TURBO_A or KeyMap.TURBO_B))
         val fastDown = all and KeyMap.FAST != 0
         if (fastDown != fastSwitch.held) {
             if (fastDown) fastSwitch.press(now) else fastSwitch.release(now)

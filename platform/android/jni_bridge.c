@@ -12,6 +12,7 @@
 #include "gl_readback.h"
 #include "jni_shared.h"
 #include "render_thread.h"
+#include "turbo.h"
 
 static emu_t *s_emu;
 static render_thread_t *s_render;
@@ -356,7 +357,13 @@ JNIEXPORT void JNICALL JNI_FN(resume)(JNIEnv *env, jobject self) {
 JNIEXPORT void JNICALL JNI_FN(setKeys)(JNIEnv *env, jobject self, jint pressed) {
     (void)env;
     (void)self;
-    if (s_emu) emu_set_keys(s_emu, (uint16_t)(pressed & 0x3FF));
+    if (s_emu) emu_set_keys(s_emu, (uint16_t)(pressed & (0x3FF | TURBO_A_BIT | TURBO_B_BIT)));
+}
+
+JNIEXPORT void JNICALL JNI_FN(setTurbo)(JNIEnv *env, jobject self, jint frames) {
+    (void)env;
+    (void)self;
+    if (s_emu) emu_set_turbo(s_emu, frames);
 }
 
 JNIEXPORT void JNICALL JNI_FN(setFastForward)(JNIEnv *env, jobject self, jint speed) {
