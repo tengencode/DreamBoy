@@ -266,14 +266,27 @@ game sheet's `ActionSheet`, standard dialogs on the cart colour; no new kind of 
 - `Patch.Reason` words: `DAMAGED` "This patch file is damaged.", `WRONG_GAME` as above, `TOO_BIG` "The patched game
   would be over 32 MB." A patched result `Console.of` can't place: `NOT_A_GAME`.
 
-- [ ] **Step 1:** Failing on-device tests in `ScreensTest`: `aPatchCartridgeSaysItIsAPatch` (node "IPS patch");
+- [x] **Step 1:** Failing on-device tests in `ScreensTest`: `aPatchCartridgeSaysItIsAPatch` (node "IPS patch");
   `aCartridgeWithoutItsOriginalSaysSo` (both states' texts); `thePickListHoldsOnlyPlainGames`;
   `aPlainGamesSheetOffersPlayWithAPatch` and `aPatchsSheetDoesNot`. `UiTextTest`: the new strings pass.
-- [ ] **Step 2:** Implement with impeccable. `bash tools/dev.sh jvmtest`, `bash tools/dev.sh androidtest` pass.
-- [ ] **Step 3:** Look on the phone emulator, light and dark, upright: a made-up IPS and BPS in a test folder
+- [x] **Step 2:** Implement with impeccable. `bash tools/dev.sh jvmtest`, `bash tools/dev.sh androidtest` pass.
+- [x] **Step 3:** Look on the phone emulator, light and dark, upright: a made-up IPS and BPS in a test folder
   (built by a small script in the scratchpad from `tests/own_roms/gb_demo.gb`; never committed) — listed, the pick
   list, a missing original, "Play with a patch", each refusal message. Screenshots in `.impeccable/review/18-*`.
-- [ ] **Step 4:** Commit `app: patch cartridges in the list, picking the original, Play with a patch`.
+- [x] **Step 4:** Commit `app: patch cartridges in the list, picking the original, Play with a patch`.
+
+  *Done 2026-12-09 (as built):* **one dialog for both states** — `PickOriginalDialog(missing, choices, onPick,
+  onPickFile, onCancel)`: the title says "Which game is this patch for?" (IPS not matched) or "The original game is
+  missing", one soft-ink line, the plain games A–Z (name and console mark), then "Pick a file" and Cancel — so a missing
+  original is picked in one step instead of two (the drafts' "Pick from the list" / "Pick a file" dialog in front of the
+  list is gone). The words are in `Console.kt`: `NOT_A_PATCH`, `patchRefusedText(reason)`; `open` shows them, and a
+  `NoOriginal` opens the dialog. A pick (list or file) is checked against a UPS / BPS patch's source id — its
+  `original`, else read from its footer — before it is saved, so a wrong pick changes nothing. "Open a game" given a
+  patch file makes it an outside patch cartridge (`pickedEntry` sets `patch` by the name's ending), which then asks for
+  its original. A grid cartridge's grip line may take **two lines for a patch cartridge** (one line cut "Original game
+  missing"); the rows stay level. Found on the emulator and fixed: after a tap that did not open a game (a dialog, a
+  refusal), the cartridge stayed pushed in and dark — `insertMotion`'s way back was cancelled when `inserting` cleared;
+  it now runs as its own step.
 
 ### Task 5: Colour correction and screen filters in the shader
 

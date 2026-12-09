@@ -307,6 +307,85 @@ class ScreensTest {
     }
 
     @Test
+    fun aPatchCartridgeSaysItIsAPatch() {
+        val game = GameEntry("g", "u:g", "Sun Quest", "aaaaaaaa", console = Console.GBA)
+        val patch = GameEntry("p", "u:p", "Sun Quest Plus", patch = PatchKind.IPS, original = "aaaaaaaa")
+        val played = patch.copy(key = "q", name = "Sun Quest Redux", console = Console.GBC, lastPlayed = 1)
+        compose.setContent {
+            AppTheme {
+                LibraryScreen(listOf(played, game, patch), "GBA", scanning = false, message = null, refresh = 0,
+                    picture = { null }, onPlay = {}, onHold = {}, onOpenGame = {}, onChangeFolder = {}, onSettings = {})
+            }
+        }
+        compose.onNodeWithText("IPS patch · Never played").assertIsDisplayed() // before the first opening: no console yet
+        compose.onNodeWithText("GBC · IPS patch", substring = true).assertIsDisplayed() // the seated one
+        compose.onNodeWithText("GBA · Never played").assertIsDisplayed() // a plain game as before
+    }
+
+    @Test
+    fun aCartridgeWithoutItsOriginalSaysSo() {
+        val pick = GameEntry("p", "u:p", "Hack One", patch = PatchKind.IPS)
+        val missing = GameEntry("m", "u:m", "Hack Two", patch = PatchKind.UPS, original = "12345678")
+        compose.setContent {
+            AppTheme {
+                LibraryScreen(listOf(pick, missing), "GBA", scanning = false, message = null, refresh = 0,
+                    picture = { null }, onPlay = {}, onHold = {}, onOpenGame = {}, onChangeFolder = {}, onSettings = {})
+            }
+        }
+        compose.onNodeWithText("IPS patch · Pick the original game").assertExists()
+        compose.onNodeWithText("UPS patch · Original game missing").assertExists()
+    }
+
+    @Test
+    fun thePickListHoldsOnlyPlainGames() {
+        val games = listOf(GameEntry("b", "u:b", "Micro Party", console = Console.GB), GameEntry("a", "u:a", "Sun Quest"),
+            GameEntry("p", "u:p", "Sun Quest Plus", patch = PatchKind.BPS, original = "aaaaaaaa"))
+        var picked: GameEntry? = null
+        var files = 0
+        val missing = mutableStateOf(false)
+        compose.setContent {
+            AppTheme {
+                PickOriginalDialog(missing.value, PatchMatch.choices(games), onPick = { picked = it }, onPickFile = { files++ },
+                    onCancel = {})
+            }
+        }
+        compose.onNodeWithText("Which game is this patch for?").assertIsDisplayed()
+        compose.onNodeWithText("Micro Party").assertIsDisplayed()
+        compose.onNodeWithText("Sun Quest Plus").assertDoesNotExist()
+        compose.onNodeWithText("Sun Quest").performClick()
+        assertEquals(games[1], picked)
+        compose.onNodeWithText("Pick a file").performClick()
+        assertEquals(1, files)
+        missing.value = true
+        compose.onNodeWithText("The original game is missing").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPlainGamesSheetOffersPlayWithAPatch() {
+        var withPatch = 0
+        compose.setContent {
+            AppTheme {
+                GameHoldMenu(GameEntry("a", "u:a", "Sun Quest"), onStartFresh = {}, onImport = {}, onExport = {},
+                    onGameSettings = {}, onRemove = null, onClose = {}, onPlayWithPatch = { withPatch++ })
+            }
+        }
+        compose.onNodeWithText("Play with a patch").performClick()
+        assertEquals(1, withPatch)
+    }
+
+    @Test
+    fun aPatchsSheetDoesNot() {
+        compose.setContent {
+            AppTheme {
+                GameHoldMenu(GameEntry("p", "u:p", "Sun Quest Plus", patch = PatchKind.IPS), onStartFresh = {}, onImport = {},
+                    onExport = {}, onGameSettings = {}, onRemove = null, onClose = {}, onPlayWithPatch = {})
+            }
+        }
+        compose.onNodeWithText("Start fresh (from the title screen)").assertIsDisplayed()
+        compose.onNodeWithText("Play with a patch").assertDoesNotExist()
+    }
+
+    @Test
     fun theDownloadBoxArtSwitchIsOnTheMainSettingsPage() {
         var changed = Settings()
         compose.setContent {

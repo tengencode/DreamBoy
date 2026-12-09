@@ -5,6 +5,14 @@ fun loadErrorText(code: Int): String =
     if (code == NativeBridge.ERR_UNSUPPORTED) "This cartridge type isn't supported yet." else NOT_A_GAME
 
 const val NOT_A_GAME = "Not a game this app can play."
+const val NOT_A_PATCH = "That file isn't a patch."
+
+/** Why a patch was refused ([Patch.Refused]), in the player's words. */
+fun patchRefusedText(reason: Patch.Reason): String = when (reason) {
+    Patch.Reason.DAMAGED -> "This patch file is damaged."
+    Patch.Reason.WRONG_GAME -> "This patch is for another version of the game."
+    Patch.Reason.TOO_BIG -> "The patched game would be over 32 MB."
+}
 
 
 /**

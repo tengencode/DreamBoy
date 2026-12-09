@@ -22,6 +22,16 @@ class UiTextTest {
     }
 
     @Test
+    fun everyPatchRefusalHasItsOwnSentence() {
+        val words = Patch.Reason.entries.map(::patchRefusedText)
+        assertEquals(Patch.Reason.entries.size, words.toSet().size)
+        for ((reason, text) in Patch.Reason.entries.zip(words)) {
+            assertTrue("$reason: $text", text.endsWith(".") && reason.name !in text)
+        }
+        assertEquals("This patch is for another version of the game.", patchRefusedText(Patch.Reason.WRONG_GAME))
+    }
+
+    @Test
     fun theReaderFindsLiteralsAndSkipsComments() {
         val q = QUOTE.toString()
         val src = "val a = ${q}one$q // ${q}not this…$q\n" +

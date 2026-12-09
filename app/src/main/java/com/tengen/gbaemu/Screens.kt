@@ -55,6 +55,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Leaderboard
@@ -190,11 +191,20 @@ fun playedText(lastPlayed: Long, now: Long = System.currentTimeMillis()): String
 }
 
 /**
- * A cartridge's grip-strip line: the console's printed mark (once the console is known), then when it was played,
- * then "outside the folder": "GBC · Today". The mark comes first so a column of carts reads as a column of marks.
+ * A cartridge's grip-strip line: the console's printed mark (once the console is known), a patch's kind, then when it
+ * was played, then "outside the folder": "GBC · Today", "GBA · IPS patch · Today". The mark comes first so a column of
+ * carts reads as a column of marks.
  */
-fun gripLine(console: Console?, played: String, outside: Boolean = false): String =
-    listOfNotNull(console?.mark, played, "outside the folder".takeIf { outside }).joinToString(" · ")
+fun gripLine(console: Console?, played: String, outside: Boolean = false, patch: PatchKind? = null): String =
+    listOfNotNull(console?.mark, patch?.let { "${it.name} patch" }, played, "outside the folder".takeIf { outside }).joinToString(" · ")
+
+/** What a patch cartridge that can't open yet says in place of its day ([games]: the whole list); else null. */
+fun patchStateText(game: GameEntry?, games: List<GameEntry>): String? =
+    when (if (game?.patch == null) null else PatchMatch.state(game, games)) {
+        PatchMatch.State.PickOriginal -> "Pick the original game"
+        PatchMatch.State.Missing -> "Original game missing"
+        else -> null
+    }
 
 /** The grid's one-line form (12): "Today", "Yesterday", a date, or "Never played" — no time, so it fits with large text. */
 fun playedDay(lastPlayed: Long, now: Long = System.currentTimeMillis()): String {
@@ -250,10 +260,10 @@ fun LibraryScreen(rows: List<GameEntry>, folderName: String?, scanning: Boolean,
                     horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     item(key = "slot:" + (last?.key ?: ""), span = { GridItemSpan(maxLineSpan) }) {
-                        ContinueSlot(last, refresh, picture, inserting == last?.key, insert, done, onHold)
+                        ContinueSlot(last, patchStateText(last, rows), refresh, picture, inserting == last?.key, insert, done, onHold)
                     }
                     items(rest, key = { it.key }) { game ->
-                        GameCartridge(game, refresh, picture, box, inserting == game.key, insert, done, onHold)
+                        GameCartridge(game, patchStateText(game, rows), refresh, picture, box, inserting == game.key, insert, done, onHold)
                     }
                 }
             }
@@ -300,7 +310,7 @@ private fun EmptyLibrary(folderName: String?, scanning: Boolean, onChangeFolder:
  * yet: an empty slot.
  */
 @Composable
-private fun ContinueSlot(game: GameEntry?, refresh: Int, picture: (GameEntry) -> Bitmap?, inserting: Boolean,
+private fun ContinueSlot(game: GameEntry?, note: String?, refresh: Int, picture: (GameEntry) -> Bitmap?, inserting: Boolean,
                          onInsert: (GameEntry) -> Unit, onInserted: (GameEntry) -> Unit, onHold: (GameEntry) -> Unit) {
     SlotBay {
         // The clip's top edge is the middle of the slot's mouth: what slides above it has gone into the slot.
@@ -326,7 +336,7 @@ private fun ContinueSlot(game: GameEntry?, refresh: Int, picture: (GameEntry) ->
                         SeatedLabel(game, bitmap, push.value, onHold, Modifier.width(label), lines = 2)
                         Column(Modifier.weight(1f).fillMaxHeight().padding(start = 20.dp)) {
                             Spacer(Modifier.weight(1f))
-                            PlayedText(game, Modifier.padding(bottom = 12.dp))
+                            PlayedText(game, note, Modifier.padding(bottom = 12.dp))
                             ContinueButton { onInsert(game) }
                         }
                     }
@@ -337,7 +347,7 @@ private fun ContinueSlot(game: GameEntry?, refresh: Int, picture: (GameEntry) ->
                         verticalAlignment = Alignment.CenterVertically) {
                         ContinueButton { onInsert(game) }
                         Spacer(Modifier.weight(1f))
-                        PlayedText(game, Modifier.padding(start = 12.dp))
+                        PlayedText(game, note, Modifier.padding(start = 12.dp))
                     }
                 }
             }
@@ -373,8 +383,8 @@ private fun ContinueButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlayedText(game: GameEntry, modifier: Modifier) {
-    Text(gripLine(game.console, playedText(game.lastPlayed)), style = MaterialTheme.typography.bodyMedium.merge(Tabular),
+private fun PlayedText(game: GameEntry, note: String?, modifier: Modifier) {
+    Text(gripLine(game.console, note ?: playedText(game.lastPlayed), patch = game.patch), style = MaterialTheme.typography.bodyMedium.merge(Tabular),
         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, modifier = modifier)
 }
 
@@ -386,18 +396,21 @@ private fun PlayedText(game: GameEntry, modifier: Modifier) {
 private fun insertMotion(inserting: Boolean, onDone: () -> Unit): Animatable<Float, AnimationVector1D> {
     val push = remember { Animatable(0f) }
     LaunchedEffect(inserting) {
-        if (!inserting) return@LaunchedEffect
-        push.animateTo(1f, tween(260, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)))
-        onDone()
-        delay(400)
-        push.snapTo(0f)
+        if (inserting) {
+            push.animateTo(1f, tween(260, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)))
+            onDone() // ends [inserting], which starts this again for the way back
+        } else if (push.value > 0f) {
+            delay(400)
+            push.snapTo(0f)
+        }
     }
     return push
 }
 
-/** One game of the collection: a cartridge with its box (or the picture of where it was left) as the label. */
+/** One game of the collection: a cartridge with its box (or the picture of where it was left) as the label; [note]:
+ *  a patch cartridge's [patchStateText]. */
 @Composable
-private fun GameCartridge(game: GameEntry, refresh: Int, picture: (GameEntry) -> Bitmap?, box: (GameEntry) -> Bitmap?,
+private fun GameCartridge(game: GameEntry, note: String?, refresh: Int, picture: (GameEntry) -> Bitmap?, box: (GameEntry) -> Bitmap?,
                           inserting: Boolean, onInsert: (GameEntry) -> Unit, onInserted: (GameEntry) -> Unit,
                           onHold: (GameEntry) -> Unit) {
     val bitmap = remember(game.id, refresh) { picture(game) }
@@ -426,9 +439,10 @@ private fun GameCartridge(game: GameEntry, refresh: Int, picture: (GameEntry) ->
         }
         Row(Modifier.fillMaxWidth().gripRidges(LocalPak.current.shade).padding(start = 2.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(gripLine(game.console, playedDay(game.lastPlayed), game.outside),
+            // a patch cartridge's line is longer ("GBA · IPS patch · Today", or its state): two lines, so it is never cut
+            Text(gripLine(game.console, note ?: playedDay(game.lastPlayed), game.outside, game.patch),
                 style = MaterialTheme.typography.bodySmall.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                maxLines = if (game.patch != null) 2 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             IconButton(onClick = { onHold(game) }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = "${game.name}: more", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -456,13 +470,15 @@ private fun BlankLabel(big: Boolean) {
         modifier = Modifier.size(if (big) 48.dp else 36.dp))
 }
 
-/** A game's sheet (holding it, or its ⋮). [onRemove] only for games from outside the folder. */
+/** A game's sheet (holding it, or its ⋮). [onRemove] only for games from outside the folder; Play with a patch only on a
+ *  plain game. */
 @Composable
 fun GameHoldMenu(game: GameEntry, onStartFresh: () -> Unit, onImport: () -> Unit, onExport: () -> Unit,
                  onGameSettings: () -> Unit, onRemove: (() -> Unit)?, onClose: () -> Unit, hasBox: Boolean = false,
-                 onChooseBox: () -> Unit = {}, onRemoveBox: () -> Unit = {}) {
+                 onChooseBox: () -> Unit = {}, onRemoveBox: () -> Unit = {}, onPlayWithPatch: () -> Unit = {}) {
     ActionSheet(game.name, listOfNotNull(
         SheetItem(Icons.Filled.Replay, "Start fresh (from the title screen)", onClick = onStartFresh),
+        if (game.patch == null) SheetItem(Icons.Filled.Extension, "Play with a patch", onClick = onPlayWithPatch) else null,
         SheetItem(Icons.Filled.FileDownload, "Import save", onClick = onImport),
         SheetItem(Icons.Filled.FileUpload, "Export save", onClick = onExport),
         // (a Game Boy cartridge says itself what it saves with, and its clock is always on: a grey game has its
@@ -472,6 +488,39 @@ fun GameHoldMenu(game: GameEntry, onStartFresh: () -> Unit, onImport: () -> Unit
         if (hasBox) SheetItem(Icons.Filled.HideImage, "Remove box art", onClick = onRemoveBox) else null,
         onRemove?.let { SheetItem(Icons.Filled.RemoveCircleOutline, "Remove from list", danger = true, onClick = it) },
     ), onClose)
+}
+
+/**
+ * Which game a patch cartridge patches: the list's plain games ([PatchMatch.choices]), a tap picks one; or a file from
+ * anywhere. [missing]: the original it had is gone (or a UPS / BPS patch matched nothing), so the title says so.
+ */
+@Composable
+fun PickOriginalDialog(missing: Boolean, choices: List<GameEntry>, onPick: (GameEntry) -> Unit, onPickFile: () -> Unit,
+                       onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(if (missing) "The original game is missing" else "Which game is this patch for?") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(if (missing) "Pick the game this patch was made for." else "An IPS patch doesn't name its game. Pick the one it was made for.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                if (choices.isEmpty()) Text("No games in your list yet.", Modifier.padding(vertical = 14.dp))
+                for (g in choices) {
+                    Row(Modifier.fillMaxWidth().clickable { onPick(g) }.heightIn(min = 48.dp).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(g.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        g.console?.let {
+                            Text(it.mark, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onPickFile) { Text("Pick a file") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
 }
 
 /** A text button in the error colour, for what can't be undone. */
