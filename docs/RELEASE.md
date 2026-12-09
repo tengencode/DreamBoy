@@ -46,8 +46,8 @@ sign in to RetroAchievements again (the sign-in is never in backups). Uninstall 
    - `aapt2 dump badging app-release.apk` shows `package: name='com.tengen.dreamboy'`, the new version and
      `application-label:'DreamBoy'`, and **no** `application-debuggable`;
    - `apksigner verify --print-certs app-release.apk` shows your key.
-6. Copy it to `DreamBoy-<version>.apk` and try it on a real phone first: copy the file over and open it from the files
-   app, as users will.
+6. Copy it to `DreamBoy-<version>.apk` and try it on a real phone first: Claude installs it over the last release on a
+   phone connected by USB (`adb install -r`, data kept) and checks it there; the user tests nothing (CLAUDE.md).
 7. Tag and publish (the remote is `https://github.com/tengencode/DreamBoy`):
    ```bash
    git tag v<version>
