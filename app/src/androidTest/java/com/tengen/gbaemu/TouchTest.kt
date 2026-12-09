@@ -1,5 +1,7 @@
 package com.tengen.gbaemu
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -8,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -18,9 +21,10 @@ class TouchTest {
     private lateinit var view: TouchControlsView
     private var mask = -1
 
-    private fun makeView(width: Int, height: Int, sideways: Boolean) = inst.runOnMainSync {
+    private fun makeView(width: Int, height: Int, sideways: Boolean, turbo: Boolean = false) = inst.runOnMainSync {
         view = TouchControlsView(inst.targetContext)
         view.sideways = sideways
+        view.turbo = turbo
         view.onMask = { mask = it }
         view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
@@ -116,5 +120,35 @@ class TouchTest {
         assertEquals(KeyMap.LEFT, mask)
         send(MotionEvent.ACTION_UP, dpad(180.0))
         assertEquals(0, mask)
+    }
+
+    /** The view drawn into a picture: the colour at (x, y). */
+    private fun pixel(x: Float, y: Float): Int {
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        inst.runOnMainSync { view.draw(Canvas(bitmap)) }
+        return bitmap.getPixel(x.toInt(), y.toInt()).also { bitmap.recycle() }
+    }
+
+    @Test
+    fun turboButtonsAreDrawnAndPressTurbo() {
+        for ((w, h) in listOf(1080 to 2400, 2400 to 1080)) {
+            makeView(w, h, sideways = w > h)
+            val (x, y) = view.touchLayout!!.let { TouchLayout(it.width, it.height, inst.targetContext.resources.displayMetrics.density, it.sideways, turbo = true) }
+                .buttons.first { it.bit == KeyMap.TURBO_A }.let { it.cx to it.cy }
+            assertEquals(0, pixel(x, y) ushr 24) // switched off: nothing there
+            mask = 0 // an empty touch sends nothing: anything pressed would change it
+            send(MotionEvent.ACTION_DOWN, x to y)
+            assertEquals(0, mask)
+            send(MotionEvent.ACTION_UP, x to y)
+            makeView(w, h, sideways = w > h, turbo = true)
+            assertEquals(x to y, centre(KeyMap.TURBO_A))
+            assertNotEquals(0, pixel(x, y) ushr 24) // drawn
+            for (bit in listOf(KeyMap.TURBO_A, KeyMap.TURBO_B)) {
+                send(MotionEvent.ACTION_DOWN, centre(bit))
+                assertEquals(bit, mask)
+                send(MotionEvent.ACTION_UP, centre(bit))
+                assertEquals(0, mask)
+            }
+        }
     }
 }

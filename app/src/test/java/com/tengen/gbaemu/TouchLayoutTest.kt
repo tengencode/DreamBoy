@@ -215,4 +215,69 @@ class TouchLayoutTest {
         val moved = sideways.with(LayoutItem.A, Place(0.5f, 0.5f))
         assertTrue(moved.overGame(moved.button(KeyMap.A)))
     }
+
+    @Test
+    fun turboButtonsOnlyWhenSwitchedOn() {
+        for (console in listOf(Console.GBA, Console.GB)) for (side in listOf(false, true)) {
+            val w = if (side) 2400f else 1080f
+            val h = if (side) 1080f else 2400f
+            val off = TouchLayout(w, h, density, side, console = console)
+            assertTrue(off.buttons.none { it.bit == KeyMap.TURBO_A || it.bit == KeyMap.TURBO_B })
+            assertFalse(LayoutItem.TURBO_A in off.items || LayoutItem.TURBO_B in off.items)
+            val on = TouchLayout(w, h, density, side, console = console, turbo = true)
+            assertEquals(off.buttons.size + 2, on.buttons.size)
+            assertEquals(off.items + listOf(LayoutItem.TURBO_A, LayoutItem.TURBO_B), on.items)
+            for (b in off.buttons) assertEquals(b, on.button(b.bit)) // nothing else moves
+        }
+    }
+
+    @Test
+    fun turboButtonsSitNearAAndBAndOverlapNothing() {
+        val screens = listOf(Triple(1080f, 2400f, 2.625f), Triple(720f, 1280f, 2f), Triple(2400f, 1080f, 2.625f))
+        for ((w, h, d) in screens) for (console in listOf(Console.GBA, Console.GB)) {
+            val l = TouchLayout(w, h, d, sideways = w > h, console = console, turbo = true)
+            val what = "${w}x$h $console"
+            val a = l.button(KeyMap.A)
+            val aRadius = (a.right - a.left) / 2
+            for ((turbo, near) in listOf(KeyMap.TURBO_A to KeyMap.A, KeyMap.TURBO_B to KeyMap.B)) {
+                val t = l.button(turbo)
+                val n = l.button(near)
+                assertTrue(what, t.round)
+                assertEquals(what, 0.7f * aRadius, (t.right - t.left) / 2, delta)
+                assertTrue(what, kotlin.math.hypot(t.cx - n.cx, t.cy - n.cy) <= 2.5f * aRadius)
+                assertTrue(what, t.left >= 0f && t.top >= 0f && t.right <= w && t.bottom <= h)
+            }
+            val boxes = (l.items - LayoutItem.PICTURE).map { it to l.box(it) }
+            for ((i, x) in boxes.withIndex()) for ((y, yb) in boxes.drop(i + 1)) {
+                assertFalse("$what ${x.first} overlaps $y", x.second.overlaps(yb))
+            }
+            if (!l.sideways) assertFalse(what, l.box(LayoutItem.TURBO_A).overlaps(l.picture))
+        }
+    }
+
+    @Test
+    fun aTurboButtonPressesItsBit() {
+        for (l in listOf(TouchLayout(1080f, 2400f, density, false, turbo = true), TouchLayout(2400f, 1080f, density, true, turbo = true))) {
+            val ta = l.button(KeyMap.TURBO_A)
+            val tb = l.button(KeyMap.TURBO_B)
+            assertEquals(KeyMap.TURBO_A, l.buttonsAt(ta.cx, ta.cy))
+            assertEquals(KeyMap.TURBO_B, l.buttonsAt(tb.cx, tb.cy))
+            assertEquals(KeyMap.A, l.buttonsAt(l.button(KeyMap.A).cx, l.button(KeyMap.A).cy)) // A is still A
+        }
+    }
+
+    @Test
+    fun turboItemsCanBeEdited() {
+        val l = TouchLayout(1080f, 2400f, density, false, console = Console.GB, turbo = true)
+        assertEquals(LayoutItem.TURBO_A, l.itemAt(l.box(LayoutItem.TURBO_A).cx, l.box(LayoutItem.TURBO_A).cy))
+        val moved = l.with(LayoutItem.TURBO_B, Place(0.5f, 0.6f, 2f))
+        assertTrue(moved.turbo) // with() keeps the switch
+        val tb = moved.button(KeyMap.TURBO_B)
+        assertEquals(540f, tb.cx, delta)
+        assertEquals(1440f, tb.cy, delta)
+        assertEquals(2f, moved.place(LayoutItem.TURBO_B).scale, 0.0001f)
+        assertEquals(KeyMap.TURBO_B, moved.buttonsAt(540f, 1440f))
+        // switched off, an edit for them is kept but nothing is drawn
+        assertTrue(TouchLayout(1080f, 2400f, density, false, moved.edits).buttons.none { it.bit == KeyMap.TURBO_B })
+    }
 }

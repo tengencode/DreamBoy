@@ -1026,7 +1026,7 @@ fun GameScreen(controlsHidden: Boolean, fastOn: Boolean, onTouchMask: (Int) -> U
                onManualLight: (Int?) -> Unit = {}, touchLook: Int = Settings.LOOK_NORMAL, buzz: Boolean = true,
                layouts: LayoutStore.Layouts = LayoutStore.Layouts(), showSpeed: Boolean = false, skin: Skin = Skins.PLAIN,
                fitMode: Int = Settings.SIZE_FIT, delta: SkinFiles.Imported? = null, onAction: (DeltaSkin.Action) -> Unit = {},
-               onSkinFailed: () -> Unit = {}, console: Console = Console.GBA,
+               onSkinFailed: () -> Unit = {}, console: Console = Console.GBA, turbo: Boolean = false,
                overlay: @Composable BoxScope.() -> Unit = {}) {
     // The skin's body round the picture: here, and inside the game's surface by OpenGL (NativeBridge.setBackground);
     // black with a Delta skin (9).
@@ -1071,6 +1071,7 @@ fun GameScreen(controlsHidden: Boolean, fastOn: Boolean, onTouchMask: (Int) -> U
             update = { v ->
                 v.sideways = sideways
                 v.console = console
+                v.turbo = turbo
                 v.edits = edits
                 v.hidden = controlsHidden
                 v.fastOn = fastOn

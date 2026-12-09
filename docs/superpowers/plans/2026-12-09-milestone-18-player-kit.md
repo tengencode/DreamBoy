@@ -424,17 +424,17 @@ impeccable (the mark that tells them apart).
   second ring), pressed state as A and B. Delta skins: unchanged (no turbo).
 - Layout edits for the two items are stored like any item (`LayoutStore` already keys by id).
 
-- [ ] **Step 1:** Failing tests in `TouchLayoutTest`: `turboButtonsOnlyWhenSwitchedOn`;
+- [x] **Step 1:** Failing tests in `TouchLayoutTest`: `turboButtonsOnlyWhenSwitchedOn`;
   `turboButtonsSitNearAAndBAndOverlapNothing` (upright 1080 × 2400 @ 2.625 and 720 × 1280 @ 2.0, sideways 2400 ×
   1080 @ 2.625; GBA and GB; each turbo centre within `2.5 ×` A's radius of A's (B's) centre, no box overlap);
   `aTurboButtonPressesItsBit`; `turboItemsCanBeEdited`. `LayoutStoreTest`: `turboEditsRoundTrip`. On-device
   `TouchTest.turboButtonsAreDrawnAndPressTurbo`.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: switch on, play with Turbo A held
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: switch on, play with Turbo A held
   upright and sideways in a GBA and a Game Boy game; move and size them in the layout editor; screenshots
   `.impeccable/review/18-*`.
-- [ ] **Step 5:** Commit `app: Turbo A and Turbo B touch buttons`.
+- [x] **Step 5:** Commit `app: Turbo A and Turbo B touch buttons`.
 
 ### Task 10: Screenshots
 

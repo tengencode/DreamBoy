@@ -248,6 +248,7 @@ class MainActivity : ComponentActivity() {
                         fitMode = settings.size,
                         delta = activeSkin(),
                         console = gameConsole,
+                        turbo = settings.touchTurbo,
                         onAction = ::skinAction,
                         onSkinFailed = { toast("This skin's picture could not be drawn") },
                         overlay = { RaPopupLayer(raView, badges, belowSpeedLabel = settings.showSpeed) },
@@ -436,7 +437,7 @@ class MainActivity : ComponentActivity() {
                         onCancel = ::closeLayoutEditor,
                         // (the family being edited, not the playing game's: a Delta skin lacking this direction uses Plain)
                         skin = if (chosenSkin(settings, editConsole.family, importedSkins) != null) Skins.PLAIN else Skins.at(settings.skin),
-                        fitMode = settings.size, console = editConsole)
+                        fitMode = settings.size, console = editConsole, turbo = settings.touchTurbo)
                 }
                 waitingKey?.let { (bit, device) ->
                     KeyWaitLayer(KeyMap.bindings.first { it.bit == bit }.button, device, onCancel = { waitingKey = null })

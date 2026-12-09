@@ -67,4 +67,13 @@ class LayoutStoreTest {
         assertFalse(File(dir, "layout.json").exists())
         dir.deleteRecursively()
     }
+
+    @Test
+    fun turboEditsRoundTrip() {
+        val l = LayoutStore.Layouts().with(false, mapOf(LayoutItem.TURBO_A to Place(0.8f, 0.6f, 1.25f)))
+            .with(true, mapOf(LayoutItem.TURBO_B to Place(0.9f, 0.4f, 0.5f)), "gb")
+        val json = LayoutStore.toJson(l)
+        assertTrue(json.contains("\"turbo_a\"") && json.contains("\"turbo_b\""))
+        assertEquals(l, LayoutStore.fromJson(json))
+    }
 }
