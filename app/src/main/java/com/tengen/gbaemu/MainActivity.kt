@@ -1004,6 +1004,7 @@ class MainActivity : ComponentActivity() {
         sendCheats() // after the ROM, its save file and the automatic state: before the first frame
         NativeBridge.start()
         playing = true
+        applyPicture()
         applyBackground()
         setFullScreen(true)
         startExtras()
@@ -1477,8 +1478,12 @@ class MainActivity : ComponentActivity() {
     private fun applyBackground(s: Settings = settings) =
         NativeBridge.setBackground(if (chosenSkin(s, gameConsole.family, importedSkins) != null) 0xFF000000.toInt() else Skins.at(s.skin).body)
 
+    /** The picture settings; the colour correction follows the loaded game's console, so a game start sends them again. */
+    private fun applyPicture(s: Settings = settings) = NativeBridge.setPicture(s.size, s.smooth,
+        Settings.colourMode(s.colourFix, Console.ofNative(NativeBridge.console())), s.filter)
+
     private fun applySettings(s: Settings) {
-        NativeBridge.setPicture(s.size, s.smooth, NativeBridge.COLOUR_NONE, NativeBridge.FILTER_NONE) // Task 6: the settings
+        applyPicture(s)
         NativeBridge.setLook(Looks.forGame(s, current?.takeIf { playing }?.id?.let(gameSettings::of) ?: GameSettings.Game()))
         applyBackground(s)
         NativeBridge.setSound(s.sound, s.soundBursts)

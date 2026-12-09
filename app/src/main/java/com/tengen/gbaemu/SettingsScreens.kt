@@ -179,7 +179,8 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                 when (page) {
                     SettingsPage.MAIN -> {
                         Group {
-                        NavRow(Icons.Filled.Image, "Picture", "${if (s.smooth) "Smooth" else "Sharp"} · ${Settings.SIZE_NAMES[s.size]}") { onPage(SettingsPage.PICTURE) }
+                        NavRow(Icons.Filled.Image, "Picture", "${if (s.smooth) "Smooth" else "Sharp"} · ${Settings.SIZE_NAMES[s.size]}" +
+                            if (s.filter != NativeBridge.FILTER_NONE) " · ${Settings.FILTER_NAMES[s.filter]}" else "") { onPage(SettingsPage.PICTURE) }
                         NavRow(Icons.AutoMirrored.Filled.VolumeUp, "Sound", if (s.sound) "On · ${Settings.DELAY_NAMES[s.delay]} delay" else "Off") { onPage(SettingsPage.SOUND) }
                         NavRow(Icons.Filled.FastForward, "Fast-forward and rewind", Settings.speedName(s.fastSpeed) + " · " +
                             if (s.rewind) "Rewind ${Settings.LENGTH_NAMES[s.rewindLength].lowercase()}" else "Rewind off") { onPage(SettingsPage.SPEED) }
@@ -206,8 +207,12 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                             help = "Sharp keeps every GBA pixel crisp; Smooth softens the edges.")
                         ChoiceRow("Size", SIZE_SHORT, s.size, { onChange(s.copy(size = it)) },
                             help = "Whole steps: every GBA pixel the same size (crisper, a little smaller). Sideways, the size matters most.")
+                        ChoiceRow("Screen filter", Settings.FILTER_NAMES, s.filter, { onChange(s.copy(filter = it)) },
+                            help = "A faint grid between pixels, or lines like a TV. Shows best with large pixels.")
                         SwitchRow("Show speed", s.showSpeed, { onChange(s.copy(showSpeed = it)) },
                             help = "Frames per second at the top of the game, and how many times real speed (1.0× = normal).")
+                        SwitchRow("Colour correction", s.colourFix, { onChange(s.copy(colourFix = it)) },
+                            help = "Colours as the GBA and Game Boy Color screens showed them. Grey Game Boy games are not changed.")
                         NavRow(Icons.Filled.Palette, "Grey Game Boy games", Looks.name(s.greyLook), last = true) { pickLook = true }
                     }
                     SettingsPage.SOUND -> Group {

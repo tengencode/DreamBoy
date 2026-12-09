@@ -71,6 +71,37 @@ class ScreensTest {
         assertEquals(Settings.SIZE_NAMES.indexOf("Whole-number steps"), changed.size)
     }
 
+    @Test
+    fun thePicturePageHasColourAndFilter() { // 18
+        var changed = Settings()
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.PICTURE, Settings(), KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = { changed = it }, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {})
+            }
+        }
+        compose.onNodeWithText("Colour correction").performScrollTo().performClick()
+        assertEquals(false, changed.colourFix) // it was on
+        compose.onNodeWithText("Scanlines").performScrollTo().performClick()
+        assertEquals(NativeBridge.FILTER_SCANLINES, changed.filter)
+    }
+
+    @Test
+    fun thePictureSummaryNamesAFilterOnlyWhenOneIsOn() {
+        val s = mutableStateOf(Settings())
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.MAIN, s.value, KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {})
+            }
+        }
+        compose.onNodeWithText("Sharp · Fit screen").assertIsDisplayed()
+        s.value = Settings(filter = NativeBridge.FILTER_GRID)
+        compose.onNodeWithText("Sharp · Fit screen · LCD grid").assertIsDisplayed()
+    }
+
     /** Settings at [start], following onPage like the app does; [opened] counts GitHub-page taps. */
     private fun settingsAt(start: SettingsPage, onGithub: () -> Unit = {}) {
         val page = mutableStateOf(start)

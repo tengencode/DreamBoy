@@ -103,6 +103,36 @@ class SettingsTest {
     }
 
     @Test
+    fun colourAndFilterRoundTrip() { // 18
+        val store = MemoryStore()
+        for (s in listOf(Settings(colourFix = false, filter = NativeBridge.FILTER_SCANLINES), Settings(filter = NativeBridge.FILTER_GRID))) {
+            s.save(store)
+            assertEquals(s, Settings.load(store))
+        }
+    }
+
+    @Test
+    fun aSettingsFileFrom130GetsTheNewDefaults() {
+        val store = MemoryStore()
+        store.put("size", Settings.SIZE_INTEGER) // 1.3.0 knew neither colour_fix nor screen_filter
+        val s = Settings.load(store)
+        assertEquals(true, s.colourFix)
+        assertEquals(NativeBridge.FILTER_NONE, s.filter)
+        store.put("screen_filter", 7)
+        assertEquals(NativeBridge.FILTER_NONE, Settings.load(store).filter)
+        assertEquals(listOf("None", "LCD grid", "Scanlines"), Settings.FILTER_NAMES)
+    }
+
+    @Test
+    fun colourModeFollowsTheConsole() {
+        assertEquals(NativeBridge.COLOUR_GBA, Settings.colourMode(true, Console.GBA))
+        assertEquals(NativeBridge.COLOUR_GBC, Settings.colourMode(true, Console.GBC))
+        assertEquals(NativeBridge.COLOUR_NONE, Settings.colourMode(true, Console.GB)) // grey games keep their own colours
+        assertEquals(NativeBridge.COLOUR_NONE, Settings.colourMode(true, null))
+        for (c in Console.entries) assertEquals(NativeBridge.COLOUR_NONE, Settings.colourMode(false, c))
+    }
+
+    @Test
     fun pickingAnImportedSkinTouchesOnlyItsFamily() {
         val s = Settings(skin = 4, skinImport = 2)
         assertEquals(Settings(skin = 4, skinImport = 2, skinImportGb = 5), s.withImported("gb", 5))

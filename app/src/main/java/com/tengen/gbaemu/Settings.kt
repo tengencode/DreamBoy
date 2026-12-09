@@ -28,6 +28,8 @@ data class Settings(
     // Leaderboards (15): the started / failed notes and the live counters over the game; scores always show.
     val leaderboardNotes: Boolean = true,
     val greyLook: Int = Looks.AUTO, // grey Game Boy games' colours (17c): Looks.AUTO or a look's number
+    val colourFix: Boolean = true, // GBA and Game Boy Color games in their screens' own colours (18)
+    val filter: Int = NativeBridge.FILTER_NONE, // the screen filter (18): NativeBridge.FILTER_*
 ) {
     /** AAudio's own buffer, in bursts. */
     val soundBursts: Int get() = when (delay) {
@@ -76,6 +78,8 @@ data class Settings(
         store.put("ra_hardcore", flag(hardcore))
         store.put("ra_lb_notes", flag(leaderboardNotes))
         store.put("grey_look", greyLook)
+        store.put("colour_fix", flag(colourFix))
+        store.put("screen_filter", filter)
     }
 
     companion object {
@@ -100,6 +104,15 @@ data class Settings(
         val LENGTH_NAMES = listOf("About 1 minute", "About 2½ minutes", "About 5 minutes")
         val LOOK_NAMES = listOf("Normal", "Faint", "Strong")
         val SPEEDS = listOf(2, 4, 8, NativeBridge.FF_MAX)
+        val FILTER_NAMES = listOf("None", "LCD grid", "Scanlines")
+
+        /** The shader's colour correction for a game of [console]: its own screen's, none for grey games or when [on] is off. */
+        fun colourMode(on: Boolean, console: Console?): Int = when {
+            !on -> NativeBridge.COLOUR_NONE
+            console == Console.GBA -> NativeBridge.COLOUR_GBA
+            console == Console.GBC -> NativeBridge.COLOUR_GBC
+            else -> NativeBridge.COLOUR_NONE
+        }
 
         fun speedName(speed: Int) = if (speed == NativeBridge.FF_MAX) "Max" else "$speed×"
 
@@ -124,6 +137,8 @@ data class Settings(
                 hardcore = bool(store, "ra_hardcore", d.hardcore),
                 leaderboardNotes = bool(store, "ra_lb_notes", d.leaderboardNotes),
                 greyLook = store.get("grey_look")?.takeIf(Looks::valid) ?: d.greyLook,
+                colourFix = bool(store, "colour_fix", d.colourFix),
+                filter = choice(store, "screen_filter", FILTER_NAMES.indices, d.filter),
             )
         }
 

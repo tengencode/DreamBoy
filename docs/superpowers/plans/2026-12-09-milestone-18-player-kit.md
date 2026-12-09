@@ -343,16 +343,16 @@ and stop), `Licences.kt`, `app/build.gradle.kts` (the licence copy), `third_part
   like a TV. Shows best with large pixels."). The main page's Picture summary adds the filter when it is not None.
 - The credit as in "Decisions settled here".
 
-- [ ] **Step 1:** Failing tests. `SettingsTest`: `colourAndFilterRoundTrip`, `aSettingsFileFrom130GetsTheNewDefaults`
+- [x] **Step 1:** Failing tests. `SettingsTest`: `colourAndFilterRoundTrip`, `aSettingsFileFrom130GetsTheNewDefaults`
   (an empty store → `colourFix` true, `filter` 0; `screen_filter = 7` → 0); `colourModeFollowsTheConsole` (GBA 1,
   GBC 2, GB 0, null 0, off 0). `LicencesTest`: `aresIsCredited` (a row with asset `licences/ares-isc.txt`). `ScreensTest`:
   `thePicturePageHasColourAndFilter` (switch on by default; picking Scanlines calls `onChange` with `filter = 2`).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. Look at a GBA, a grey Game Boy and a Game Boy Color
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. Look at a GBA, a grey Game Boy and a Game Boy Color
   game (own test ROMs) with correction on and off and each filter, upright and sideways, sharp and smooth, fit and
   whole steps (screenshots `.impeccable/review/18-*`).
-- [ ] **Step 5:** Commit `app: colour correction (on by default) and the screen filter in Settings → Picture`.
+- [x] **Step 5:** Commit `app: colour correction (on by default) and the screen filter in Settings → Picture`.
 
 ### Task 7: Turbo on the emulation thread
 
