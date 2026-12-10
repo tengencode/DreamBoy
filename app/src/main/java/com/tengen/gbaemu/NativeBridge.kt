@@ -87,6 +87,10 @@ object NativeBridge {
     /** The current picture, frameWidth() x frameHeight() BGR555 pixels (only while paused), or null. */
     external fun frameBgr555(): ShortArray?
 
+    /** [pixels] (a frameBgr555 frame) drawn by the picture shader at 4x its size, sharp, with the colour correction
+     *  [colour] (COLOUR_*) and no screen filter: ARGB pixels, top row first, or null. */
+    external fun screenshot(pixels: ShortArray, colour: Int): IntArray?
+
     const val ERR_BIOS_SIZE = 2
     const val ERR_STATE = 5
     const val ERR_CHEAT = 6

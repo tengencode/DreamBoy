@@ -22,6 +22,14 @@ class UiTextTest {
     }
 
     @Test
+    fun theScreenshotNoteSaysWhereItWent() {
+        assertEquals("Screenshot saved to Pictures/DreamBoy", Screenshots.SAVED)
+        assertTrue(Screenshots.SAVED.endsWith(Screenshots.FOLDER))
+        assertEquals("Couldn't save the screenshot.", Screenshots.FAILED)
+        assertEquals("Can't save screenshots without storage permission.", Screenshots.NO_PERMISSION)
+    }
+
+    @Test
     fun everyPatchRefusalHasItsOwnSentence() {
         val words = Patch.Reason.entries.map(::patchRefusedText)
         assertEquals(Patch.Reason.entries.size, words.toSet().size)

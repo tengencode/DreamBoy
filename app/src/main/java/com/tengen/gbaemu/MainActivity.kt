@@ -1,11 +1,14 @@
 package com.tengen.gbaemu
 
+import android.Manifest
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -174,6 +177,9 @@ class MainActivity : ComponentActivity() {
     private val pickBackupFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) useBackupFolder(uri)
     }
+    private val askStorage = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) takeScreenshot() else toast(Screenshots.NO_PERMISSION)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -326,7 +332,7 @@ class MainActivity : ComponentActivity() {
                     MenuPage.MAIN -> GameMenu(currentTitle, fastSpeed, onFastSpeed = { changeSettings(settings.copy(fastSpeed = it)) },
                         onResume = ::resumeGame, onSave = { menu = MenuPage.SAVE },
                         onLoad = { menu = MenuPage.LOAD }, onCheats = { menu = MenuPage.CHEATS },
-                        onSettings = { settingsPage = SettingsPage.MAIN },
+                        onSettings = { settingsPage = SettingsPage.MAIN }, onScreenshot = ::takeScreenshot,
                         onRestart = { askRestart = true }, onQuit = ::quitGame,
                         locked = hardcoreOn, onAchievements = if (raSet) ({
                             raList = NativeBridge.raSummary() to RaAchievement.list(NativeBridge.raAchievements())
@@ -1064,6 +1070,21 @@ class MainActivity : ComponentActivity() {
         if (states?.save(slot) == true) toast("Saved to slot $slot") else toast("Couldn't save the state.")
         slotsChanged++
         resumeGame()
+    }
+
+    /** The paused game's picture into Pictures/DreamBoy (18), drawn as the screen shows it but 4x and without a filter. */
+    private fun takeScreenshot() {
+        if (Build.VERSION.SDK_INT < 29 &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) return askStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        val frame = NativeBridge.frameBgr555() ?: return toast(Screenshots.FAILED)
+        val (w, h) = States.sizeOf(frame.size)
+        val colour = Settings.colourMode(settings.colourFix, Console.ofNative(NativeBridge.console()))
+        val title = currentTitle
+        thread(name = "screenshot") {
+            val ok = NativeBridge.screenshot(frame, colour)?.let { Screenshots.save(this, title, it, w * 4, h * 4) } == true
+            runOnUiThread { Toast.makeText(this, if (ok) Screenshots.SAVED else Screenshots.FAILED, Toast.LENGTH_SHORT).show() }
+        }
     }
 
     private fun loadFrom(slot: Int) {

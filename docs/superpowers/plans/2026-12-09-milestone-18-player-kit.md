@@ -98,7 +98,7 @@ small pure-C piece on the emulation thread.
 4. **Grey Game Boy games and correction:** a grey game is never corrected, also when the setting is on, and a Game Boy
    game that runs as Game Boy Color is corrected as one → Task 6 (`colourModeFollowsTheConsole`).
 5. **A game name with characters a file name can't hold** ("A/B: C?") gives a valid screenshot name → Task 10
-   (`aScreenshotNameIsCleaned`).
+   ✅ (`aScreenshotNameIsCleaned`).
 
 ---
 
@@ -457,18 +457,18 @@ impeccable (the mark that tells them apart).
   else `frameBgr555` → `screenshot` → save on a background thread → a short note "Screenshot saved to
   Pictures/DreamBoy" (or "Couldn't save the screenshot."). The menu stays open.
 
-- [ ] **Step 1:** Failing tests. `ScreenshotsTest`: `aScreenshotNameIsCleaned` (`"A/B: C?"` at a fixed time →
+- [x] **Step 1:** Failing tests. `ScreenshotsTest`: `aScreenshotNameIsCleaned` (`"A/B: C?"` at a fixed time →
   `"A_B_ C_ 2026-12-09 14-03-22.png"`), `aLongNameIsCut`. On-device `ScreenshotDeviceTest`:
   `aScreenshotIsTheFrameTimesFourWithItsCorrection` (a made-up GBA frame: 960 × 640; pixel (4x+i, 4y+j) equals
   `debugDrawFrameLook` at 1× with `COLOUR_GBA` at (x, y), for all i, j in 0..3; a Game Boy frame → 640 × 576),
   `aScreenshotLandsInPicturesDreamBoy` (save, then query `MediaStore` by display name: found, relative path
   `Pictures/DreamBoy/`, decodes to 960 × 640; the test deletes it after). `ScreensTest`:
   `thePauseMenuHasScreenshot`.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — fail.
-- [ ] **Step 3:** Implement with impeccable (the row and the note).
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: a screenshot from a GBA and a
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — fail.
+- [x] **Step 3:** Implement with impeccable (the row and the note).
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: a screenshot from a GBA and a
   Game Boy Color game shows in the Photos / Files app under Pictures/DreamBoy.
-- [ ] **Step 5:** Commit `app: Screenshot in the pause menu, saved to Pictures/DreamBoy`.
+- [x] **Step 5:** Commit `app: Screenshot in the pause menu, saved to Pictures/DreamBoy`.
 
 ### Task 11: The words and the version
 

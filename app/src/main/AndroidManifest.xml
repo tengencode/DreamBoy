@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Box art and cheat files from libretro (10b); granted without asking. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Screenshots (18): Android 8-9 need it to write Pictures/DreamBoy; asked the first time. 10+ use MediaStore. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <!-- Android's own backup off (11): the app's data leaves the phone only in the user's own backups. -->
     <application

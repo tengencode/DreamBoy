@@ -65,6 +65,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.HideImage
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Replay
@@ -594,7 +595,8 @@ internal fun MenuLayer(maxWidth: Dp = 440.dp, content: @Composable ColumnScope.(
 @Composable
 fun GameMenu(title: String, fastSpeed: Int, onFastSpeed: (Int) -> Unit, onResume: () -> Unit, onSave: () -> Unit,
              onLoad: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit, onRestart: () -> Unit, onQuit: () -> Unit,
-             locked: Boolean = false, onAchievements: (() -> Unit)? = null, onLeaderboards: (() -> Unit)? = null) {
+             locked: Boolean = false, onAchievements: (() -> Unit)? = null, onLeaderboards: (() -> Unit)? = null,
+             onScreenshot: () -> Unit = {}) {
     BoxWithConstraints {
         val wide = maxWidth > maxHeight && maxHeight < 520.dp
         MenuLayer(maxWidth = if (wide) 720.dp else 420.dp) {
@@ -607,7 +609,7 @@ fun GameMenu(title: String, fastSpeed: Int, onFastSpeed: (Int) -> Unit, onResume
                         RestartQuit(onRestart, onQuit)
                     }
                     Column(Modifier.weight(1f).align(Alignment.CenterVertically)) {
-                        MenuTilesCut(onSave, onLoad, onCheats, onSettings, locked, onAchievements, onLeaderboards)
+                        MenuTilesCut(onSave, onLoad, onScreenshot, onCheats, onSettings, locked, onAchievements, onLeaderboards)
                     }
                 }
             } else {
@@ -616,7 +618,7 @@ fun GameMenu(title: String, fastSpeed: Int, onFastSpeed: (Int) -> Unit, onResume
                     Spacer(Modifier.height(16.dp))
                     ResumeButton(onResume)
                     Spacer(Modifier.height(14.dp))
-                    MenuTiles(onSave, onLoad, onCheats, onSettings, locked, onAchievements, onLeaderboards)
+                    MenuTiles(onSave, onLoad, onScreenshot, onCheats, onSettings, locked, onAchievements, onLeaderboards)
                     SpeedChoices(fastSpeed, onFastSpeed)
                     RestartQuit(onRestart, onQuit)
                 }
@@ -635,9 +637,9 @@ private fun ResumeButton(onResume: () -> Unit) {
 }
 
 @Composable
-private fun MenuTiles(onSave: () -> Unit, onLoad: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit,
+private fun MenuTiles(onSave: () -> Unit, onLoad: () -> Unit, onScreenshot: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit,
                       locked: Boolean = false, onAchievements: (() -> Unit)? = null, onLeaderboards: (() -> Unit)? = null) {
-    val rows = menuRows(onSave, onLoad, onCheats, onSettings, locked, onAchievements, onLeaderboards)
+    val rows = menuRows(onSave, onLoad, onScreenshot, onCheats, onSettings, locked, onAchievements, onLeaderboards)
     Column {
         rows.forEachIndexed { i, row ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -648,19 +650,23 @@ private fun MenuTiles(onSave: () -> Unit, onLoad: () -> Unit, onCheats: () -> Un
 
 /** Sideways the rows sit in their own column; on a short screen it scrolls, cut partway through a row so it plainly goes on. */
 @Composable
-private fun ColumnScope.MenuTilesCut(onSave: () -> Unit, onLoad: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit,
+private fun ColumnScope.MenuTilesCut(onSave: () -> Unit, onLoad: () -> Unit, onScreenshot: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit,
                                      locked: Boolean, onAchievements: (() -> Unit)?, onLeaderboards: (() -> Unit)?) {
-    val rows = menuRows(onSave, onLoad, onCheats, onSettings, locked, onAchievements, onLeaderboards)
+    val rows = menuRows(onSave, onLoad, onScreenshot, onCheats, onSettings, locked, onAchievements, onLeaderboards)
     CutList(rows.size, rows.size) { i -> rows[i]() }
 }
 
-/** The pause menu's rows, in order: Save state, Load state, Achievements and Leaderboards (games that have them), Cheats, Settings. */
-private fun menuRows(onSave: () -> Unit, onLoad: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit, locked: Boolean,
+/**
+ * The pause menu's rows, in order: Save state, Load state, Screenshot, Achievements and Leaderboards (games that have
+ * them), Cheats, Settings. Screenshot is never off: it changes nothing in the game, so hardcore allows it.
+ */
+private fun menuRows(onSave: () -> Unit, onLoad: () -> Unit, onScreenshot: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit, locked: Boolean,
                      onAchievements: (() -> Unit)?, onLeaderboards: (() -> Unit)?): List<@Composable () -> Unit> {
     val off = "Off in hardcore mode"
     return buildList {
         add { MenuRow(Icons.Filled.Save, "Save state", onSave) }
         add { MenuRow(Icons.Filled.FolderOpen, "Load state", onLoad, enabled = !locked, note = if (locked) off else null) }
+        add { MenuRow(Icons.Filled.PhotoCamera, "Screenshot", onScreenshot) }
         if (onAchievements != null) add { MenuRow(Icons.Filled.EmojiEvents, "Achievements", onAchievements) }
         if (onLeaderboards != null) add { MenuRow(Icons.Filled.Leaderboard, "Leaderboards", onLeaderboards) }
         add { MenuRow(Icons.Filled.AutoFixHigh, "Cheats", onCheats, enabled = !locked, note = if (locked) off else null) }

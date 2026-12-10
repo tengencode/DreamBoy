@@ -7,12 +7,14 @@
 #include <stdlib.h>
 
 #include "emu_thread.h"
+#include "fit_rect.h"
 #include "frame_hash.h"
 #include "gb.h"
 #include "gl_readback.h"
 #include "jni_shared.h"
 #include "render_thread.h"
 #include "turbo.h"
+#include "video_gl.h"
 
 static emu_t *s_emu;
 static render_thread_t *s_render;
@@ -252,6 +254,29 @@ JNIEXPORT jshortArray JNICALL JNI_FN(frameBgr555)(JNIEnv *env, jobject self) {
     jshortArray out = (*env)->NewShortArray(env, w * h);
     (*env)->SetShortArrayRegion(env, out, 0, w * h, (const jshort *)px);
     return out;
+}
+
+/* A screenshot (18): the frame drawn by the picture shader at 4x, sharp, with the colour correction given and no
+ * filter; ARGB pixels top row first, or null. */
+JNIEXPORT jintArray JNICALL JNI_FN(screenshot)(JNIEnv *env, jobject self, jshortArray pixels, jint colour) {
+    (void)self;
+    jsize count = (*env)->GetArrayLength(env, pixels); /* a Game Boy Advance frame or a Game Boy one */
+    int fw = count == 160 * 144 ? 160 : 240, fh = count == 160 * 144 ? 144 : 160, w = fw * 4, h = fh * 4;
+    if (count != fw * fh) return NULL;
+    jshort *px = (*env)->GetShortArrayElements(env, pixels, NULL);
+    uint32_t *out = malloc((size_t)w * (size_t)h * 4);
+    bool ok = out && gl_readback((const uint16_t *)px, fw, fh, w, h, FIT_STRETCH, false, 0xFF000000u, colour,
+                                 VIDEO_FILTER_NONE, out);
+    (*env)->ReleaseShortArrayElements(env, pixels, px, JNI_ABORT);
+    jintArray result = NULL;
+    if (ok) {
+        for (size_t i = 0; i < (size_t)w * h; i++) /* RGBA bytes (r | g << 8 | b << 16 | a << 24) → ARGB */
+            out[i] = (out[i] & 0xFF00FF00u) | (out[i] & 0xFFu) << 16 | (out[i] >> 16 & 0xFFu);
+        result = (*env)->NewIntArray(env, w * h);
+        if (result) (*env)->SetIntArrayRegion(env, result, 0, w * h, (const jint *)out);
+    }
+    free(out);
+    return result;
 }
 
 JNIEXPORT void JNICALL JNI_FN(setMotion)(JNIEnv *env, jobject self, jint tilt_x, jint tilt_y, jint turn) {

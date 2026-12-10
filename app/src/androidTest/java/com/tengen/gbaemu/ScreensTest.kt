@@ -629,6 +629,19 @@ class ScreensTest {
     }
 
     @Test
+    fun thePauseMenuHasScreenshot() { // every game, hardcore too: a screenshot changes nothing in the game
+        var taken = 0
+        compose.setContent {
+            AppTheme {
+                GameMenu("Sun Quest", 4, onFastSpeed = {}, onResume = {}, onSave = {}, onLoad = {}, onCheats = {}, onSettings = {},
+                    onRestart = {}, onQuit = {}, locked = true, onScreenshot = { taken++ })
+            }
+        }
+        compose.onNodeWithText("Screenshot").performScrollTo().performClick()
+        assertEquals(1, taken)
+    }
+
+    @Test
     fun theLeaderboardsPageListsBoardsThenAScoreTableWithTheUsersRowMarked() {
         val open = mutableStateOf<RaBoard?>(null)
         val boards = listOf(RaBoard(11, true, "Sprint", "Finish fast"), RaBoard(12, false, "Survival", "Last long"))
