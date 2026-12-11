@@ -9,7 +9,9 @@ const nes_region_t nes_regions[2] = {
 };
 
 nes_t *nes_create(void) {
-    return calloc(1, sizeof(nes_t));
+    nes_t *n = calloc(1, sizeof(nes_t));
+    if (n) nes_apu_init(n);
+    return n;
 }
 
 void nes_destroy(nes_t *n) {
@@ -34,6 +36,7 @@ void nes_reset(nes_t *n) {
     n->dma_pending = false;
     nes_cart_reset(n);
     nes_ppu_reset(n, true);
+    nes_apu_reset(n, true);
     memset(&n->cpu, 0, sizeof n->cpu);
     n->cpu.p = NES_FLAG_U; /* S = 0: the reset sequence takes it to $FD */
     nes_cpu_reset(n);
@@ -57,6 +60,7 @@ void nes_tick(nes_t *n) {
     c->poll = c->nmi_edge || (c->irq && !(c->p & NES_FLAG_I));
     nes_ppu_dot(n);
     nes_ppu_dot(n);
+    nes_apu_cycle(n);
 }
 
 void nes_set_timing(nes_t *n, nes_timing_t t) {
@@ -79,11 +83,6 @@ void nes_set_keys(nes_t *n, uint8_t pressed) {
 
 const uint16_t *nes_framebuffer(const nes_t *n) {
     return n->frame;
-}
-
-/* shortcut: silent until the sound chip exists (Task 7 replaces this). */
-size_t nes_audio_read(nes_t *n, int16_t *out, size_t max_frames) {
-    return 0;
 }
 
 uint32_t nes_rom_crc32(const nes_t *n) {

@@ -418,7 +418,7 @@ PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, 
 $4017 frame IRQ into `nes_cpu_set_irq`); `nes_audio_read` (a buffer of at least 2 frames: 2048 stereo samples; older
 samples dropped). The DMC registers exist (writes kept) but the channel plays in Task 8.
 
-- [ ] **Step 1: Failing tests:** pulse duty sequences (12.5 / 25 / 50 / 75 %), timer period (t + 1) × 2 CPU cycles,
+- [x] **Step 1: Failing tests:** pulse duty sequences (12.5 / 25 / 50 / 75 %), timer period (t + 1) × 2 CPU cycles,
   envelope (loop, constant volume), sweep (pulse 1 negates with ones' complement, pulse 2 with two's; muting when
   the target > $7FF or the period < 8, even with the sweep off), length counter table (the 32 values) and halt;
   triangle period t + 1 cycles, linear counter with its reload flag, silent at length 0 or linear 0 (holds its step, no
@@ -431,11 +431,11 @@ samples dropped). The DMC registers exist (writes kept) but the channel plays in
   accumulator adding 32,768 per CPU cycle; a sample is due when it reaches the CPU clock): `nes_audio_samples_per_frame`
   — over 600 NTSC frames 600 × 32768 / 60.0988 ± 2 samples; left == right always; silence = 0 after the filters
   settle.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests:** `apu_test` singles 1–6 (memtext; 7–8 need the DMC: Task 8), and anything Task 4 moved
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests:** `apu_test` singles 1–6 (memtext; 7–8 need the DMC: Task 8), and anything Task 4 moved
   here. **Time-boxed** as in 17a: the older blargg APU tests (`blargg_apu_2005.07.30`, screen or $00F0 results — check
   their readme) as far as two debugging rounds get them; record each in PROGRESS.md.
-- [ ] **Step 6:** Commit `nes: sound — pulse, triangle, noise, the frame counter and the mixer`.
+- [x] **Step 6:** Commit `nes: sound — pulse, triangle, noise, the frame counter and the mixer`.
 
 ### Task 8: Sound — the sample channel and its memory reads
 

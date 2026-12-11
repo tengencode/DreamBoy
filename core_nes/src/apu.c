@@ -1,0 +1,297 @@
+/* The sound chip (NESdev wiki: "APU" and its pages for each part): two pulses, the triangle, the noise, the frame
+ * counter and its IRQ, the non-linear mixer, the console's output filters, and the box average down to 32,768 Hz.
+ * Everything runs once a CPU cycle (nes_apu_cycle from nes_tick); timers count CPU cycles, so a pulse's period is
+ * (t + 1) x 2 of them. The sample channel (DMC) keeps its register writes; it plays from Task 8.
+ * shortcut: NTSC's noise table and frame-counter steps only, until Task 11 adds PAL's. */
+#include <math.h>
+#include <string.h>
+
+#include "nes_internal.h"
+
+static const uint8_t length_table[32] = {10, 254, 20, 2,  40, 4,  80, 6,  160, 8,  60, 10, 14, 12, 26, 14,
+                                         12, 16,  24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30};
+static const uint8_t duty_table[4] = {0x80, 0xC0, 0xF0, 0x3F}; /* bit s: the output at sequencer step s */
+static const uint16_t noise_table[16] = {4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068};
+
+/* The frame counter's steps, in CPU cycles after its reset ("APU Frame Counter"). */
+#define TWO_PI 6.283185307179586
+
+enum { FC_Q1 = 7457, FC_H1 = 14913, FC_Q3 = 22371, FC_IRQ = 29828, FC_H2 = 29829, FC_END4 = 29830, FC_H2_5 = 37281,
+       FC_END5 = 37282 };
+
+void nes_apu_init(nes_t *n) {
+    n->mix_pulse[0] = n->mix_tnd[0] = 0;
+    for (int i = 1; i < 31; i++) n->mix_pulse[i] = (float)(95.52 / (8128.0 / i + 100));
+    for (int i = 1; i < 203; i++) n->mix_tnd[i] = (float)(163.67 / (24329.0 / i + 100));
+}
+
+void nes_apu_reset(nes_t *n, bool power) {
+    nes_apu_t *a = &n->apu;
+    if (power) {
+        memset(a, 0, sizeof *a);
+        a->ch[3].lfsr = 1;
+        /* first-order filters at the CPU rate: RC / (RC + dt) for the high-passes, dt / (RC + dt) for the low-pass */
+        double dt = 1.0 / nes_regions[n->run_timing].cpu_hz, rc90 = 1 / (TWO_PI * 90), rc440 = 1 / (TWO_PI * 440),
+               rc14k = 1 / (TWO_PI * 14000);
+        a->k90 = (float)(rc90 / (rc90 + dt));
+        a->k440 = (float)(rc440 / (rc440 + dt));
+        a->k14k = (float)(dt / (rc14k + dt));
+    } else {
+        nes_apu_write(n, 0x4015, 0x00); /* the reset button: silenced, the triangle back to its first step */
+        a->ch[2].step = 0;
+    }
+    /* As if $4017 was written (power-on: $00; reset: the last value) 9-12 cycles before the first instruction: the
+     * sequence starts as the CPU's 7-cycle reset sequence begins (09.reset_timing passes from 1 cycle before to
+     * here). */
+    a->fc = 0;
+    a->fc_delay = 0;
+    nes_cpu_set_irq(n, NES_IRQ_FRAME, 0);
+}
+
+/* --- The channels ---------------------------------------------------------------------------------------------- */
+
+static int sweep_target(const nes_apu_ch_t *c, int ch) {
+    int change = c->period >> (c->sweep & 7);
+    if (!(c->sweep & 0x08)) return c->period + change;
+    int t = c->period - change - (ch == 0); /* pulse 1 negates with ones' complement */
+    return t < 0 ? 0 : t;
+}
+
+static bool muted(const nes_apu_ch_t *c, int ch) {
+    return c->period < 8 || sweep_target(c, ch) > 0x7FF; /* even with the sweep off */
+}
+
+uint8_t nes_apu_level(const nes_t *n, int ch) {
+    const nes_apu_ch_t *c = &n->apu.ch[ch];
+    if (ch == 2) return c->step < 16 ? 15 - c->step : c->step - 16; /* holds its step when stopped: no pop */
+    if (!c->len) return 0;
+    if (ch == 3 ? c->lfsr & 1 : muted(c, ch) || !(duty_table[c->duty] >> c->step & 1)) return 0;
+    return c->env_const ? c->env_vol : c->env_decay;
+}
+
+float nes_apu_mix(const nes_t *n) {
+    int p = nes_apu_level(n, 0) + nes_apu_level(n, 1);
+    return n->mix_pulse[p] + n->mix_tnd[3 * nes_apu_level(n, 2) + 2 * nes_apu_level(n, 3)];
+}
+
+static void timers(nes_apu_t *a) {
+    for (int i = 0; i < 4; i++) {
+        nes_apu_ch_t *c = &a->ch[i];
+        if (c->timer) {
+            c->timer--;
+            continue;
+        }
+        if (i == 2) { /* the triangle: t + 1 cycles; ultrasonic periods keep running, as the chip does */
+            c->timer = c->period;
+            if (c->len && c->lin) c->step = (c->step + 1) & 31;
+        } else if (i == 3) {
+            c->timer = (uint16_t)(noise_table[c->period] - 1);
+            uint16_t fb = (c->lfsr ^ c->lfsr >> (c->noise_mode ? 6 : 1)) & 1;
+            c->lfsr = (uint16_t)(c->lfsr >> 1 | fb << 14);
+        } else { /* a pulse: (t + 1) x 2 cycles, the sequencer counting down */
+            c->timer = (uint16_t)(c->period * 2 + 1);
+            c->step = (c->step - 1) & 7;
+        }
+    }
+}
+
+void nes_apu_quarter(nes_t *n) {
+    for (int i = 0; i < 4; i++) {
+        nes_apu_ch_t *c = &n->apu.ch[i];
+        if (i == 2) {
+            if (c->lin_reload) c->lin = c->lin_load;
+            else if (c->lin) c->lin--;
+            if (!c->halt) c->lin_reload = false;
+        } else if (c->env_start) {
+            c->env_start = false;
+            c->env_decay = 15;
+            c->env_div = c->env_vol;
+        } else if (c->env_div) {
+            c->env_div--;
+        } else {
+            c->env_div = c->env_vol;
+            if (c->env_decay) c->env_decay--;
+            else if (c->halt) c->env_decay = 15; /* the loop flag */
+        }
+    }
+}
+
+void nes_apu_half(nes_t *n) {
+    nes_apu_t *a = &n->apu;
+    a->half_now = true;
+    for (int i = 0; i < 4; i++) {
+        nes_apu_ch_t *c = &a->ch[i];
+        c->len_pre = c->len;
+        if (c->len && !c->halt) c->len--;
+        if (i > 1) continue;
+        if (!c->sweep_div && (c->sweep & 0x80) && (c->sweep & 7) && !muted(c, i))
+            c->period = (uint16_t)sweep_target(c, i);
+        if (!c->sweep_div || c->sweep_reload) {
+            c->sweep_div = c->sweep >> 4 & 7;
+            c->sweep_reload = false;
+        } else {
+            c->sweep_div--;
+        }
+    }
+}
+
+/* --- The frame counter ----------------------------------------------------------------------------------------- */
+
+static void frame_counter(nes_t *n) {
+    nes_apu_t *a = &n->apu;
+    bool four = !(a->fc_value & 0x80), irq = false;
+    switch (++a->fc) {
+    case FC_Q1:
+    case FC_Q3: nes_apu_quarter(n); break;
+    case FC_H1: nes_apu_quarter(n); nes_apu_half(n); break;
+    case FC_IRQ: irq = four; break;
+    case FC_H2:
+        if (four) {
+            nes_apu_quarter(n);
+            nes_apu_half(n);
+            irq = true;
+        }
+        break;
+    case FC_END4:
+        if (four) a->fc = 0, irq = true;
+        break;
+    case FC_H2_5: nes_apu_quarter(n); nes_apu_half(n); break;
+    case FC_END5: a->fc = 0; break;
+    }
+    if (irq && !(a->fc_value & 0x40)) nes_cpu_set_irq(n, NES_IRQ_FRAME, 1);
+    if (a->fc_delay && --a->fc_delay == 0) { /* the $4017 write takes effect */
+        a->fc = 0;
+        if (!four) {
+            nes_apu_quarter(n);
+            nes_apu_half(n);
+        }
+    }
+}
+
+/* --- Output ---------------------------------------------------------------------------------------------------- */
+
+float nes_apu_filter(nes_apu_t *a, float x) {
+    a->hp90 = a->k90 * (a->hp90 + x - a->hp90_in);
+    a->hp90_in = x;
+    a->hp440 = a->k440 * (a->hp440 + a->hp90 - a->hp440_in);
+    a->hp440_in = a->hp90;
+    a->lp += a->k14k * (a->hp440 - a->lp);
+    return a->lp;
+}
+
+static void put_sample(nes_apu_t *a, int16_t v) {
+    if (a->count == NES_AUDIO_FRAMES) { /* nobody is reading: the oldest goes */
+        a->read = (a->read + 1) % NES_AUDIO_FRAMES;
+        a->count--;
+    }
+    uint32_t at = (a->read + a->count) % NES_AUDIO_FRAMES;
+    a->buf[at * 2] = a->buf[at * 2 + 1] = v;
+    a->count++;
+}
+
+void nes_apu_cycle(nes_t *n) {
+    nes_apu_t *a = &n->apu;
+    a->half_now = false;
+    frame_counter(n);
+    /* A halt flag or length written in the cycle before a half-frame clock lands after it, and that clock makes a
+     * non-zero counter ignore the new length (blargg's len_halt_timing / len_reload_timing). */
+    for (int i = 0; i < 4; i++) {
+        nes_apu_ch_t *c = &a->ch[i];
+        c->halt = c->halt_new;
+        if (c->len_new && !(a->half_now && c->len_pre)) c->len = c->len_new;
+        c->len_new = 0;
+    }
+    timers(a);
+    a->box += nes_apu_filter(a, nes_apu_mix(n));
+    a->box_n++;
+    a->box_acc += NES_AUDIO_RATE;
+    uint32_t hz = nes_regions[n->run_timing].cpu_hz;
+    if (a->box_acc < hz) return;
+    a->box_acc -= hz;
+    float v = a->box / (float)a->box_n * 32767.0f;
+    put_sample(a, (int16_t)lrintf(v > 32767 ? 32767 : v < -32768 ? -32768 : v));
+    a->box = 0;
+    a->box_n = 0;
+}
+
+size_t nes_audio_read(nes_t *n, int16_t *out, size_t max_frames) {
+    nes_apu_t *a = &n->apu;
+    size_t count = a->count < max_frames ? a->count : max_frames;
+    for (size_t i = 0; i < count; i++) {
+        uint32_t at = (uint32_t)((a->read + i) % NES_AUDIO_FRAMES);
+        out[i * 2] = a->buf[at * 2];
+        out[i * 2 + 1] = a->buf[at * 2 + 1];
+    }
+    a->read = (uint32_t)((a->read + count) % NES_AUDIO_FRAMES);
+    a->count -= (uint32_t)count;
+    return count;
+}
+
+/* --- Registers ------------------------------------------------------------------------------------------------- */
+
+uint8_t nes_apu_read(nes_t *n) {
+    uint8_t v = n->open_bus & 0x20;
+    for (int i = 0; i < 4; i++)
+        if (n->apu.ch[i].len) v |= (uint8_t)(1 << i);
+    if (n->cpu.irq & NES_IRQ_FRAME) v |= 0x40;
+    if (n->cpu.irq & NES_IRQ_DMC) v |= 0x80;
+    nes_cpu_set_irq(n, NES_IRQ_FRAME, 0);
+    return v;
+}
+
+
+void nes_apu_write(nes_t *n, uint16_t addr, uint8_t v) {
+    nes_apu_t *a = &n->apu;
+    if (addr >= 0x4010 && addr <= 0x4013) {
+        a->dmc[addr & 3] = v;
+        return;
+    }
+    if (addr == 0x4015) {
+        for (int i = 0; i < 4; i++) {
+            a->ch[i].on = v >> i & 1;
+            if (!a->ch[i].on) a->ch[i].len = a->ch[i].len_new = 0;
+        }
+        a->dmc_on = v & 0x10;
+        return;
+    }
+    if (addr == 0x4017) {
+        a->fc_value = v;
+        a->fc_delay = n->cycles & 1 ? 4 : 3; /* between two sound-chip cycles it waits one more */
+        if (v & 0x40) nes_cpu_set_irq(n, NES_IRQ_FRAME, 0);
+        return;
+    }
+    int ch = addr >> 2 & 3;
+    nes_apu_ch_t *c = &a->ch[ch];
+    switch (addr & 3) {
+    case 0:
+        if (ch == 2) {
+            c->halt_new = v & 0x80;
+            c->lin_load = v & 0x7F;
+        } else {
+            c->duty = v >> 6;
+            c->halt_new = v & 0x20;
+            c->env_const = v & 0x10;
+            c->env_vol = v & 0x0F;
+        }
+        break;
+    case 1:
+        c->sweep = v;
+        c->sweep_reload = true;
+        break;
+    case 2:
+        if (ch == 3) {
+            c->noise_mode = v & 0x80;
+            c->period = v & 0x0F;
+        } else {
+            c->period = (uint16_t)((c->period & 0x700) | v);
+        }
+        break;
+    default:
+        if (ch != 3) c->period = (uint16_t)((c->period & 0xFF) | (v & 7) << 8);
+        if (c->on) c->len_new = length_table[v >> 3];
+        if (ch == 2) c->lin_reload = true;
+        else c->env_start = true;
+        if (ch < 2) c->step = 0;
+        break;
+    }
+}

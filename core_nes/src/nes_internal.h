@@ -88,6 +88,48 @@ typedef struct {
     uint8_t ciram[0x1000]; /* 2 KiB in the console, 4 KiB with a four-screen cartridge */
 } nes_ppu_t;
 
+/* One sound channel (NESdev wiki: "APU Pulse", "APU Triangle", "APU Noise", "APU Envelope", "APU Sweep",
+ * "APU Length Counter"): the pulses use all of it but the linear counter and the shift register, the triangle its
+ * timer, length and linear counter, the noise its timer, length, envelope and shift register. */
+typedef struct {
+    uint16_t period;      /* the timer's reload: pulse and triangle 11 bits, the noise's table index */
+    uint16_t timer;       /* CPU cycles to the next sequencer step */
+    uint8_t step;         /* pulse 0-7 (counts down), triangle 0-31 */
+    uint8_t duty;
+    uint8_t len, len_pre; /* the length counter; its value before this cycle's half-frame clock */
+    uint8_t len_new;      /* a length written in this cycle (0: none); it lands in the next one */
+    bool on;              /* enabled by $4015 */
+    bool halt;            /* the length counter halt (= the envelope's loop / the triangle's control flag) */
+    bool halt_new;        /* as written: it lands in the next cycle */
+    bool env_const, env_start;
+    uint8_t env_vol, env_div, env_decay;
+    uint8_t sweep;        /* $4001 / $4005 as written */
+    uint8_t sweep_div;
+    bool sweep_reload;
+    uint8_t lin, lin_load;
+    bool lin_reload;
+    uint16_t lfsr;        /* the noise's 15-bit shift register */
+    bool noise_mode;      /* $400E bit 7: the short sequence */
+} nes_apu_ch_t;
+
+#define NES_AUDIO_FRAMES 2048 /* stereo samples kept for nes_audio_read: about 3.75 frames */
+
+typedef struct {
+    nes_apu_ch_t ch[4];   /* pulse 1, pulse 2, triangle, noise */
+    uint8_t dmc[4];       /* $4010-$4013 as written (the channel plays in Task 8) */
+    bool dmc_on;          /* $4015 bit 4 */
+    uint8_t fc_value;     /* the last $4017 write */
+    uint8_t fc_delay;     /* CPU cycles until that write resets the frame counter (0: none waiting) */
+    uint16_t fc;          /* CPU cycles since the frame counter was last reset */
+    bool half_now;        /* a half-frame clock happened in this cycle (a length reload then is lost) */
+    float hp90_in, hp90, hp440_in, hp440, lp; /* the output filters' state */
+    float k90, k440, k14k; /* their coefficients at the CPU rate */
+    float box;            /* the filtered output added up since the last sample */
+    uint32_t box_n, box_acc; /* cycles in it; 32,768 added per cycle, a sample when it reaches the CPU clock */
+    int16_t buf[NES_AUDIO_FRAMES * 2];
+    uint32_t read, count;
+} nes_apu_t;
+
 struct nes {
     cart_info_t info;
     nes_timing_t timing;
@@ -101,7 +143,9 @@ struct nes {
     nes_timing_t run_timing; /* the TV system the machine was powered on with (nes_timing applies at the next reset) */
     nes_cpu_t cpu;
     nes_ppu_t ppu;
-    uint64_t cycles;       /* CPU cycles since power-on */
+    nes_apu_t apu;
+    float mix_pulse[31], mix_tnd[203]; /* the non-linear mixer's tables, built by nes_create */
+    uint64_t cycles;      /* CPU cycles since power-on */
     bool dma_pending;      /* $4014 was written: the sprite DMA runs after this instruction */
     uint8_t dma_page;
     uint8_t open_bus;      /* the last value on the CPU's data bus */
@@ -127,6 +171,17 @@ void nes_ppu_dot(nes_t *n);                /* one dot; nes_tick calls it 3 times
 uint8_t nes_ppu_read(nes_t *n, uint16_t addr);  /* $2000-$3FFF, mirrored every 8 */
 void nes_ppu_write(nes_t *n, uint16_t addr, uint8_t v);
 uint8_t nes_ppu_peek(const nes_t *n, uint16_t addr); /* the picture chip's own space, no side effects */
+
+void nes_apu_init(nes_t *n);              /* nes_create: the mixer's tables */
+void nes_apu_reset(nes_t *n, bool power); /* power-on: all quiet; the reset button: silenced; both restart $4017 */
+void nes_apu_cycle(nes_t *n);             /* one CPU cycle; nes_tick calls it */
+uint8_t nes_apu_read(nes_t *n);           /* $4015 */
+void nes_apu_write(nes_t *n, uint16_t addr, uint8_t v); /* $4000-$4013, $4015, $4017 */
+void nes_apu_quarter(nes_t *n);           /* the frame counter's clocks: envelopes and the linear counter */
+void nes_apu_half(nes_t *n);              /* length counters and sweeps */
+uint8_t nes_apu_level(const nes_t *n, int ch); /* a channel's output now, 0-15 */
+float nes_apu_mix(const nes_t *n);           /* the mixer's output now, 0-1 */
+float nes_apu_filter(nes_apu_t *a, float x);   /* the output filters, one CPU cycle */
 
 nes_err_t nes_cart_load(nes_t *n, const uint8_t *rom, size_t size);
 void nes_cart_free(nes_t *n);
