@@ -7,10 +7,12 @@
 
 #include "gb.h"
 #include "gba.h"
+#include "nes.h"
 
 struct machine {
-    gba_t *gba; /* exactly one of the two is set */
+    gba_t *gba; /* exactly one of the three is set */
     gb_t *gb;
+    nes_t *nes;
 };
 
 static bool gba_header(const uint8_t *rom, size_t size) {
@@ -37,12 +39,14 @@ static bool ends_with(const char *name, const char *ending) {
 
 machine_kind_t machine_detect(const uint8_t *rom, size_t size, const char *name) {
     if (!rom) return MACHINE_NONE;
+    if (size >= 4 && !memcmp(rom, "NES\x1A", 4)) return MACHINE_NES;
     if (gba_header(rom, size)) return MACHINE_GBA;
     bool color = size > 0x143 && (rom[0x143] & 0x80);
     if (gb_header(rom, size)) return color ? MACHINE_GBC : MACHINE_GB;
     if (!name) return MACHINE_NONE;
     if (ends_with(name, ".gba")) return MACHINE_GBA;
     if (ends_with(name, ".gb") || ends_with(name, ".gbc")) return color ? MACHINE_GBC : MACHINE_GB;
+    if (ends_with(name, ".nes")) return MACHINE_NES;
     return MACHINE_NONE;
 }
 
@@ -51,8 +55,9 @@ machine_t *machine_create(machine_kind_t kind) {
     machine_t *m = calloc(1, sizeof *m);
     if (!m) return NULL;
     if (kind == MACHINE_GBA) m->gba = gba_create(NULL);
+    else if (kind == MACHINE_NES) m->nes = nes_create();
     else m->gb = gb_create();
-    if (!m->gba && !m->gb) {
+    if (!m->gba && !m->gb && !m->nes) {
         free(m);
         return NULL;
     }
@@ -63,17 +68,26 @@ void machine_destroy(machine_t *m) {
     if (!m) return;
     gba_destroy(m->gba);
     gb_destroy(m->gb);
+    nes_destroy(m->nes);
     free(m);
 }
 
 machine_kind_t machine_kind(const machine_t *m) {
-    return m->gba ? MACHINE_GBA : gb_is_color(m->gb) ? MACHINE_GBC : MACHINE_GB;
+    return m->gba ? MACHINE_GBA : m->nes ? MACHINE_NES : gb_is_color(m->gb) ? MACHINE_GBC : MACHINE_GB;
 }
 
 int machine_load_rom(machine_t *m, const uint8_t *rom, size_t size) {
     if (m->gba) {
         gba_err_t err = gba_load_rom(m->gba, rom, size);
         return err == GBA_OK ? MACHINE_OK : err == GBA_ERR_NOMEM ? MACHINE_ERR_NOMEM : MACHINE_ERR_ROM;
+    }
+    if (m->nes) {
+        switch (nes_load_rom(m->nes, rom, size)) {
+        case NES_OK: return MACHINE_OK;
+        case NES_ERR_UNSUPPORTED_CART: return MACHINE_ERR_UNSUPPORTED;
+        case NES_ERR_NOMEM: return MACHINE_ERR_NOMEM;
+        default: return MACHINE_ERR_ROM;
+        }
     }
     switch (gb_load_rom(m->gb, rom, size)) {
     case GB_OK: return MACHINE_OK;
@@ -85,48 +99,60 @@ int machine_load_rom(machine_t *m, const uint8_t *rom, size_t size) {
 
 void machine_reset(machine_t *m) {
     if (m->gba) gba_reset(m->gba);
+    else if (m->nes) nes_reset(m->nes);
     else gb_reset(m->gb);
 }
 
 void machine_run_frame(machine_t *m) {
     if (m->gba) gba_run_frame(m->gba);
+    else if (m->nes) nes_run_frame(m->nes);
     else gb_run_frame(m->gb);
 }
 
 int machine_width(const machine_t *m) {
-    return m->gba ? 240 : GB_WIDTH;
+    return m->gba ? 240 : m->nes ? NES_WIDTH : GB_WIDTH;
 }
 
 int machine_height(const machine_t *m) {
-    return m->gba ? 160 : GB_HEIGHT;
+    return m->gba ? 160 : m->nes ? NES_HEIGHT : GB_HEIGHT;
+}
+
+double machine_fps(const machine_t *m) {
+    return m->nes ? nes_fps(m->nes) : 16777216.0 / 280896; /* the GBA's and Game Boy's frame: 280,896 cycles */
 }
 
 const uint16_t *machine_framebuffer(const machine_t *m) {
-    return m->gba ? gba_framebuffer(m->gba) : gb_framebuffer(m->gb);
+    return m->gba ? gba_framebuffer(m->gba) : m->nes ? nes_framebuffer(m->nes) : gb_framebuffer(m->gb);
 }
 
 size_t machine_audio_read(machine_t *m, int16_t *out, size_t max_frames) {
-    return m->gba ? gba_audio_read(m->gba, out, max_frames) : gb_audio_read(m->gb, out, max_frames);
+    return m->gba ? gba_audio_read(m->gba, out, max_frames)
+           : m->nes ? nes_audio_read(m->nes, out, max_frames)
+                    : gb_audio_read(m->gb, out, max_frames);
 }
 
 void machine_set_keys(machine_t *m, uint16_t pressed) {
     if (m->gba) gba_set_keys(m->gba, pressed);
-    else gb_set_keys(m->gb, (uint8_t)pressed); /* the low 8 bits are the same buttons */
+    else if (m->nes) nes_set_keys(m->nes, (uint8_t)pressed); /* the low 8 bits are the same buttons */
+    else gb_set_keys(m->gb, (uint8_t)pressed);
 }
 
 const char *machine_title(const machine_t *m) {
-    return m->gba ? gba_rom_title(m->gba) : gb_rom_title(m->gb);
+    return m->gba ? gba_rom_title(m->gba) : m->nes ? "" : gb_rom_title(m->gb); /* an NES file has no title */
 }
 
 uint32_t machine_crc32(const machine_t *m) {
-    return m->gba ? gba_rom_crc32(m->gba) : gb_rom_crc32(m->gb);
+    return m->gba ? gba_rom_crc32(m->gba) : m->nes ? nes_rom_crc32(m->nes) : gb_rom_crc32(m->gb);
 }
 
+/* shortcut: an NES game saves nothing until the core's save file exists (Task 12 of milestone 19a). */
 size_t machine_save_size(const machine_t *m) {
+    if (m->nes) return 0;
     return m->gba ? gba_saveram_size(m->gba) : gb_save_size(m->gb);
 }
 
 size_t machine_save_write(const machine_t *m, uint8_t *buf, size_t cap) {
+    if (m->nes) return 0;
     if (m->gb) return gb_save_write(m->gb, buf, cap);
     size_t size = gba_saveram_size(m->gba);
     if (!size || size > cap) return 0;
@@ -136,74 +162,84 @@ size_t machine_save_write(const machine_t *m, uint8_t *buf, size_t cap) {
 
 int machine_save_read(machine_t *m, const uint8_t *data, size_t size) {
     if (m->gba) return gba_load_saveram(m->gba, data, size) == GBA_OK ? MACHINE_OK : MACHINE_ERR_SAVE;
-    gb_save_read(m->gb, data, size);
+    if (m->gb) gb_save_read(m->gb, data, size);
     return MACHINE_OK;
 }
 
 int machine_save_dirty(machine_t *m) {
-    return m->gba ? gba_saveram_dirty(m->gba) : gb_save_dirty(m->gb);
+    return m->gba ? gba_saveram_dirty(m->gba) : m->gb ? gb_save_dirty(m->gb) : 0;
 }
 
 void machine_set_rtc(machine_t *m, int64_t unix_seconds, int32_t utc_offset_s) {
     if (m->gba) gba_set_rtc(m->gba, unix_seconds, utc_offset_s);
-    else gb_set_rtc(m->gb, unix_seconds);
+    else if (m->gb) gb_set_rtc(m->gb, unix_seconds);
 }
 
 int machine_cheat_check(machine_kind_t kind, const char *text, int type, int *bad_line) {
     if (kind == MACHINE_GBA) return (int)gba_cheat_check(text, (gba_cheat_type_t)type, bad_line);
+    if (kind == MACHINE_NES) { /* shortcut: no NES cheats until the core reads them (Task 13 of milestone 19a) */
+        *bad_line = 1;
+        return 0;
+    }
     return (int)gb_cheat_check(text, (gb_cheat_type_t)type, bad_line);
 }
 
 int machine_cheats_set(machine_t *m, const char *const *texts, const int *types, size_t count) {
     /* (the two type enums are ints here; the cores take them as their own) */
     _Static_assert(sizeof(gba_cheat_type_t) == sizeof(int) && sizeof(gb_cheat_type_t) == sizeof(int), "cheat types are ints");
-    bool ok = m->gba ? gba_cheats_set(m->gba, texts, (const gba_cheat_type_t *)types, count) == GBA_OK
-                     : gb_cheats_set(m->gb, texts, (const gb_cheat_type_t *)types, count) == GB_OK;
+    bool ok = m->gba   ? gba_cheats_set(m->gba, texts, (const gba_cheat_type_t *)types, count) == GBA_OK
+              : m->nes ? count == 0
+                       : gb_cheats_set(m->gb, texts, (const gb_cheat_type_t *)types, count) == GB_OK;
     return ok ? MACHINE_OK : MACHINE_ERR_CHEAT;
 }
 
 int machine_has_rumble(const machine_t *m) {
-    return m->gba ? (gba_cart_hardware(m->gba) & GBA_HW_RUMBLE) != 0 : gb_has_rumble(m->gb);
+    return m->gba ? (gba_cart_hardware(m->gba) & GBA_HW_RUMBLE) != 0 : m->gb && gb_has_rumble(m->gb);
 }
 
 int machine_rumble_active(const machine_t *m) {
-    return m->gba ? gba_rumble_active(m->gba) : gb_rumble_active(m->gb);
+    return m->gba ? gba_rumble_active(m->gba) : m->gb && gb_rumble_active(m->gb);
 }
 
 int machine_has_tilt(const machine_t *m) {
-    return m->gba ? (gba_cart_hardware(m->gba) & GBA_HW_TILT) != 0 : gb_has_tilt(m->gb);
+    return m->gba ? (gba_cart_hardware(m->gba) & GBA_HW_TILT) != 0 : m->gb && gb_has_tilt(m->gb);
 }
 
 void machine_set_tilt(machine_t *m, int16_t x, int16_t y) {
     if (m->gba) gba_set_tilt(m->gba, x, y);
-    else gb_set_tilt(m->gb, x, y);
+    else if (m->gb) gb_set_tilt(m->gb, x, y);
 }
 
 void machine_set_look(machine_t *m, int look) {
     if (m->gb) gb_set_look(m->gb, look);
 }
 
+/* shortcut: an NES machine has no save states or rewind until Task 12 of milestone 19a (size 0, nothing loads,
+ * no snapshot to step back to). */
 size_t machine_state_size(const machine_t *m) {
-    return m->gba ? gba_state_size(m->gba) : gb_state_size(m->gb);
+    return m->gba ? gba_state_size(m->gba) : m->gb ? gb_state_size(m->gb) : 0;
 }
 
 size_t machine_state_save(const machine_t *m, void *buf, size_t cap) {
-    return m->gba ? gba_state_save(m->gba, buf, cap) : gb_state_save(m->gb, buf, cap);
+    return m->gba ? gba_state_save(m->gba, buf, cap) : m->gb ? gb_state_save(m->gb, buf, cap) : 0;
 }
 
 int machine_state_load(machine_t *m, const void *buf, size_t len) {
-    bool ok = m->gba ? gba_state_load(m->gba, buf, len) == GBA_OK : gb_state_load(m->gb, buf, len) == GB_OK;
+    bool ok = m->gba  ? gba_state_load(m->gba, buf, len) == GBA_OK
+              : m->gb ? gb_state_load(m->gb, buf, len) == GB_OK
+                      : false;
     return ok ? MACHINE_OK : MACHINE_ERR_STATE;
 }
 
 int machine_rewind_configure(machine_t *m, size_t budget_bytes, int interval_frames) {
-    bool ok = m->gba ? gba_rewind_configure(m->gba, budget_bytes, interval_frames) == GBA_OK
-                     : gb_rewind_configure(m->gb, budget_bytes, interval_frames) == GB_OK;
+    bool ok = m->gba  ? gba_rewind_configure(m->gba, budget_bytes, interval_frames) == GBA_OK
+              : m->gb ? gb_rewind_configure(m->gb, budget_bytes, interval_frames) == GB_OK
+                      : true;
     return ok ? MACHINE_OK : MACHINE_ERR_NOMEM;
 }
 
 int machine_rewind_step_back(machine_t *m) {
-    return m->gba ? gba_rewind_step_back(m->gba) : gb_rewind_step_back(m->gb);
+    return m->gba ? gba_rewind_step_back(m->gba) : m->gb ? gb_rewind_step_back(m->gb) : 0;
 }
 
 struct gba *machine_gba(machine_t *m) {
@@ -212,4 +248,8 @@ struct gba *machine_gba(machine_t *m) {
 
 struct gb *machine_gb(machine_t *m) {
     return m->gb;
+}
+
+struct nes *machine_nes(machine_t *m) {
+    return m->nes;
 }

@@ -69,6 +69,16 @@ class GameBoyDeviceTest {
     }
 
     @Test
+    fun aFileStartingLikeAnNesGameIsNotRunAsOneYet() {
+        // The machine layer knows the NES from milestone 19a, but the app's picture buffers do not (19b): a file
+        // whose header the app does not name still runs as a Game Boy Advance game, as before.
+        val rom = TestRoms.rom("tonc/m7_demo.gba")
+        rom.put(0, 'N'.code.toByte()).put(1, 'E'.code.toByte()).put(2, 'S'.code.toByte()).put(3, 0x1A)
+        assertEquals(0, NativeBridge.loadRom(rom))
+        assertEquals(NativeBridge.CONSOLE_GBA, NativeBridge.console())
+    }
+
+    @Test
     fun anUnsupportedCartridgeIsRefusedWithItsOwnError() {
         val rom = TestRoms.rom("../own_roms/gb_demo.gb")
         rom.put(0x147, 0x20) // a chip this app does not have (MBC6)

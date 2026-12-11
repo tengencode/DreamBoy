@@ -8,6 +8,8 @@
 - Game Boy / Game Boy Color test ROMs (milestone 17), in tests/roms/gb/: blargg's test ROMs (a pinned commit of the
   retrio/gb-test-roms collection), the mooneye test suite's prebuilt package, dmg-acid2 and cgb-acid2 with their
   reference pictures. Every one is checked against a pinned SHA-256.
+- NES test ROMs (milestone 19), in tests/roms/nes/: a pinned commit of the christopherpow/nes-test-roms collection
+  (blargg's ROMs, nestest and its log, and more), checked against a pinned SHA-256.
 Files that are already present with the right size are not downloaded again.
 """
 import hashlib
@@ -126,6 +128,13 @@ GB_ACID = {  # local name in tests/roms/gb/acid/: (URL, size in bytes, SHA-256)
     "cgb-acid2.png": ("https://raw.githubusercontent.com/mattcurrie/cgb-acid2/v1.1/img/reference.png", 870,
                       "9ea9c262c5383353e77d715d021a0f7c5ccbe438f88082cb225756e50c4fdf01"),
 }
+
+
+# NES test ROMs, downloaded with the user's OK on 2026-12-10 (never committed). Downloaded twice and the copies
+# matched before pinning.
+NES_COMMIT = "95d8f621ae55cee0d09b91519a8989ae0e64753b"  # github.com/christopherpow/nes-test-roms, 2022-03-02
+NES_FILES = 291  # the .nes files in it, and other/nestest.log
+NES_SHA256 = "7fc63ca528878f99012745f3109e6b95b7c08f00066677cac234103211641a81"  # of the sorted "<path> <sha256 of the file>" lines of those files
 
 
 # Homebrew Game Boy / Game Boy Color games for the game check and the speed scenes (milestone 17), downloaded with
@@ -266,6 +275,30 @@ def fetch_gb_blargg():
     print(f"gb/blargg: {len(roms)} ROMs")
 
 
+def fetch_nes():
+    out_dir = ROOT / "nes"
+    if (out_dir / ".complete").exists():
+        return
+    data = fetch(f"https://github.com/christopherpow/nes-test-roms/archive/{NES_COMMIT}.zip")
+    files = {}
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for entry in z.namelist():
+            if entry.lower().endswith(".nes") or entry.endswith("/other/nestest.log"):
+                files[entry.split("/", 1)[1]] = z.read(entry)  # without the archive's top folder
+    lines = "".join(f"{path} {hashlib.sha256(files[path]).hexdigest()}" + chr(10) for path in sorted(files))
+    if len(files) != NES_FILES:
+        sys.exit(f"NES test ROMs: expected {NES_FILES} files, found {len(files)}")
+    check_pin("NES test ROMs", hashlib.sha256(lines.encode()).hexdigest(), NES_SHA256)
+    for path, content in files.items():
+        if ".." in path.split("/"):
+            sys.exit(f"NES test ROMs: unsafe path {path}")
+        out = out_dir / path
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(content)
+    (out_dir / ".complete").write_text(NES_COMMIT)
+    print(f"nes: {len(files)} files")
+
+
 def fetch_gb_mooneye():
     out_dir = ROOT / "gb" / "mooneye"
     if (out_dir / ".complete").exists():
@@ -307,6 +340,7 @@ def main():
     fetch_gb_acid()
     fetch_gb_blargg()
     fetch_gb_mooneye()
+    fetch_nes()
     fetch_jsmolka()
     fetch_mgba_suite()
     fetch_homebrew()

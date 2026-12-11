@@ -8,37 +8,40 @@
 extern "C" {
 #endif
 
-/* One set of calls over the two cores (core/ = Game Boy Advance, core_gb/ = Game Boy and Game Boy Color), so the
- * tools and the app need to know in one place only that there are two consoles. Both cores make BGR555 pictures,
- * 32,768 Hz stereo sound and 59.7275 frames a second; the picture's size differs. */
+/* One set of calls over the three cores (core/ = Game Boy Advance, core_gb/ = Game Boy and Game Boy Color, core_nes/ =
+ * NES), so the tools and the app need to know in one place only that there are several consoles. Every core makes
+ * BGR555 pictures and 32,768 Hz stereo sound; the picture's size and the frame rate (machine_fps) differ. */
 
-typedef enum { MACHINE_NONE = 0, MACHINE_GBA, MACHINE_GB, MACHINE_GBC } machine_kind_t;
+typedef enum { MACHINE_NONE = 0, MACHINE_GBA, MACHINE_GB, MACHINE_GBC, MACHINE_NES } machine_kind_t; /* new ones last */
 typedef struct machine machine_t;
 struct gba;
 struct gb;
+struct nes;
 
 enum { MACHINE_OK = 0, MACHINE_ERR_ROM, MACHINE_ERR_UNSUPPORTED, MACHINE_ERR_NOMEM, MACHINE_ERR_STATE,
        MACHINE_ERR_SAVE, MACHINE_ERR_CHEAT };
 
-/* Which console a ROM file is for. By content first: a Game Boy Advance header (its fixed byte and checksum), else
- * a Game Boy header (its checksum, and a size byte that fits the file; bit 7 of byte 0x143 = Game Boy Color).
- * Only when neither fits, by the file name's ending (.gba / .gb / .gbc, any case; name may be NULL). */
+/* Which console a ROM file is for. By content first: the NES file's "NES\x1A" at its start, else a Game Boy Advance
+ * header (its fixed byte and checksum), else a Game Boy header (its checksum, and a size byte that fits the file;
+ * bit 7 of byte 0x143 = Game Boy Color). Only when none fits, by the file name's ending (.gba / .gb / .gbc / .nes,
+ * any case; name may be NULL). An NES machine's TV system is the caller's to set before the load (machine_nes). */
 machine_kind_t machine_detect(const uint8_t *rom, size_t size, const char *name);
 
 machine_t *machine_create(machine_kind_t kind); /* NULL: MACHINE_NONE or no memory */
 void machine_destroy(machine_t *m);
-/* MACHINE_GBA, or for the Game Boy core what the loaded ROM runs as (MACHINE_GB before a ROM is loaded). */
+/* MACHINE_GBA or MACHINE_NES, or for the Game Boy core what the loaded ROM runs as (MACHINE_GB before a load). */
 machine_kind_t machine_kind(const machine_t *m);
 int machine_load_rom(machine_t *m, const uint8_t *rom, size_t size); /* MACHINE_OK or MACHINE_ERR_* */
 void machine_reset(machine_t *m);
 
 void machine_run_frame(machine_t *m);
-int machine_width(const machine_t *m);  /* 240, or 160 */
-int machine_height(const machine_t *m); /* 160, or 144 */
+int machine_width(const machine_t *m);  /* 240, 160 or 256 (NES) */
+int machine_height(const machine_t *m); /* 160, 144 or 224 (NES) */
+double machine_fps(const machine_t *m); /* 59.7275 (GBA, Game Boy); NES 60.0988 or 50.0070 (its TV system) */
 const uint16_t *machine_framebuffer(const machine_t *m);
 #define MACHINE_AUDIO_RATE 32768
 size_t machine_audio_read(machine_t *m, int16_t *out, size_t max_frames);
-void machine_set_keys(machine_t *m, uint16_t pressed); /* GBA_KEY_* bits; a Game Boy has no L and R */
+void machine_set_keys(machine_t *m, uint16_t pressed); /* GBA_KEY_* bits; a Game Boy and an NES have no L and R */
 
 const char *machine_title(const machine_t *m);
 uint32_t machine_crc32(const machine_t *m);
@@ -75,10 +78,11 @@ int machine_state_load(machine_t *m, const void *buf, size_t len); /* MACHINE_OK
 int machine_rewind_configure(machine_t *m, size_t budget_bytes, int interval_frames); /* MACHINE_OK / _NOMEM */
 int machine_rewind_step_back(machine_t *m);                                           /* 1, or 0: no snapshot */
 
-/* The core itself, for what only one console has (BIOS, cheats, sensors, RAM views, debug calls); NULL when the
- * machine is the other kind. */
+/* The core itself, for what only one console has (BIOS, cheats, sensors, RAM views, debug calls, the NES's TV
+ * system); NULL when the machine is another kind. */
 struct gba *machine_gba(machine_t *m);
 struct gb *machine_gb(machine_t *m);
+struct nes *machine_nes(machine_t *m);
 
 #ifdef __cplusplus
 }

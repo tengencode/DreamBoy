@@ -296,23 +296,23 @@ NES only:
 {"name":"…","rom":"…","mode":"hash","hash":"…","frames":…, "tv":"pal"}]}` → CTest `nes_<name>`, skip code 77 when
 the ROM is missing.
 
-- [ ] **Step 1: Failing unit tests** (`test_machine.c`): `machine_detect_nes` (the magic under a `.gba` name → NES; a
+- [x] **Step 1: Failing unit tests** (`test_machine.c`): `machine_detect_nes` (the magic under a `.gba` name → NES; a
   file without the magic named `x.NES` → NES; a GB / GBA header file named `x.nes` → its content's console);
   `machine_nes_runs` (a `nestu_rom`: 256×224, a frame runs, title `""`, `machine_nes` non-NULL and `machine_gb` NULL);
   `machine_fps_each_console` (GBA and Game Boy 59.7275 ± 0.0001; NES NTSC 60.0988, PAL 50.0070 ± 0.0001 after
   `nes_set_timing` + load); `machine_nes_no_extras` (rumble / tilt 0, set_look / set_rtc harmless);
   `machine_kind_numbers_unchanged` (`MACHINE_GBA == 1`, `MACHINE_GB == 2`, `MACHINE_GBC == 3`, `MACHINE_NES == 4`).
-- [ ] **Step 2–3:** fail; implement (still a `switch`-style forward: a third pointer in `struct machine`).
-- [ ] **Step 4: Port the tools.** `bash tools/dev.sh test` → every existing CTest test passes unchanged.
+- [x] **Step 2–3:** fail; implement (still a `switch`-style forward: a third pointer in `struct machine`).
+- [x] **Step 4: Port the tools.** `bash tools/dev.sh test` → every existing CTest test passes unchanged.
   `bash tools/dev.sh apk` → the app still builds (it links `machine`).
-- [ ] **Step 5: Fetch.** Add to `tools/fetch_test_roms.py` (into `tests/roms/nes/`): the NES test-ROM collection
+- [x] **Step 5: Fetch.** Add to `tools/fetch_test_roms.py` (into `tests/roms/nes/`): the NES test-ROM collection
   `christopherpow/nes-test-roms` at a pinned commit (it holds blargg's ROMs and `other/nestest.nes`; check `nestest.log`
   is there with CYC and PPU columns, else take nestest and its log from the NESdev wiki's "Emulator tests" page link),
   pinned like `BLARGG_SHA256` (the sorted "path sha256" lines of the ROMs used). Run it.
-- [ ] **Step 6:** nestest in `nes_tests.json`; `bash tools/dev.sh test -R nes_` → nestest passes every line
+- [x] **Step 6:** nestest in `nes_tests.json`; `bash tools/dev.sh test -R nes_` → nestest passes every line
   (official and unofficial opcodes; the PPU columns may be skipped until Task 4 — say so in PROGRESS.md). Every
   mismatch is a CPU bug: fix it test-first with superpowers:systematic-debugging.
-- [ ] **Step 7:** Commit `machine: the NES joins the machine layer; nestest passes`.
+- [x] **Step 7:** Commit `machine: the NES joins the machine layer; nestest passes`.
 
 ### Task 4: The picture chip — registers, timing, VBlank and NMI
 

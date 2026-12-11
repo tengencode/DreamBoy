@@ -62,6 +62,21 @@ double nes_fps(const nes_t *n) {
     return r->cpu_hz * 2.0 / r->cycles_per_frame_x2;
 }
 
+void nes_set_keys(nes_t *n, uint8_t pressed) {
+    n->keys = (uint8_t)((pressed & 0x0F) | (pressed & NES_KEY_UP ? 0x10 : 0) | (pressed & NES_KEY_DOWN ? 0x20 : 0) |
+                        (pressed & NES_KEY_LEFT ? 0x40 : 0) | (pressed & NES_KEY_RIGHT ? 0x80 : 0));
+}
+
+/* shortcut: black until the picture chip draws (Task 5). */
+const uint16_t *nes_framebuffer(const nes_t *n) {
+    return n->frame;
+}
+
+/* shortcut: silent until the sound chip exists (Task 7 replaces this). */
+size_t nes_audio_read(nes_t *n, int16_t *out, size_t max_frames) {
+    return 0;
+}
+
 uint32_t nes_rom_crc32(const nes_t *n) {
     return n->info.crc32;
 }

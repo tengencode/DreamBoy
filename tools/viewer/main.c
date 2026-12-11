@@ -25,6 +25,7 @@
 #include "file_util.h"
 #include "gba.h"
 #include "machine.h"
+#include "nes.h"
 #include "png.h"
 
 #define GBA_FPS 59.7275 /* 16777216 cycles/s / 280896 cycles per frame */
@@ -37,7 +38,7 @@ static machine_t *machine;
 static gba_t *gba; /* the machine's GBA core, for what only a GBA has; NULL for a Game Boy game */
 static int width = 240, height = 160; /* the machine's picture */
 static uint16_t held;
-static uint32_t pixels[240 * 160]; /* 0x00RRGGBB, top-down */
+static uint32_t pixels[NES_WIDTH * NES_HEIGHT]; /* 0x00RRGGBB, top-down; the largest picture (an NES one) */
 static int shot_count;
 
 static HWAVEOUT wave_out;

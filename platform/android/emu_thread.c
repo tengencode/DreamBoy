@@ -426,7 +426,8 @@ emu_t *emu_create(const uint8_t *rom, size_t size, const char *save_path, const 
                           : o.console == EMU_CONSOLE_GBC ? MACHINE_GBC
                           : o.console == EMU_CONSOLE_GBA ? MACHINE_GBA
                                                          : machine_detect(rom, size, NULL);
-    if (kind == MACHINE_NONE) kind = MACHINE_GBA;
+    /* shortcut: no NES games in the app until milestone 19b sizes its picture buffers for 256x224. */
+    if (kind == MACHINE_NONE || kind == MACHINE_NES) kind = MACHINE_GBA;
     if (!e || !(e->m = machine_create(kind))) {
         free(e);
         *err = GBA_ERR_NOMEM;

@@ -63,6 +63,10 @@ struct nes {
     uint64_t cycles;       /* CPU cycles since power-on */
     uint64_t frame_end_x2; /* where the running frame ends, in half CPU cycles */
     uint8_t open_bus;      /* the last value on the CPU's data bus */
+    uint8_t keys;          /* player 1's buttons in the order the controller sends them: A B Select Start Up Down Left Right */
+    uint8_t pad_shift;     /* the controller's shift register (bit 0 next; 1s shift in) */
+    bool pad_strobe;       /* bit 0 of the last $4016 write: the controller reloads while it is set */
+    uint16_t frame[NES_WIDTH * NES_HEIGHT];
     void (*debug_hook)(nes_t *n, uint16_t addr, uint8_t v, bool write); /* tests: sees every bus access */
 };
 

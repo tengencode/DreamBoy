@@ -53,6 +53,9 @@ nes_timing_t nes_timing_auto(const uint8_t *rom, size_t size, const char *name);
 nes_err_t nes_load_rom(nes_t *n, const uint8_t *rom, size_t size);
 void nes_reset(nes_t *n);     /* power off and on (the app's Restart); nothing without a game */
 void nes_run_frame(nes_t *n); /* one frame of the chosen timing: 29,780.5 / 33,247.5 CPU cycles, the half carried */
+void nes_set_keys(nes_t *n, uint8_t pressed); /* player 1, NES_KEY_*; port 2 has nothing plugged in */
+const uint16_t *nes_framebuffer(const nes_t *n); /* 256x224 BGR555 */
+size_t nes_audio_read(nes_t *n, int16_t *out, size_t max_frames); /* stereo frames read */
 uint32_t nes_rom_crc32(const nes_t *n); /* of the whole file, header included (spec §5.5) */
 
 #ifdef __cplusplus

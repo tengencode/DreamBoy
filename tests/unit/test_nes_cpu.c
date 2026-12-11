@@ -341,3 +341,39 @@ TEST(nes_cpu_open_bus) {
     nes_run_frame(empty);
     nes_destroy(empty);
 }
+
+/* The standard controller on port 1 (NESdev wiki, "Standard controller"): strobe with bit 0 of $4016, then each read
+ * of $4016 gives the next button in bit 0 - A, B, Select, Start, Up, Down, Left, Right - then 1s. Bits 5-7 are open
+ * bus ($40 after an absolute read of $4016), 1-4 zero. Port 2 ($4017) has nothing plugged in. */
+static void strobe(nes_t *n, uint8_t v) { /* STA $4016 with A = v */
+    nes_debug_set_reg(n, NES_REG_A, v);
+    EXEC(n, 0x8D, 0x16, 0x40);
+}
+
+TEST(nes_controller_port) {
+    BOOT(0xEA);
+    nes_set_keys(n, NES_KEY_A | NES_KEY_START | NES_KEY_UP | NES_KEY_RIGHT);
+    strobe(n, 1);
+    EXEC(n, 0xAD, 0x16, 0x40); /* LDA $4016: while strobing, A again and again */
+    CHECK_EQ(reg(n, NES_REG_A), 0x41);
+    EXEC(n, 0xAD, 0x16, 0x40);
+    CHECK_EQ(reg(n, NES_REG_A), 0x41);
+    strobe(n, 0);       /* the buttons are latched */
+    nes_set_keys(n, 0); /* too late for this read-out */
+    static const uint8_t want[] = {1, 0, 0, 1, 1, 0, 0, 1, 1, 1};
+    for (int i = 0; i < 10; i++) {
+        EXEC(n, 0xAD, 0x16, 0x40);
+        CHECK_EQ(reg(n, NES_REG_A), 0x40 | want[i]);
+    }
+    EXEC(n, 0xAD, 0x17, 0x40); /* port 2: nothing */
+    CHECK_EQ(reg(n, NES_REG_A), 0x40);
+    nes_set_keys(n, NES_KEY_B | NES_KEY_DOWN | NES_KEY_LEFT);
+    strobe(n, 1);
+    strobe(n, 0);
+    static const uint8_t want2[] = {0, 1, 0, 0, 0, 1, 1, 0};
+    for (int i = 0; i < 8; i++) {
+        EXEC(n, 0xAD, 0x16, 0x40);
+        CHECK_EQ(reg(n, NES_REG_A) & 1, want2[i]);
+    }
+    nes_destroy(n);
+}

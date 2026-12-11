@@ -1,0 +1,3 @@
+{"tests": [
+  {"name": "nestest", "rom": "other/nestest.nes", "mode": "log", "log": "other/nestest.log"}
+]}
