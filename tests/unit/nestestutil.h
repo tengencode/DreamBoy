@@ -28,4 +28,9 @@ extern nestu_access_t nestu_log[32];
 extern int nestu_logged;
 void nestu_log_on(nes_t *n); /* empties the log and starts it; n->debug_hook = NULL stops it */
 
+/* The shown picture's pixel (x 0-255, y 0-223: NES line y + 8), BGR555. */
+uint16_t nestu_px(const nes_t *n, int x, int y);
+/* Tile `index` of pattern table `table` (0 / 1) in CHR-RAM: eight rows of eight digits '0'-'3', left pixel first. */
+void nestu_tile(nes_t *n, int table, int index, const char *rows[8]);
+
 #endif

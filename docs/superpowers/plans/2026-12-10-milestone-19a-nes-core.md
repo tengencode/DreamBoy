@@ -362,18 +362,18 @@ PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, 
 **Interfaces — produces:** `extern const uint16_t nes_palette[512]` (index = emphasis bits << 6 | colour);
 `nes_framebuffer`.
 
-- [ ] **Step 1: Failing drawing tests** (pixel-exact scenes with CHR-RAM): the 8-dot fetch pipeline (nametable,
+- [x] **Step 1: Failing drawing tests** (pixel-exact scenes with CHR-RAM): the 8-dot fetch pipeline (nametable,
   attribute, low and high pattern bytes; the two 16-bit shift registers; the first two tiles of a line fetched at dots
   321–336 of the line before) so a scene with fine X = 0..7 shifts exactly; attribute quadrants; horizontal and
   vertical mirroring across the nametable seam; a mid-frame `$2005` / `$2006` write (written by the test between
   `nes_debug_step`s at a known line) changes the scroll from the next line — the split-screen case; the left-column
   mask ($2001 bit 1); background off → the backdrop colour ($3F00), or the colour at `v` when `v` points into the
   palette while rendering is off; greyscale (`& 0x30`); the cut: picture row 0 is NES line 8, row 223 is line 231.
-- [ ] **Step 2: Failing palette tests:** `nes_palette_fixed_points`: $0F, $1D, $2D-at-emphasis-0 (blacks / the darkest
+- [x] **Step 2: Failing palette tests:** `nes_palette_fixed_points`: $0F, $1D, $2D-at-emphasis-0 (blacks / the darkest
   grey) → `0x0000` or within 1 step of it; $20 and $30 → white within 1 step (`0x7FFF`); $16 has R > G and R > B;
   $12 has B > R; $1A has G > R and G > B; emphasis bit 7 (blue) on $30 lowers R and G, not B; every entry ≤ 0x7FFF.
   `nes_palette_table` (CTest): the script regenerates `palette.c` byte for byte.
-- [ ] **Step 3:** `tools/gen_nes_palette.py` — from the NESdev wiki's "NTSC video" page: the signal's low / high
+- [x] **Step 3:** `tools/gen_nes_palette.py` — from the NESdev wiki's "NTSC video" page: the signal's low / high
   levels for the four luma rows (as the page lists them, in volts), black at the page's black level, white at its
   white level, colour 0 / 13 as the page says, 12 hue phases of 30°, the square wave sampled 12 times per colour cycle
   and decoded to Y, I, Q (average for Y; × cos / sin at the hue for I and Q), then to RGB with the FCC YIQ matrix
@@ -381,11 +381,11 @@ PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, 
   rounded to 5 bits; emphasis attenuates the signal by the page's factor (0.746) during the phases the emphasis bits
   select (the "PPU palettes" page). Each constant carries a comment naming its page. Writes `core_nes/src/palette.c`;
   `--check` exits 1 when the file differs.
-- [ ] **Step 4–5:** fail; implement; pass. Then the frame of the test-ROM collection's simplest drawing ROM (for
+- [x] **Step 4–5:** fail; implement; pass. Then the frame of the test-ROM collection's simplest drawing ROM (for
   example blargg's `ppu_tests` palette ROM or `full_palette`, whichever the pinned collection has): run, screenshot,
   look at it (Claude's own eye check: colours in the right hue order, no garbage), lock its hash in `nes_tests.json`
   (mode `hash`).
-- [ ] **Step 6:** Commit `nes: the background, dot by dot, and our own palette`.
+- [x] **Step 6:** Commit `nes: the background, dot by dot, and our own palette`.
 
 ### Task 6: The picture — sprites
 

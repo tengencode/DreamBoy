@@ -77,7 +77,6 @@ void nes_set_keys(nes_t *n, uint8_t pressed) {
                         (pressed & NES_KEY_LEFT ? 0x40 : 0) | (pressed & NES_KEY_RIGHT ? 0x80 : 0));
 }
 
-/* shortcut: black until the picture chip draws (Task 5). */
 const uint16_t *nes_framebuffer(const nes_t *n) {
     return n->frame;
 }

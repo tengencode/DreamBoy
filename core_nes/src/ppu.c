@@ -3,12 +3,15 @@
  * access, so a register access sees the chip as it is after the cycle's last dot.
  *
  * Here: the registers, the address space, VBlank and the NMI with the $2002 read races, the odd frame's skipped dot,
- * and the scroll counters (t copied into v, coarse X / Y steps). The fetches and the picture come in Tasks 5-6. */
+ * the scroll counters (t copied into v, coarse X / Y steps) and the background's fetches, shift registers and
+ * pixels. Sprites come in Task 6. */
 #include <string.h>
 
 #include "nes_internal.h"
 
-enum { CTRL_INC32 = 0x04, CTRL_NMI = 0x80, MASK_RENDER = 0x18, STATUS_VBL = 0x80 };
+enum { CTRL_INC32 = 0x04, CTRL_BG_1000 = 0x10, CTRL_NMI = 0x80 };
+enum { MASK_GREY = 0x01, MASK_BG_LEFT = 0x02, MASK_BG = 0x08, MASK_RENDER = 0x18, MASK_EMPHASIS = 0xE0 };
+enum { STATUS_VBL = 0x80 };
 
 /* --- The address space ------------------------------------------------------------------------------------------ */
 
@@ -187,11 +190,60 @@ void nes_ppu_write(nes_t *n, uint16_t addr, uint8_t v) {
     }
 }
 
+/* --- The background (NESdev wiki: "PPU rendering") -------------------------------------------------------------- */
+
+/* One dot of the 8-dot fetch pipeline (dots 1-256, and the next line's first two tiles at 321-336): the name, the
+ * attribute, the low and the high pattern byte, two dots each. The shift registers move one bit a dot and take the
+ * fetched tile into their low byte at dots 9, 17 ... 257, 329 and 337. */
+static void bg_fetch(nes_t *n) {
+    nes_ppu_t *p = &n->ppu;
+    unsigned d = p->dot;
+    if ((d >= 2 && d <= 257) || (d >= 322 && d <= 337)) {
+        p->bg_lo <<= 1, p->bg_hi <<= 1, p->at_lo <<= 1, p->at_hi <<= 1;
+        if ((d & 7) == 1) {
+            p->bg_lo |= p->pt_lo, p->bg_hi |= p->pt_hi;
+            p->at_lo |= p->at & 1 ? 0xFF : 0, p->at_hi |= p->at & 2 ? 0xFF : 0;
+        }
+    }
+    if (!((d >= 1 && d <= 256) || (d >= 321 && d <= 336))) return;
+    uint16_t v = p->v, pattern = (uint16_t)((p->ctrl & CTRL_BG_1000) << 8 | p->nt << 4 | v >> 12);
+    switch (d & 7) {
+    case 2: p->nt = nes_ppu_peek(n, (uint16_t)(0x2000 | (v & 0x0FFF))); break;
+    case 4: /* one byte per 4x4 tiles; the tile's quadrant picks its 2 bits */
+        p->at = nes_ppu_peek(n, (uint16_t)(0x23C0 | (v & 0x0C00) | (v >> 4 & 0x38) | (v >> 2 & 0x07))) >>
+                    ((v >> 4 & 4) | (v & 2)) & 3;
+        break;
+    case 6: p->pt_lo = nes_ppu_peek(n, pattern); break;
+    case 0: p->pt_hi = nes_ppu_peek(n, (uint16_t)(pattern + 8)); break;
+    }
+}
+
+/* The pixel of dot x + 1 on a visible line. Rendering off: the backdrop, or the palette entry v points at. */
+static void draw(nes_t *n, unsigned x) {
+    nes_ppu_t *p = &n->ppu;
+    unsigned colour;
+    if (!rendering(n)) {
+        colour = p->palette[(p->v & 0x3F00) == 0x3F00 ? palette_at(p->v) : 0];
+    } else {
+        unsigned px = 0, bit = 15u - p->x;
+        if ((p->mask & MASK_BG) && (x >= 8 || (p->mask & MASK_BG_LEFT))) {
+            px = (p->bg_lo >> bit & 1) | (p->bg_hi >> bit & 1) << 1;
+            if (px) px |= ((p->at_lo >> bit & 1) | (p->at_hi >> bit & 1) << 1) << 2;
+        }
+        colour = p->palette[px]; /* 0: the backdrop */
+    }
+    if (p->mask & MASK_GREY) colour &= 0x30;
+    if (p->line >= 8 && p->line < 8 + NES_HEIGHT) /* the shown picture cuts 8 lines at the top and the bottom */
+        n->frame[(p->line - 8) * NES_WIDTH + x] = nes_palette[(p->mask & MASK_EMPHASIS) << 1 | colour];
+}
+
 /* --- Dots ------------------------------------------------------------------------------------------------------- */
 
 void nes_ppu_dot(nes_t *n) {
     nes_ppu_t *p = &n->ppu;
     uint16_t pre = (uint16_t)(nes_regions[n->run_timing].lines - 1);
+    if (fetching(n)) bg_fetch(n);
+    if (p->line < 240 && p->dot >= 1 && p->dot <= 256) draw(n, p->dot - 1u);
     if (fetching(n)) {
         unsigned d = p->dot;
         if (((d >= 1 && d <= 256) || (d >= 321 && d <= 336)) && !(d & 7)) step_x(p);

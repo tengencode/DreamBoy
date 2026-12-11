@@ -59,3 +59,21 @@ void nestu_log_on(nes_t *n) {
     nestu_logged = 0;
     n->debug_hook = log_access;
 }
+
+uint16_t nestu_px(const nes_t *n, int x, int y) {
+    return nes_framebuffer(n)[y * NES_WIDTH + x];
+}
+
+void nestu_tile(nes_t *n, int table, int index, const char *rows[8]) {
+    uint16_t base = (uint16_t)(table << 12 | index << 4);
+    for (int r = 0; r < 8; r++) {
+        uint8_t lo = 0, hi = 0;
+        for (int c = 0; c < 8; c++) {
+            int v = rows[r][c] - '0';
+            lo = (uint8_t)(lo << 1 | (v & 1));
+            hi = (uint8_t)(hi << 1 | v >> 1);
+        }
+        nes_cart_chr_write(n, (uint16_t)(base + r), lo);
+        nes_cart_chr_write(n, (uint16_t)(base + r + 8), hi);
+    }
+}

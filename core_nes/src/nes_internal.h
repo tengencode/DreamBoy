@@ -17,6 +17,10 @@ typedef struct {
 } nes_region_t;
 extern const nes_region_t nes_regions[2];
 
+/* The 64 colours x 8 emphasis combinations as BGR555 (index: $2001 bits 5-7 << 6 | the colour); palette.c, written
+ * by tools/gen_nes_palette.py. */
+extern const uint16_t nes_palette[512];
+
 typedef enum { MIRROR_H, MIRROR_V, MIRROR_SINGLE0, MIRROR_SINGLE1, MIRROR_FOUR } mirror_t;
 
 /* What the loaded file is: set by nes_load_rom, never part of a save state. */
@@ -67,6 +71,9 @@ typedef struct {
     bool no_vbl;          /* $2002 was read just before the VBlank flag's dot: it is not set this frame */
     bool frame_ready;     /* line 240 reached: nes_run_frame stops at the next instruction boundary */
     uint64_t frames;      /* pictures finished */
+    uint8_t nt, at, pt_lo, pt_hi; /* the background tile being fetched: its name, palette (2 bits), pattern bytes */
+    uint16_t bg_lo, bg_hi; /* the background's pattern shift registers: high byte this tile, low byte the next */
+    uint16_t at_lo, at_hi; /* its palette bits, spread to 8 per tile, shifted alongside */
     uint8_t oam[256];
     uint8_t palette[32];
     uint8_t ciram[0x1000]; /* 2 KiB in the console, 4 KiB with a four-screen cartridge */
@@ -92,7 +99,7 @@ struct nes {
     uint8_t keys;          /* player 1's buttons in the order the controller sends them: A B Select Start Up Down Left Right */
     uint8_t pad_shift;     /* the controller's shift register (bit 0 next; 1s shift in) */
     bool pad_strobe;       /* bit 0 of the last $4016 write: the controller reloads while it is set */
-    uint16_t frame[NES_WIDTH * NES_HEIGHT];
+    uint16_t frame[NES_WIDTH * NES_HEIGHT]; /* the picture: NES lines 8-231, BGR555 */
     void (*debug_hook)(nes_t *n, uint16_t addr, uint8_t v, bool write); /* tests: sees every bus access */
 };
 
