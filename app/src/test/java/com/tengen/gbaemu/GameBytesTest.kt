@@ -141,6 +141,16 @@ class GameBytesTest {
     }
 
     @Test
+    fun anOriginalWhoseFileIsGoneIsMissing() {
+        val ips = cart(PatchKind.IPS) // the original's row is still in the list, its file is not
+        assertEquals(PatchMatch.State.Missing,
+            noOriginal { GameBytes.read(ips, listOf(game, ips), opener(ips.uri to ips(0x7FF0, 0x5A))) })
+        val noPermission: (String) -> ByteArrayInputStream? =
+            { uri -> if (uri == game.uri) throw SecurityException("no permission") else ByteArrayInputStream(ips(0x7FF0, 0x5A)) }
+        assertEquals(PatchMatch.State.Missing, noOriginal { GameBytes.read(ips, listOf(game, ips), noPermission) })
+    }
+
+    @Test
     fun aWrongUpsIsRefused() {
         val other = gbRom(fill = 3) // made for another version of the game
         val ups = cart(PatchKind.UPS)

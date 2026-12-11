@@ -58,6 +58,13 @@ object RomFile {
     /** The name of the first game **or** patch file in the zip [input] (it decides what the zip is), or null. */
     fun zipFirstName(input: InputStream): String? = zipFirst(input) { isGameName(it) || isPatchName(it) }
 
+    /** The name that says what a picked file is: for a zip, the first game or patch file inside it (as the folder scan
+     *  reads zips); else, or if the zip can't be read, the file's own [name]. */
+    fun pickedName(name: String?, open: () -> InputStream?): String? {
+        if (name == null || !name.endsWith(".zip", ignoreCase = true)) return name
+        return try { open()?.use(::zipFirstName) } catch (e: Exception) { null } ?: name
+    }
+
     private fun zipFirst(input: InputStream, wanted: (String) -> Boolean): String? = try {
         val zip = ZipInputStream(BufferedInputStream(input))
         generateSequence { zip.nextEntry }.firstOrNull { !it.isDirectory && wanted(it.name) }?.name

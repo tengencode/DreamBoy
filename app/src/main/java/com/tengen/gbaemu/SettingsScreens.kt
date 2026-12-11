@@ -242,7 +242,7 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                             help = "Adds Turbo A and Turbo B to the built-in touch layouts. Not on imported skins.")
                         ChoiceRow("Turbo speed", Settings.TURBO_NAMES, Settings.TURBO_FRAMES.indexOf(s.turboFrames),
                             { onChange(s.copy(turboFrames = Settings.TURBO_FRAMES[it])) },
-                            help = "Presses a second while held, also for Turbo keys on a keyboard or controller.")
+                            help = "Presses a second while held. Also for the Turbo keys on a keyboard or controller.")
                         }
                         Group {
                         val own = "This skin sets its own layout"

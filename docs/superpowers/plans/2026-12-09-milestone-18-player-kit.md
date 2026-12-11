@@ -77,7 +77,8 @@ small pure-C piece on the emulation thread.
   — nothing at ≤ 2 screen pixels per game pixel, full at ≥ 4 — so no moiré. Correction first, then the filter.
 - **Turbo speed:** on the **Touch buttons** page, in a "Turbo" group with the Turbo buttons switch (it also sets the
   keyboard and controller turbo; the row's help says so). Stored as frames on (= frames off): `3` / `2` / `1` shown
-  "10 a second" / "15 a second" / "30 a second"; default `2`.
+  "10 a second" / "15 a second" / "30 a second"; default `2`. (Task 12: shown as "10" / "15" / "30", the help line
+  saying "Presses a second while held" — the longer words clipped at font 1.3×.)
 - **Turbo phase:** Turbo A and Turbo B share one counter that starts at "pressed" on the first frame any turbo bit is
   held and restarts each time no turbo bit is held.
 - **Screenshot:** drawn by the real shader offscreen (`gl_readback`) at frame × 4, sharp, colour correction as set,
@@ -484,20 +485,20 @@ release notes and the post drafts), `PRIVACY.md` only if it is tied to the versi
 
 ### Task 12: Claude's check, all tests, the reviews
 
-- [ ] **Step 1:** Back up the debug app's settings first and put them back after. On the phone emulator, by element
+- [x] **Step 1:** Back up the debug app's settings first and put them back after. On the phone emulator, by element
   text (screenshots `.impeccable/review/18-*`): spec §12's checks — a made-up patch (IPS, UPS, BPS, a zipped one) in
   the games folder appears as its own cartridge and plays with its own save while the original's save is unchanged;
   "Play with a patch"; a wrong UPS / BPS refused with its message; a missing original; colour correction and both
   filters in GBA, Game Boy and Game Boy Color games, upright and sideways; turbo from touch and keyboard; a screenshot in
   the gallery; light and dark; font 1.3×.
-- [ ] **Step 2:** If a phone is connected over USB (`adb devices`): install the debug app (ask first if it would
+- [x] **Step 2:** (2026-12-10: no phone connected — `adb devices` showed the emulator only — so not run.) If a phone is connected over USB (`adb devices`): install the debug app (ask first if it would
   replace the user's own install), the same smoke test, and phone B's frame rate with colour correction and a filter on
   ("Show speed": no lower than with both off).
-- [ ] **Step 3:** impeccable finish review of the new rows, dialogs and buttons: `ship`, or fix and repeat.
-- [ ] **Step 4:** `ponytail-review` of the diff from `main`; fix what it finds.
-- [ ] **Step 5:** All tests on a calm emulator (`adb shell uptime` first): `unit`, `test`, `jvmtest`, `androidtest`,
+- [x] **Step 3:** impeccable finish review of the new rows, dialogs and buttons: `ship`, or fix and repeat.
+- [x] **Step 4:** `ponytail-review` of the diff from `main`; fix what it finds.
+- [x] **Step 5:** All tests on a calm emulator (`adb shell uptime` first): `unit`, `test`, `jvmtest`, `androidtest`,
   `games --check`, `bench --check`. Record the counts in `docs/PROGRESS.md`.
-- [ ] **Step 6:** Commit `milestone 18: the check on the emulator, the reviews`.
+- [x] **Step 6:** Commit `milestone 18: the check on the emulator, the reviews`.
 
 ### Task 13: The release
 

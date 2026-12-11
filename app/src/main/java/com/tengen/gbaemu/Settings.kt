@@ -111,7 +111,7 @@ data class Settings(
         val SPEEDS = listOf(2, 4, 8, NativeBridge.FF_MAX)
         val FILTER_NAMES = listOf("None", "LCD grid", "Scanlines")
         val TURBO_FRAMES = listOf(3, 2, 1) // frames on (= off): about 10, 15, 30 presses a second at 60 frames
-        val TURBO_NAMES = listOf("10 a second", "15 a second", "30 a second")
+        val TURBO_NAMES = listOf("10", "15", "30") // presses a second (the row's help says so; longer words clip at large text)
 
         /** The shader's colour correction for a game of [console]: its own screen's, none for grey games or when [on] is off. */
         fun colourMode(on: Boolean, console: Console?): Int = when {

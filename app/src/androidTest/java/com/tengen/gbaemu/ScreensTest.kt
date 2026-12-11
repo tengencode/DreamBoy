@@ -100,10 +100,10 @@ class ScreensTest {
         compose.onNodeWithText("Adds Turbo A and Turbo B to the built-in touch layouts. Not on imported skins.").performScrollTo()
         compose.onNodeWithText("Turbo buttons").performScrollTo().performClick()
         assertEquals(true, s.value.touchTurbo)
-        compose.onNodeWithText("Presses a second while held, also for Turbo keys on a keyboard or controller.").performScrollTo()
-        compose.onNodeWithText("30 a second").performScrollTo().performClick()
+        compose.onNodeWithText("Presses a second while held. Also for the Turbo keys on a keyboard or controller.").performScrollTo()
+        compose.onNodeWithText("30").performScrollTo().performClick()
         assertEquals(1, s.value.turboFrames)
-        compose.onNodeWithText("10 a second").performScrollTo().performClick()
+        compose.onNodeWithText("10").performScrollTo().performClick()
         assertEquals(Settings(touchTurbo = true, turboFrames = 3), s.value)
     }
 

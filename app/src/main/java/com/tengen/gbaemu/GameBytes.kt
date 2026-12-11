@@ -20,7 +20,13 @@ object GameBytes {
         val state = PatchMatch.state(entry, games)
         val original = (state as? PatchMatch.State.Ready)?.original ?: throw NoOriginal(state)
         val patch = stream(entry, open).use(RomFile::readPatch).bytes
-        val source = plain(original, open)
+        val source = try { // the original's row is listed but its file is gone (or its permission): pick another
+            plain(original, open)
+        } catch (e: IOException) {
+            throw NoOriginal(PatchMatch.State.Missing)
+        } catch (e: SecurityException) {
+            throw NoOriginal(PatchMatch.State.Missing)
+        }
         return Read(Patch.apply(source.bytes, patch, kind), source.nameHint)
     }
 

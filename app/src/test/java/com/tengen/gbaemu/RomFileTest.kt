@@ -85,6 +85,15 @@ class RomFileTest {
     }
 
     @Test
+    fun aPickedZipIsKnownByWhatItHolds() {
+        assertEquals("b.bps", RomFile.pickedName("Hack.zip") { ByteArrayInputStream(zip("readme.txt" to other, "b.bps" to other)) })
+        assertEquals("a.gba", RomFile.pickedName("Game.ZIP") { ByteArrayInputStream(zip("a.gba" to game)) })
+        assertEquals("Hack.ips", RomFile.pickedName("Hack.ips") { fail("a plain file is not opened"); null })
+        assertEquals("Odd.zip", RomFile.pickedName("Odd.zip") { throw java.io.IOException("gone") })
+        assertEquals(null, RomFile.pickedName(null) { null })
+    }
+
+    @Test
     fun aZipsFirstGameOrPatchDecides() {
         assertEquals("b.ips", RomFile.zipFirstName(ByteArrayInputStream(zip("readme.txt" to other, "b.ips" to other, "a.gba" to game))))
         assertEquals("a.gba", RomFile.zipFirstName(ByteArrayInputStream(zip("a.gba" to game, "b.ips" to other))))

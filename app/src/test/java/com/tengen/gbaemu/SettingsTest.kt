@@ -126,7 +126,7 @@ class SettingsTest {
         store.put("turbo_frames", 0)
         assertEquals(2, Settings.load(store).turboFrames)
         assertEquals(listOf(3, 2, 1), Settings.TURBO_FRAMES)
-        assertEquals(listOf("10 a second", "15 a second", "30 a second"), Settings.TURBO_NAMES)
+        assertEquals(listOf("10", "15", "30"), Settings.TURBO_NAMES)
     }
 
     @Test

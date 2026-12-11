@@ -501,9 +501,11 @@ class MainActivity : ComponentActivity() {
             uri.toString()
         }
         val info = fileInfo(uri)
-        return library.games.firstOrNull { it.key == key }
-            ?: GameEntry(key, uri.toString(), Library.nameOf(info?.first ?: uri.lastPathSegment ?: "game"), outside = true,
-                size = info?.second ?: 0, console = info?.first?.let(Console::ofName), patch = info?.first?.let(PatchKind::ofName))
+        library.games.firstOrNull { it.key == key }?.let { return it }
+        // a zip is what its first game or patch file is, as in the folder scan (hacks' patches mostly come zipped)
+        val inner = RomFile.pickedName(info?.first) { contentResolver.openInputStream(uri) }
+        return GameEntry(key, uri.toString(), Library.nameOf(info?.first ?: uri.lastPathSegment ?: "game"), outside = true,
+            size = info?.second ?: 0, console = inner?.let(Console::ofName), patch = inner?.let(PatchKind::ofName))
     }
 
     /**

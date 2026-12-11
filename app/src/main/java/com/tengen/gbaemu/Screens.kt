@@ -386,7 +386,7 @@ private fun ContinueButton(onClick: () -> Unit) {
 @Composable
 private fun PlayedText(game: GameEntry, note: String?, modifier: Modifier) {
     Text(gripLine(game.console, note ?: playedText(game.lastPlayed), patch = game.patch), style = MaterialTheme.typography.bodyMedium.merge(Tabular),
-        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, modifier = modifier)
+        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (game.patch != null) 3 else 2, modifier = modifier)
 }
 
 /**
@@ -440,10 +440,10 @@ private fun GameCartridge(game: GameEntry, note: String?, refresh: Int, picture:
         }
         Row(Modifier.fillMaxWidth().gripRidges(LocalPak.current.shade).padding(start = 2.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            // a patch cartridge's line is longer ("GBA · IPS patch · Today", or its state): two lines, so it is never cut
+            // a patch cartridge's line is longer ("GBA · IPS patch · Today", or its state): up to three lines (large text), so its state is never cut
             Text(gripLine(game.console, note ?: playedDay(game.lastPlayed), game.outside, game.patch),
                 style = MaterialTheme.typography.bodySmall.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (game.patch != null) 2 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                maxLines = if (game.patch != null) 3 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             IconButton(onClick = { onHold(game) }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = "${game.name}: more", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
