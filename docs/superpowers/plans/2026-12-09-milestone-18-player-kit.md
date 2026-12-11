@@ -502,11 +502,11 @@ release notes and the post drafts), `PRIVACY.md` only if it is tied to the versi
 
 ### Task 13: The release
 
-- [ ] **Step 1:** Build the signed APK as `docs/RELEASE.md` says (`bash tools/dev.sh apk-release`);
+- [x] **Step 1:** Build the signed APK as `docs/RELEASE.md` says (`bash tools/dev.sh apk-release`);
   `python tools/public_scan.py --history` says `clean`; scan the APK's files as for 1.3.0.
-- [ ] **Step 2:** **Stop for the user's OK** (a push and a public release): then merge `milestone-18` into `main`
+- [x] **Step 2:** **Stop for the user's OK** (a push and a public release): then merge `milestone-18` into `main`
   (`--no-ff`), history scan, tag `v1.4.0`, push `main` and the tag, `gh release create v1.4.0` with the APK and the
   notes from `docs/RELEASE.md` §5. Install over 1.3.0 on a USB phone only if the user asks.
-- [ ] **Step 3:** Milestone exit: `docs/PROGRESS.md`, `CLAUDE.md` ("Key files", the released line), the spec's
+- [x] **Step 3:** Milestone exit: `docs/PROGRESS.md`, `CLAUDE.md` ("Key files", the released line), the spec's
   status line, the parent spec's §10 row 18, the memory note on the release; confirm no document is stale. Commit
   `milestone 18 done: DreamBoy 1.4.0`.

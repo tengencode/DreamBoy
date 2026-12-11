@@ -3,7 +3,7 @@
 **Date:** 2026-12-09
 **Status:** **Approved by the user 2026-12-09** ("Approve it"), after brainstorming with them the same day. Reviewed once by a
 builder-check agent (its points are folded in: the screenshot is a pause-menu row only; state pictures stay
-uncorrected). Plan: `docs/superpowers/plans/2026-12-09-milestone-18-player-kit.md` (written 2026-12-09, 13 tasks; in progress on branch `milestone-18` — Tasks 1–9 done 2026-12-09, Tasks 10–12 done 2026-12-10 (Task 12: Claude's check, all tests, the reviews); Task 13 the release next, on the user's OK).
+uncorrected). Plan: `docs/superpowers/plans/2026-12-09-milestone-18-player-kit.md` (written 2026-12-09, 13 tasks; all done 2026-12-09 to 2026-12-10). **Done 2026-12-10: released as DreamBoy 1.4.0** (`milestone-18` merged into `main`, tag `v1.4.0`, on the user's OK). §12's USB-phone check was not run: no phone was connected.
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones).
 **Previous work:** DreamBoy 1.3.0 (2026-11-13): Game Boy, Game Boy Color and GBA games, each with cheats,
 RetroAchievements, Delta skins, rumble and tilt.
