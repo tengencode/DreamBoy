@@ -243,7 +243,7 @@ $1FFF, the cartridge ($4020–$FFFF through `cart.c`), open bus = the last value
 `nes_t *nestu_boot(const uint8_t *code, size_t n)` (NROM-256 with `code` at $8000, reset vector $8000, NMI vector
 $9000 and IRQ vector $9100 pointing at `RTI`, powered on).
 
-- [ ] **Step 1: Failing tests** — each runs opcodes with `nestu_boot` + `nes_debug_step`, checking registers and
+- [x] **Step 1: Failing tests** — each runs opcodes with `nestu_boot` + `nes_debug_step`, checking registers and
   `nes_debug_cycles`:
   - `nes_cpu_power_on`: after power-on PC = reset vector, S = $FD, P reads $24 (I set, bit 5 set; B is no real
     flag), 7 cycles.
@@ -264,12 +264,12 @@ $9000 and IRQ vector $9100 pointing at `RTI`, powered on).
     cycle; an NMI during BRK's first cycles takes BRK's pushes with the NMI vector (hijack).
   - `nes_cpu_jam_frame_returns` (Review Focus 4): opcode $02 (KIL) → the CPU stops for good, `nes_run_frame` still
     returns three times with cycles advanced by the frames' cycles (29,780 or 29,781 each).
-- [ ] **Step 2:** run → fail.
-- [ ] **Step 3: Implement** a `switch` interpreter over the opcode (ponytail: no table generator), the addressing
+- [x] **Step 2:** run → fail.
+- [x] **Step 3: Implement** a `switch` interpreter over the opcode (ponytail: no table generator), the addressing
   modes as small inline helpers so each access ticks exactly once, as the NESdev wiki's "6502 cycle times" tables
   list.
-- [ ] **Step 4:** `bash tools/dev.sh unit nes_` → pass.
-- [ ] **Step 5:** Commit `nes: the 6502 CPU`.
+- [x] **Step 4:** `bash tools/dev.sh unit nes_` → pass.
+- [x] **Step 5:** Commit `nes: the 6502 CPU`.
 
 ### Task 3: The machine layer, the test runner, nestest
 

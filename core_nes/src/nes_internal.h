@@ -35,6 +35,22 @@ typedef struct {
     bool battery, trainer, nes2;
 } cart_info_t;
 
+enum { NES_FLAG_C = 0x01, NES_FLAG_Z = 0x02, NES_FLAG_I = 0x04, NES_FLAG_D = 0x08, NES_FLAG_B = 0x10,
+       NES_FLAG_U = 0x20, NES_FLAG_V = 0x40, NES_FLAG_N = 0x80 };
+enum { NES_IRQ_FRAME = 1, NES_IRQ_DMC = 2, NES_IRQ_MAPPER = 4 }; /* the IRQ line's sources (nes_cpu_set_irq) */
+
+typedef struct {
+    uint16_t pc;
+    uint8_t a, x, y, s;
+    uint8_t p;       /* bit 5 always set; B never (it exists only in the pushed copy) */
+    uint8_t irq;     /* the NES_IRQ_* sources holding the line */
+    bool nmi_line;   /* the NMI line's level */
+    bool nmi_edge;   /* a rising edge not yet handled */
+    bool poll;       /* what the CPU would take if this cycle were an instruction's last (set by nes_tick) */
+    bool take_int;   /* the poll of the last instruction's last cycle: an interrupt entry comes next */
+    bool jammed;     /* a KIL opcode ran: only the reset button lets go */
+} nes_cpu_t;
+
 struct nes {
     cart_info_t info;
     nes_timing_t timing;
@@ -43,12 +59,27 @@ struct nes {
     uint32_t prg_ram_len;  /* 0, or a power of two of at least 8 KiB */
     uint8_t *chr_ram;      /* info.chr_ram_size bytes */
     uint32_t prg_map[4];   /* where the 8 KiB windows at $8000, $A000, $C000, $E000 start in info.prg */
+    nes_cpu_t cpu;
+    uint64_t cycles;       /* CPU cycles since power-on */
+    uint64_t frame_end_x2; /* where the running frame ends, in half CPU cycles */
+    uint8_t open_bus;      /* the last value on the CPU's data bus */
+    void (*debug_hook)(nes_t *n, uint16_t addr, uint8_t v, bool write); /* tests: sees every bus access */
 };
+
+void nes_tick(nes_t *n); /* one CPU cycle: called before every bus access */
+uint8_t nes_bus_read(nes_t *n, uint16_t addr);
+void nes_bus_write(nes_t *n, uint16_t addr, uint8_t v);
+uint8_t nes_bus_peek(const nes_t *n, uint16_t addr); /* no time passes, no side effects */
+
+void nes_cpu_reset(nes_t *n); /* the reset sequence (power-on and the reset button): 7 cycles */
+void nes_cpu_step(nes_t *n);
+void nes_cpu_set_nmi(nes_t *n, int level);
+void nes_cpu_set_irq(nes_t *n, int source_bit, int level); /* source_bit: one NES_IRQ_* */
 
 nes_err_t nes_cart_load(nes_t *n, const uint8_t *rom, size_t size);
 void nes_cart_free(nes_t *n);
 void nes_cart_reset(nes_t *n);
-uint8_t nes_cart_read(const nes_t *n, uint16_t addr); /* $4020-$FFFF */
+uint8_t nes_cart_read(const nes_t *n, uint16_t addr, uint8_t open_bus); /* $4020-$FFFF; nothing there: open_bus */
 void nes_cart_write(nes_t *n, uint16_t addr, uint8_t v);
 
 #endif

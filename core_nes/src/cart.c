@@ -119,10 +119,11 @@ void nes_cart_reset(nes_t *n) {
     for (uint32_t i = 0; i < 4; i++) n->prg_map[i] = (i * 0x2000) % n->info.prg_size; /* NROM-128 mirrors */
 }
 
-uint8_t nes_cart_read(const nes_t *n, uint16_t addr) {
+uint8_t nes_cart_read(const nes_t *n, uint16_t addr, uint8_t open_bus) {
+    if (!n->info.prg) return open_bus; /* no game loaded */
     if (addr >= 0x8000) return n->info.prg[n->prg_map[addr >> 13 & 3] + (addr & 0x1FFF)];
     if (addr >= 0x6000 && n->prg_ram) return n->prg_ram[addr & 0x1FFF];
-    return 0;
+    return open_bus;
 }
 
 void nes_cart_write(nes_t *n, uint16_t addr, uint8_t v) {

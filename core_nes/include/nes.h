@@ -51,6 +51,8 @@ double nes_fps(const nes_t *n); /* CPU clock / cycles a frame: 60.0988... or 50.
 nes_timing_t nes_timing_auto(const uint8_t *rom, size_t size, const char *name);
 /* Copies the ROM (iNES or NES 2.0) and powers the machine on; on an error the machine is unchanged. */
 nes_err_t nes_load_rom(nes_t *n, const uint8_t *rom, size_t size);
+void nes_reset(nes_t *n);     /* power off and on (the app's Restart); nothing without a game */
+void nes_run_frame(nes_t *n); /* one frame of the chosen timing: 29,780.5 / 33,247.5 CPU cycles, the half carried */
 uint32_t nes_rom_crc32(const nes_t *n); /* of the whole file, header included (spec §5.5) */
 
 #ifdef __cplusplus

@@ -20,3 +20,42 @@ uint8_t *nestu_rom(size_t prg_kib, size_t chr_kib, int mapper, uint8_t flags6, s
     for (size_t i = 0; i < chr / 0x400; i++) p[prg + i * 0x400] = (uint8_t)i;
     return rom;
 }
+
+nes_t *nestu_boot(const uint8_t *code, size_t n) {
+    size_t size;
+    uint8_t *rom = nestu_rom(32, 8, 0, 0, &size);
+    uint8_t *prg = rom + 16;
+    memcpy(prg, code, n);
+    prg[0x1000] = prg[0x1100] = 0x40;       /* RTI at $9000 and $9100 */
+    prg[0x7FFA] = 0x00, prg[0x7FFB] = 0x90; /* NMI */
+    prg[0x7FFE] = 0x00, prg[0x7FFF] = 0x91; /* IRQ / BRK */
+    nes_t *m = nes_create();
+    nes_load_rom(m, rom, size);
+    free(rom);
+    return m;
+}
+
+uint64_t nestu_step(nes_t *n) {
+    uint64_t before = nes_debug_cycles(n);
+    nes_debug_step(n);
+    return nes_debug_cycles(n) - before;
+}
+
+uint64_t nestu_exec(nes_t *n, const uint8_t *code, size_t len) {
+    memcpy(&n->ram[0x700], code, len);
+    nes_debug_set_reg(n, NES_REG_PC, 0x700);
+    return nestu_step(n);
+}
+
+nestu_access_t nestu_log[32];
+int nestu_logged;
+
+static void log_access(nes_t *n, uint16_t addr, uint8_t v, bool write) {
+    if (nestu_logged < 32) nestu_log[nestu_logged] = (nestu_access_t){addr, v, write};
+    nestu_logged++;
+}
+
+void nestu_log_on(nes_t *n) {
+    nestu_logged = 0;
+    n->debug_hook = log_access;
+}
