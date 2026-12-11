@@ -74,6 +74,15 @@ typedef struct {
     uint8_t nt, at, pt_lo, pt_hi; /* the background tile being fetched: its name, palette (2 bits), pattern bytes */
     uint16_t bg_lo, bg_hi; /* the background's pattern shift registers: high byte this tile, low byte the next */
     uint16_t at_lo, at_hi; /* its palette bits, spread to 8 per tile, shifted alongside */
+    uint16_t bus;         /* the last address the chip read (the cartridge sees it: MMC3 counts A12 rises) */
+    uint8_t oam2[32];     /* secondary OAM: the sprites the evaluation found for the next line */
+    uint8_t oam2_i;       /* the next byte of secondary OAM the evaluation writes */
+    uint8_t eval, copy;   /* the evaluation's step (EVAL_* in ppu.c) and the sprite bytes it has left to copy */
+    uint8_t oam_bus;      /* the last byte read from OAM or secondary OAM: $2004 reads it while the chip renders */
+    bool spr0_next;       /* the evaluation's first sprite was on the line: slot 0 is sprite 0 */
+    uint8_t spr_count;    /* sprites in secondary OAM at the line's dot 257 (0 on the pre-render line) */
+    uint8_t spr_pt;       /* a sprite's low pattern byte, until its high byte comes */
+    uint8_t spr_line[256]; /* the next line's sprite pixels: 0 none, else the palette index ($11-$1F) | SPR_* */
     uint8_t oam[256];
     uint8_t palette[32];
     uint8_t ciram[0x1000]; /* 2 KiB in the console, 4 KiB with a four-screen cartridge */

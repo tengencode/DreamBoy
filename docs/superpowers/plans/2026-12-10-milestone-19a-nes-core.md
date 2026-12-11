@@ -393,7 +393,7 @@ PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, 
 
 **Interfaces — produces:** sprite evaluation and drawing; the sprite 0 hit and overflow flags in $2002.
 
-- [ ] **Step 1: Failing tests:** secondary OAM cleared at dots 1–64, evaluation at 65–256 (the first 8 sprites in OAM
+- [x] **Step 1: Failing tests:** secondary OAM cleared at dots 1–64, evaluation at 65–256 (the first 8 sprites in OAM
   order on the next line), the hardware's overflow bug (after 8 found, `m` is incremented with `n` — the diagonal
   scan: a scene where the 9th sprite is missed and one where a false overflow is set, both as the NESdev wiki's
   "PPU sprite evaluation" page describes); sprite fetches at 257–320 (dummy fetches of tile $FF for empty slots —
@@ -402,12 +402,12 @@ PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, 
   the left-column sprite mask, Y = 239+ never shown, sprites on line 0 never (evaluation on the pre-render line finds
   none); sprite 0 hit: opaque on opaque, not at x = 255, not in masked columns, set at the right dot, kept until line
   261 dot 1.
-- [ ] **Step 2–3:** fail; implement; pass.
-- [ ] **Step 4: ROM tests:** `sprite_hit_tests_2005.10.05` (all 11) and `sprite_overflow_tests` (all 5): these older
+- [x] **Step 2–3:** fail; implement; pass.
+- [x] **Step 4: ROM tests:** `sprite_hit_tests_2005.10.05` (all 11) and `sprite_overflow_tests` (all 5): these older
   ROMs show their result on screen — run each, screenshot, read the result by eye (PASSED or the failing number), fix
   until all pass, then lock each hash in `nes_tests.json` (mode `hash`). `oam_read` / `oam_stress` if the collection
   has them (memtext; record).
-- [ ] **Step 5:** Commit `nes: sprites, sprite 0 hit and the overflow flag`.
+- [x] **Step 5:** Commit `nes: sprites, sprite 0 hit and the overflow flag`.
 
 ### Task 7: Sound — the pulse, triangle and noise channels, the frame counter, the output
 

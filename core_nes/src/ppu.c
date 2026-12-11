@@ -4,14 +4,18 @@
  *
  * Here: the registers, the address space, VBlank and the NMI with the $2002 read races, the odd frame's skipped dot,
  * the scroll counters (t copied into v, coarse X / Y steps) and the background's fetches, shift registers and
- * pixels. Sprites come in Task 6. */
+ * pixels, and the sprites: secondary OAM, the evaluation with its overflow bug, the fetches, priority and sprite 0
+ * hit. */
 #include <string.h>
 
 #include "nes_internal.h"
 
-enum { CTRL_INC32 = 0x04, CTRL_BG_1000 = 0x10, CTRL_NMI = 0x80 };
-enum { MASK_GREY = 0x01, MASK_BG_LEFT = 0x02, MASK_BG = 0x08, MASK_RENDER = 0x18, MASK_EMPHASIS = 0xE0 };
-enum { STATUS_VBL = 0x80 };
+enum { CTRL_INC32 = 0x04, CTRL_SPR_1000 = 0x08, CTRL_BG_1000 = 0x10, CTRL_SPR16 = 0x20, CTRL_NMI = 0x80 };
+enum { MASK_GREY = 0x01, MASK_BG_LEFT = 0x02, MASK_SPR_LEFT = 0x04, MASK_BG = 0x08, MASK_SPR = 0x10,
+       MASK_RENDER = 0x18, MASK_EMPHASIS = 0xE0 };
+enum { STATUS_OVERFLOW = 0x20, STATUS_HIT = 0x40, STATUS_VBL = 0x80 };
+enum { SPR_BEHIND = 0x20, SPR_ZERO = 0x40 }; /* spr_line's flags beside the palette index */
+enum { EVAL_Y, EVAL_COPY, EVAL_FULL, EVAL_FULL_COPY, EVAL_DONE };
 
 /* --- The address space ------------------------------------------------------------------------------------------ */
 
@@ -126,10 +130,12 @@ uint8_t nes_ppu_read(nes_t *n, uint16_t addr) {
         update_nmi(n);
         return v;
     case 4:
-        /* While the chip clears its secondary OAM (dots 1-64 of a line it fetches), reads see $FF. */
-        v = fetching(n) && p->line != nes_regions[n->run_timing].lines - 1 && p->dot >= 1 && p->dot <= 64
-                ? 0xFF
-                : p->oam[p->oam_addr];
+        /* While the chip renders, reads see its OAM bus: $FF while it clears secondary OAM (dots 1-64 of a visible
+         * line), then what the evaluation (65-256) and the sprite fetches (257-320) read. */
+        if (fetching(n) && p->dot >= 1 && p->dot <= 320 && (p->line < 240 || p->dot >= 257))
+            v = p->dot <= 64 ? 0xFF : p->oam_bus;
+        else
+            v = p->oam[p->oam_addr];
         return drive(n, v, 0xFF);
     case 7:
         if ((p->v & 0x3FFF) >= 0x3F00) {
@@ -192,6 +198,12 @@ void nes_ppu_write(nes_t *n, uint16_t addr, uint8_t v) {
 
 /* --- The background (NESdev wiki: "PPU rendering") -------------------------------------------------------------- */
 
+/* A read the rendering makes: its address is on the chip's bus, where the cartridge sees it. */
+static uint8_t fetch(nes_t *n, uint16_t addr) {
+    n->ppu.bus = addr;
+    return nes_ppu_peek(n, addr);
+}
+
 /* One dot of the 8-dot fetch pipeline (dots 1-256, and the next line's first two tiles at 321-336): the name, the
  * attribute, the low and the high pattern byte, two dots each. The shift registers move one bit a dot and take the
  * fetched tile into their low byte at dots 9, 17 ... 257, 329 and 337. */
@@ -208,13 +220,112 @@ static void bg_fetch(nes_t *n) {
     if (!((d >= 1 && d <= 256) || (d >= 321 && d <= 336))) return;
     uint16_t v = p->v, pattern = (uint16_t)((p->ctrl & CTRL_BG_1000) << 8 | p->nt << 4 | v >> 12);
     switch (d & 7) {
-    case 2: p->nt = nes_ppu_peek(n, (uint16_t)(0x2000 | (v & 0x0FFF))); break;
+    case 2: p->nt = fetch(n, (uint16_t)(0x2000 | (v & 0x0FFF))); break;
     case 4: /* one byte per 4x4 tiles; the tile's quadrant picks its 2 bits */
-        p->at = nes_ppu_peek(n, (uint16_t)(0x23C0 | (v & 0x0C00) | (v >> 4 & 0x38) | (v >> 2 & 0x07))) >>
+        p->at = fetch(n, (uint16_t)(0x23C0 | (v & 0x0C00) | (v >> 4 & 0x38) | (v >> 2 & 0x07))) >>
                     ((v >> 4 & 4) | (v & 2)) & 3;
         break;
-    case 6: p->pt_lo = nes_ppu_peek(n, pattern); break;
-    case 0: p->pt_hi = nes_ppu_peek(n, (uint16_t)(pattern + 8)); break;
+    case 6: p->pt_lo = fetch(n, pattern); break;
+    case 0: p->pt_hi = fetch(n, (uint16_t)(pattern + 8)); break;
+    }
+}
+
+/* --- Sprites (NESdev wiki: "PPU sprite evaluation", "PPU OAM", "PPU sprite priority") ---------------------------- */
+
+static bool in_range(const nes_ppu_t *p, uint8_t y) {
+    return (unsigned)(p->line - y) < (p->ctrl & CTRL_SPR16 ? 16u : 8u);
+}
+
+/* OAMADDR is the evaluation's counter (sprite n in bits 2-7, byte m in bits 0-1). True when it ran past OAM's end. */
+static bool oam_step(nes_ppu_t *p, unsigned by) {
+    unsigned a = p->oam_addr + by;
+    p->oam_addr = (uint8_t)a;
+    return a > 0xFF;
+}
+
+/* Dots 1-256 of a visible line: secondary OAM cleared to $FF (1-64), then the next line's first 8 sprites in OAM
+ * order copied into it (65-256: OAM read on odd dots, acted on at even ones). After 8 are found, the Y checks walk
+ * n and m together - the hardware's bug: the overflow flag misses some 9th sprites and comes from other bytes. */
+static void sprite_eval(nes_t *n) {
+    nes_ppu_t *p = &n->ppu;
+    unsigned d = p->dot;
+    if (d <= 64) {
+        if (!(d & 1)) p->oam2[(d >> 1) - 1] = 0xFF;
+        if (d == 64) p->oam2_i = 0, p->eval = EVAL_Y;
+        return;
+    }
+    if (d & 1) {
+        p->oam_bus = p->oam[p->oam_addr];
+        return;
+    }
+    uint8_t b = p->oam_bus;
+    switch (p->eval) {
+    case EVAL_Y: /* the Y byte is copied either way; only a sprite on the line keeps its place */
+        p->oam2[p->oam2_i] = b;
+        if (d == 66) p->spr0_next = in_range(p, b);
+        if (in_range(p, b)) {
+            p->oam2_i++, p->copy = 3, p->eval = EVAL_COPY;
+            oam_step(p, 1);
+        } else if (oam_step(p, 4)) {
+            p->eval = EVAL_DONE;
+        }
+        break;
+    case EVAL_COPY: {
+        p->oam2[p->oam2_i++] = b;
+        bool end = oam_step(p, 1);
+        if (!--p->copy) p->eval = end ? EVAL_DONE : p->oam2_i == 32 ? EVAL_FULL : EVAL_Y;
+        break;
+    }
+    case EVAL_FULL:
+        if (in_range(p, b)) {
+            p->status |= STATUS_OVERFLOW;
+            p->copy = 3, p->eval = EVAL_FULL_COPY;
+            oam_step(p, 1);
+        } else { /* n and m both step, m without a carry into n */
+            bool end = (p->oam_addr & 0xFC) == 0xFC;
+            p->oam_addr = (uint8_t)(((p->oam_addr + 4) & 0xFC) | ((p->oam_addr + 1) & 3));
+            if (end) p->eval = EVAL_DONE;
+        }
+        break;
+    case EVAL_FULL_COPY: /* the overflowing sprite's other 3 bytes are read; then the evaluation is over */
+        oam_step(p, 1);
+        if (!--p->copy) p->eval = EVAL_DONE;
+        break;
+    default: /* reads OAM[n][0] and fails to copy it, to the line's dot 256 */
+        oam_step(p, 4);
+        break;
+    }
+}
+
+/* Dots 257-320: one 8-dot slot per sprite of the next line, its pattern bytes read at the slot's 6th and 8th dot.
+ * Empty slots fetch tile $FF (the cartridge sees those addresses too). Each sprite's opaque pixels go into spr_line
+ * where no earlier slot has one: an earlier sprite wins the pixel even when it is behind the background, which then
+ * hides the later one too (the priority quirk). */
+static void sprite_fetch(nes_t *n) {
+    nes_ppu_t *p = &n->ppu;
+    unsigned d = p->dot, slot = (d - 257) >> 3, k = (d - 257) & 7;
+    const uint8_t *s = &p->oam2[slot * 4];
+    p->oam_addr = 0;
+    if (d == 257) p->spr_count = p->line < 240 ? p->oam2_i >> 2 : 0; /* the pre-render line: none for line 0 */
+    p->oam_bus = s[k < 3 ? k : 3];
+    if (k != 5 && k != 7) return;
+    bool real = slot < p->spr_count;
+    unsigned h = p->ctrl & CTRL_SPR16 ? 16 : 8, tile = real ? s[1] : 0xFF;
+    unsigned row = real ? (unsigned)(p->line - s[0]) & (h - 1) : 0;
+    if (real && (s[2] & 0x80)) row ^= h - 1; /* Y flip; 8x16 swaps the halves too */
+    uint16_t addr = (uint16_t)(h == 16 ? (tile & 1) << 12 | (tile & 0xFE) << 4 | (row & 8) << 1 | (row & 7)
+                                       : (p->ctrl & CTRL_SPR_1000) << 9 | tile << 4 | row);
+    if (k == 5) {
+        p->spr_pt = fetch(n, addr);
+        return;
+    }
+    uint8_t lo = p->spr_pt, hi = fetch(n, (uint16_t)(addr + 8)), attr = s[2];
+    if (!real) return;
+    uint8_t flags = (uint8_t)(0x10 | (attr & 3) << 2 | (attr & 0x20 ? SPR_BEHIND : 0) |
+                              (slot == 0 && p->spr0_next ? SPR_ZERO : 0));
+    for (unsigned c = 0, x = s[3]; c < 8 && x < 256; c++, x++) {
+        unsigned bit = attr & 0x40 ? c : 7 - c, px = (lo >> bit & 1) | (hi >> bit & 1) << 1;
+        if (px && !p->spr_line[x]) p->spr_line[x] = (uint8_t)(flags | px);
     }
 }
 
@@ -230,7 +341,9 @@ static void draw(nes_t *n, unsigned x) {
             px = (p->bg_lo >> bit & 1) | (p->bg_hi >> bit & 1) << 1;
             if (px) px |= ((p->at_lo >> bit & 1) | (p->at_hi >> bit & 1) << 1) << 2;
         }
-        colour = p->palette[px]; /* 0: the backdrop */
+        unsigned sp = (p->mask & MASK_SPR) && (x >= 8 || (p->mask & MASK_SPR_LEFT)) ? p->spr_line[x] : 0;
+        if ((sp & SPR_ZERO) && px && x != 255) p->status |= STATUS_HIT;
+        colour = p->palette[sp && (!px || !(sp & SPR_BEHIND)) ? sp & 0x1F : px]; /* 0: the backdrop */
     }
     if (p->mask & MASK_GREY) colour &= 0x30;
     if (p->line >= 8 && p->line < 8 + NES_HEIGHT) /* the shown picture cuts 8 lines at the top and the bottom */
@@ -244,8 +357,11 @@ void nes_ppu_dot(nes_t *n) {
     uint16_t pre = (uint16_t)(nes_regions[n->run_timing].lines - 1);
     if (fetching(n)) bg_fetch(n);
     if (p->line < 240 && p->dot >= 1 && p->dot <= 256) draw(n, p->dot - 1u);
+    if (p->dot == 257 && (p->line < 240 || p->line == pre)) memset(p->spr_line, 0, sizeof p->spr_line);
     if (fetching(n)) {
         unsigned d = p->dot;
+        if (p->line < 240 && d >= 1 && d <= 256) sprite_eval(n);
+        if (d >= 257 && d <= 320) sprite_fetch(n);
         if (((d >= 1 && d <= 256) || (d >= 321 && d <= 336)) && !(d & 7)) step_x(p);
         if (d == 256) step_y(p);
         if (d == 257) p->v = (uint16_t)((p->v & ~0x041F) | (p->t & 0x041F));

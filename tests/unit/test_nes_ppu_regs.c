@@ -100,12 +100,12 @@ TEST(nes_ppu_oam_regs) {
     CHECK_EQ(nes_bus_read(n, 0x2004), 0xBB); /* reads do not move OAMADDR */
 
     /* Rendering: a read in dots 1-64 of a visible line sees the secondary OAM being cleared ($FF); a write does not
-     * land and moves OAMADDR by 4. */
+     * land and moves OAMADDR by 4 (from 0: the sprite fetches of the line before set it to 0). */
     nes_bus_write(n, 0x2001, 0x18);
     run_to(n, 10, 20);
     CHECK_EQ(nes_bus_read(n, 0x2004), 0xFF);
     nes_bus_write(n, 0x2004, 0x55);
-    CHECK_EQ(n->ppu.oam_addr, 0x15);
+    CHECK_EQ(n->ppu.oam_addr, 0x04);
     CHECK_EQ(nes_debug_oam(n)[0x11], 0xBB);
     nes_destroy(n);
 }
