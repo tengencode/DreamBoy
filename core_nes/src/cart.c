@@ -117,6 +117,9 @@ nes_err_t nes_cart_load(nes_t *n, const uint8_t *rom, size_t size) {
 
 void nes_cart_reset(nes_t *n) {
     for (uint32_t i = 0; i < 4; i++) n->prg_map[i] = (i * 0x2000) % n->info.prg_size; /* NROM-128 mirrors */
+    uint32_t chr = n->info.chr_size ? n->info.chr_size : n->info.chr_ram_size;
+    for (uint32_t i = 0; i < 8; i++) n->chr_map[i] = (i * 0x400) % chr;
+    n->mirroring = n->info.mirroring;
 }
 
 uint8_t nes_cart_read(const nes_t *n, uint16_t addr, uint8_t open_bus) {
@@ -128,6 +131,15 @@ uint8_t nes_cart_read(const nes_t *n, uint16_t addr, uint8_t open_bus) {
 
 void nes_cart_write(nes_t *n, uint16_t addr, uint8_t v) {
     if (addr >= 0x6000 && addr < 0x8000 && n->prg_ram) n->prg_ram[addr & 0x1FFF] = v;
+}
+
+uint8_t nes_cart_chr_read(const nes_t *n, uint16_t addr) {
+    const uint8_t *chr = n->info.chr_size ? n->info.chr : n->chr_ram;
+    return chr ? chr[n->chr_map[addr >> 10 & 7] + (addr & 0x3FF)] : 0;
+}
+
+void nes_cart_chr_write(nes_t *n, uint16_t addr, uint8_t v) {
+    if (!n->info.chr_size && n->chr_ram) n->chr_ram[n->chr_map[addr >> 10 & 7] + (addr & 0x3FF)] = v;
 }
 
 /* Spec §5.6, the name: a European region tag inside (...) or [...] (groups split on commas, any case) makes it PAL,

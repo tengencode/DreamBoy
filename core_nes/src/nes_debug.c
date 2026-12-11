@@ -37,5 +37,24 @@ uint64_t nes_debug_cycles(const nes_t *n) {
 }
 
 void nes_debug_press_reset(nes_t *n) {
+    n->dma_pending = false;
+    nes_ppu_reset(n, false);
     nes_cpu_reset(n);
+}
+
+void nes_debug_ppu_pos(const nes_t *n, int *line, int *dot) {
+    *line = n->ppu.line;
+    *dot = n->ppu.dot;
+}
+
+uint64_t nes_debug_frames(const nes_t *n) {
+    return n->ppu.frames;
+}
+
+uint8_t nes_debug_ppu_peek(const nes_t *n, uint16_t addr) {
+    return nes_ppu_peek(n, addr);
+}
+
+const uint8_t *nes_debug_oam(const nes_t *n) {
+    return n->ppu.oam;
 }

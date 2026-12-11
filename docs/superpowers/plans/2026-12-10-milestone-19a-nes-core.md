@@ -326,7 +326,7 @@ Task 11), registers $2000–$2007 mirrored to $3FFF, $4014 OAM DMA, `nes_debug_p
 $3F10/$14/$18/$1C mirrors. **`nes_run_frame` from now on:** runs until the first instruction boundary at or after the
 PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, after the keys are set).
 
-- [ ] **Step 1: Failing register tests:** `$2000` sets `t` bits 10–11 and the NMI enable (enabling it during VBlank
+- [x] **Step 1: Failing register tests:** `$2000` sets `t` bits 10–11 and the NMI enable (enabling it during VBlank
   with the flag set fires an NMI at once); `$2001`; `$2002` read clears the VBlank flag and `w`, low 5 bits = open
   bus; `$2003` / `$2004` (reads during rendering return what the chip is fetching; writes outside rendering increment);
   `$2005` / `$2006` the `t` / `x` / `w` rules exactly as the NESdev wiki's "PPU scrolling" page lists them; `$2007`
@@ -334,21 +334,23 @@ PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, 
   open bus: the latch keeps the last value written to any register and decays to 0 after about 600 ms of not being
   refreshed (per bit — `ppu_open_bus` checks it); palette values are 6 bits, the top 2 from open bus; $4014 copies 256
   bytes from page XX to OAM starting at OAMADDR in 513 cycles, 514 when started on an odd CPU cycle.
-- [ ] **Step 2: Failing timing tests:** 341 dots × 262 lines; VBlank flag set at line 241 dot 1 and cleared at line
+- [x] **Step 2: Failing timing tests:** 341 dots × 262 lines; VBlank flag set at line 241 dot 1 and cleared at line
   261 dot 1 with sprite 0 hit and overflow; NMI edge timing; reading $2002 one dot before the flag is set reads clear
   and suppresses the NMI, on the dot or one after reads set and suppresses it (the `ppu_vbl_nmi` races); the odd-frame
   skipped dot (dot 339 → 0 of line 0 on odd frames with rendering on; never with rendering off);
   `nes_ppu_rendering_off_frames` (Review Focus 4): $2001 = 0 for 100 frames, then on — every `nes_run_frame` returns,
   frames counted one each, the dots over 60 frames = 60 × 89,342 (off) and 60 × 89,341.5 ± 8 (on); `nes_run_frame`
   ends at line 240.
-- [ ] **Step 3–4:** fail; implement (the copy points of `v` from `t` — dot 257 horizontal, dots 280–304 of the
+- [x] **Step 3–4:** fail; implement (the copy points of `v` from `t` — dot 257 horizontal, dots 280–304 of the
   pre-render line vertical — and the coarse X / Y increments are written here, used by drawing in Task 5); pass.
-- [ ] **Step 5: ROM tests.** Add to `nes_tests.json` and make pass: `ppu_vbl_nmi` (all 10 singles; memtext),
+- [x] **Step 5: ROM tests.** Add to `nes_tests.json` and make pass: `ppu_vbl_nmi` (all 10 singles; memtext),
   `instr_test-v5` singles (all 16; memtext), `instr_timing` (both; memtext), `cpu_dummy_writes` if the collection
   has it. Then, **time-boxed** (stop after two debugging rounds bring nothing; record each result in PROGRESS.md):
   `cpu_dummy_reads`, `ppu_open_bus`. A ROM that needs the sound chip (the APU frame counter) moves to Task 7's list —
-  say so in PROGRESS.md.
-- [ ] **Step 6:** Commit `nes: the picture chip's registers, timing, VBlank and NMI`.
+  say so in PROGRESS.md. *Result (2026-12-11):* all 10 `ppu_vbl_nmi`, all 16 `instr_test-v5` singles, both
+  `cpu_dummy_writes` ROMs and `ppu_open_bus` pass (CTest); `instr_timing` needs the APU length counter → Task 7;
+  `cpu_dummy_reads` reports on screen only → read by eye once Task 5 draws.
+- [x] **Step 6:** Commit `nes: the picture chip's registers, timing, VBlank and NMI`.
 
 ### Task 5: The picture — background and the palette
 

@@ -52,7 +52,9 @@ nes_timing_t nes_timing_auto(const uint8_t *rom, size_t size, const char *name);
 /* Copies the ROM (iNES or NES 2.0) and powers the machine on; on an error the machine is unchanged. */
 nes_err_t nes_load_rom(nes_t *n, const uint8_t *rom, size_t size);
 void nes_reset(nes_t *n);     /* power off and on (the app's Restart); nothing without a game */
-void nes_run_frame(nes_t *n); /* one frame of the chosen timing: 29,780.5 / 33,247.5 CPU cycles, the half carried */
+/* One frame: runs until the first instruction boundary at or after the picture chip reaches line 240, dot 0 (the
+ * picture finished; the NMI comes in the next call, after the keys are set). */
+void nes_run_frame(nes_t *n);
 void nes_set_keys(nes_t *n, uint8_t pressed); /* player 1, NES_KEY_*; port 2 has nothing plugged in */
 const uint16_t *nes_framebuffer(const nes_t *n); /* 256x224 BGR555 */
 size_t nes_audio_read(nes_t *n, int16_t *out, size_t max_frames); /* stereo frames read */

@@ -30,23 +30,33 @@ void nes_reset(nes_t *n) {
     memset(n->ram, 0, sizeof n->ram); /* power-on memory: all zero, the same every time */
     n->open_bus = 0;
     n->cycles = 0;
+    n->run_timing = n->timing;
+    n->dma_pending = false;
     nes_cart_reset(n);
+    nes_ppu_reset(n, true);
     memset(&n->cpu, 0, sizeof n->cpu);
     n->cpu.p = NES_FLAG_U; /* S = 0: the reset sequence takes it to $FD */
     nes_cpu_reset(n);
-    n->frame_end_x2 = n->cycles * 2;
 }
 
-/* shortcut: the frame ends on a CPU-cycle count until the picture chip exists (Task 4: at line 240). */
 void nes_run_frame(nes_t *n) {
-    n->frame_end_x2 += nes_regions[n->timing].cycles_per_frame_x2;
-    while (n->cycles * 2 < n->frame_end_x2) nes_cpu_step(n);
+    if (!n->info.prg) return;
+    n->ppu.frame_ready = false;
+    while (!n->ppu.frame_ready) nes_cpu_step(n);
 }
 
+/* One CPU cycle before its bus access. The CPU looks at the NMI line after the cycle's first dot (that is where
+ * ppu_vbl_nmi's NMI timing tests put it) and polls the interrupts from what it saw.
+ * shortcut: 3 dots a cycle for both TV systems until Task 11 adds PAL's 16 dots every 5 cycles. */
 void nes_tick(nes_t *n) {
     nes_cpu_t *c = &n->cpu;
-    c->poll = c->nmi_edge || (c->irq && !(c->p & NES_FLAG_I)); /* the lines as the last cycle left them */
     n->cycles++;
+    nes_ppu_dot(n);
+    if (c->nmi_line && !c->nmi_seen) c->nmi_edge = true;
+    c->nmi_seen = c->nmi_line;
+    c->poll = c->nmi_edge || (c->irq && !(c->p & NES_FLAG_I));
+    nes_ppu_dot(n);
+    nes_ppu_dot(n);
 }
 
 void nes_set_timing(nes_t *n, nes_timing_t t) {

@@ -45,11 +45,32 @@ typedef struct {
     uint8_t p;       /* bit 5 always set; B never (it exists only in the pushed copy) */
     uint8_t irq;     /* the NES_IRQ_* sources holding the line */
     bool nmi_line;   /* the NMI line's level */
-    bool nmi_edge;   /* a rising edge not yet handled */
+    bool nmi_seen;   /* the level the CPU saw at its last look (once a cycle, in nes_tick) */
+    bool nmi_edge;   /* a rising edge seen and not yet handled */
     bool poll;       /* what the CPU would take if this cycle were an instruction's last (set by nes_tick) */
     bool take_int;   /* the poll of the last instruction's last cycle: an interrupt entry comes next */
     bool jammed;     /* a KIL opcode ran: only the reset button lets go */
 } nes_cpu_t;
+
+/* The picture chip (NESdev wiki: "PPU registers", "PPU scrolling", "PPU frame timing", "NMI"). */
+typedef struct {
+    uint16_t v, t;        /* the current and the temporary VRAM address (15 bits) */
+    uint8_t x;            /* fine X scroll */
+    bool w;               /* the $2005 / $2006 write toggle */
+    uint8_t ctrl, mask, status, oam_addr;
+    uint8_t buffer;       /* the $2007 read buffer */
+    uint8_t latch;        /* the registers' open bus; each bit decays to 0 when not driven for about 600 ms */
+    uint64_t latch_at[8]; /* the CPU cycle each bit was last driven */
+    uint16_t line, dot;   /* the next dot */
+    bool odd;             /* odd frame: the pre-render line skips its last dot when rendering is on (NTSC) */
+    bool skip;            /* the skip, decided at the pre-render line's dot 338 */
+    bool no_vbl;          /* $2002 was read just before the VBlank flag's dot: it is not set this frame */
+    bool frame_ready;     /* line 240 reached: nes_run_frame stops at the next instruction boundary */
+    uint64_t frames;      /* pictures finished */
+    uint8_t oam[256];
+    uint8_t palette[32];
+    uint8_t ciram[0x1000]; /* 2 KiB in the console, 4 KiB with a four-screen cartridge */
+} nes_ppu_t;
 
 struct nes {
     cart_info_t info;
@@ -59,9 +80,14 @@ struct nes {
     uint32_t prg_ram_len;  /* 0, or a power of two of at least 8 KiB */
     uint8_t *chr_ram;      /* info.chr_ram_size bytes */
     uint32_t prg_map[4];   /* where the 8 KiB windows at $8000, $A000, $C000, $E000 start in info.prg */
+    uint32_t chr_map[8];   /* where the 1 KiB windows of the picture chip's $0000-$1FFF start in CHR-ROM / RAM */
+    mirror_t mirroring;    /* the nametables' mirroring now (a cartridge chip may change it) */
+    nes_timing_t run_timing; /* the TV system the machine was powered on with (nes_timing applies at the next reset) */
     nes_cpu_t cpu;
+    nes_ppu_t ppu;
     uint64_t cycles;       /* CPU cycles since power-on */
-    uint64_t frame_end_x2; /* where the running frame ends, in half CPU cycles */
+    bool dma_pending;      /* $4014 was written: the sprite DMA runs after this instruction */
+    uint8_t dma_page;
     uint8_t open_bus;      /* the last value on the CPU's data bus */
     uint8_t keys;          /* player 1's buttons in the order the controller sends them: A B Select Start Up Down Left Right */
     uint8_t pad_shift;     /* the controller's shift register (bit 0 next; 1s shift in) */
@@ -80,10 +106,18 @@ void nes_cpu_step(nes_t *n);
 void nes_cpu_set_nmi(nes_t *n, int level);
 void nes_cpu_set_irq(nes_t *n, int source_bit, int level); /* source_bit: one NES_IRQ_* */
 
+void nes_ppu_reset(nes_t *n, bool power); /* power-on: all zero; the reset button: the registers the wiki lists */
+void nes_ppu_dot(nes_t *n);                /* one dot; nes_tick calls it 3 times a CPU cycle */
+uint8_t nes_ppu_read(nes_t *n, uint16_t addr);  /* $2000-$3FFF, mirrored every 8 */
+void nes_ppu_write(nes_t *n, uint16_t addr, uint8_t v);
+uint8_t nes_ppu_peek(const nes_t *n, uint16_t addr); /* the picture chip's own space, no side effects */
+
 nes_err_t nes_cart_load(nes_t *n, const uint8_t *rom, size_t size);
 void nes_cart_free(nes_t *n);
 void nes_cart_reset(nes_t *n);
 uint8_t nes_cart_read(const nes_t *n, uint16_t addr, uint8_t open_bus); /* $4020-$FFFF; nothing there: open_bus */
 void nes_cart_write(nes_t *n, uint16_t addr, uint8_t v);
+uint8_t nes_cart_chr_read(const nes_t *n, uint16_t addr); /* the picture chip's $0000-$1FFF */
+void nes_cart_chr_write(nes_t *n, uint16_t addr, uint8_t v); /* CHR-RAM only */
 
 #endif

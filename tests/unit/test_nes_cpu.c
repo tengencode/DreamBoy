@@ -299,6 +299,7 @@ TEST(nes_cpu_dummy_accesses) {
 
 TEST(nes_cpu_jam_frame_returns) {
     BOOT(0x02); /* KIL */
+    nes_run_frame(n); /* from power-on to line 240: a short first frame */
     uint64_t total = 0;
     for (int i = 0; i < 3; i++) {
         uint64_t before = nes_debug_cycles(n);
@@ -318,11 +319,12 @@ TEST(nes_cpu_jam_frame_returns) {
 }
 
 TEST(nes_cpu_frame_carries_overrun) {
-    BOOT(0x4C, 0x00, 0x80); /* JMP $8000: an instruction's overrun is carried into the next frame */
+    BOOT(0x4C, 0x00, 0x80); /* JMP $8000: a frame ends at an instruction boundary; the next one is shorter */
+    nes_run_frame(n);
     uint64_t start = nes_debug_cycles(n);
     for (int i = 0; i < 4; i++) nes_run_frame(n);
     uint64_t ran = nes_debug_cycles(n) - start;
-    CHECK(ran >= 4 * 29780 + 2 && ran < 4 * 29780 + 2 + 3);
+    CHECK(ran * 3 + 8 >= 4 * 89342 && ran * 3 <= 4 * 89342 + 8); /* the picture chip's frames: no drift */
     nes_destroy(n);
 }
 
@@ -330,8 +332,8 @@ TEST(nes_cpu_open_bus) {
     BOOT(0xEA);
     EXEC(n, 0xAD, 0x00, 0x50); /* LDA $5000: nothing there, the address's high byte is still on the bus */
     CHECK_EQ(reg(n, NES_REG_A), 0x50);
-    EXEC(n, 0xAD, 0x00, 0x20); /* the picture chip's registers: open bus until Task 4 */
-    CHECK_EQ(reg(n, NES_REG_A), 0x20);
+    EXEC(n, 0xAD, 0x18, 0x40); /* $4018-$401F: the CPU's test registers, open bus */
+    CHECK_EQ(reg(n, NES_REG_A), 0x40);
     CHECK_EQ(nes_debug_peek(n, 0x5000), 0);
     nes_destroy(n);
 

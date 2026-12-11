@@ -40,7 +40,8 @@
  * NES ROMs run through the same options as Game Boy ones (not the --gb-... ones), and:
  * --tv auto|ntsc|pal: the TV system (auto: from the NES 2.0 header, else the file name's region tags, else NTSC).
  * --nes-log <file>: nestest's automation mode - power on, start at $C000 and compare every line of the log (PC A X Y
- *   P SP and CYC) with the CPU before each instruction; PASS when every line matched.
+ *   P SP, the picture chip's line and dot, CYC) with the machine before each instruction; PASS when every line
+ *   matched.
  * --nes-memtext <text>: blargg's NES ROMs, which write DE B0 61 to $6001 and their status to $6000 (0x80 while
  *   running, 0x81 = press reset in 100 ms, else done; 0 = passed) and their text from $6004: PASS on status 0 with
  *   <text> in the text. Within --frames (default 3600).
@@ -289,21 +290,23 @@ static int run_nes_log(nes_t *n, const char *log_path, const char *rom) {
         if (!len) continue;
         line_no++;
         const char *a = strstr(line, "A:"), *x = strstr(line, "X:"), *y = strstr(line, "Y:"), *p = strstr(line, "P:");
-        const char *sp = strstr(line, "SP:"), *cyc = strstr(line, "CYC:");
-        if (!a || !x || !y || !p || !sp || !cyc) {
+        const char *sp = strstr(line, "SP:"), *ppu = strstr(line, "PPU:"), *cyc = strstr(line, "CYC:");
+        int log_line, log_dot;
+        if (!a || !x || !y || !p || !sp || !ppu || !cyc || sscanf(ppu + 4, "%d,%d", &log_line, &log_dot) != 2) {
             printf("FAIL %s: log line %d does not read:\n%s\n", rom, line_no, line);
             code = EXIT_FAILED;
             break;
         }
-        /* shortcut: the PPU column (line, dot) is not compared until the picture chip exists (Task 4). */
-        char ours[96];
-        snprintf(ours, sizeof ours, "%04X A:%02X X:%02X Y:%02X P:%02X SP:%02X CYC:%" PRIu64,
+        int ppu_line, ppu_dot;
+        nes_debug_ppu_pos(n, &ppu_line, &ppu_dot);
+        char ours[112];
+        snprintf(ours, sizeof ours, "%04X A:%02X X:%02X Y:%02X P:%02X SP:%02X PPU:%3d,%3d CYC:%" PRIu64,
                  nes_debug_reg(n, NES_REG_PC), nes_debug_reg(n, NES_REG_A), nes_debug_reg(n, NES_REG_X),
-                 nes_debug_reg(n, NES_REG_Y), nes_debug_reg(n, NES_REG_P), nes_debug_reg(n, NES_REG_S),
-                 nes_debug_cycles(n));
-        char theirs[96];
-        snprintf(theirs, sizeof theirs, "%.4s A:%.2s X:%.2s Y:%.2s P:%.2s SP:%.2s CYC:%s", line, a + 2, x + 2, y + 2,
-                 p + 2, sp + 3, cyc + 4);
+                 nes_debug_reg(n, NES_REG_Y), nes_debug_reg(n, NES_REG_P), nes_debug_reg(n, NES_REG_S), ppu_line,
+                 ppu_dot, nes_debug_cycles(n));
+        char theirs[112];
+        snprintf(theirs, sizeof theirs, "%.4s A:%.2s X:%.2s Y:%.2s P:%.2s SP:%.2s PPU:%3d,%3d CYC:%s", line, a + 2,
+                 x + 2, y + 2, p + 2, sp + 3, log_line, log_dot, cyc + 4);
         if (strcmp(ours, theirs) != 0) {
             printf("FAIL %s: log line %d\n  log:  %s\n  ours: %s\n", rom, line_no, line, ours);
             code = EXIT_FAILED;

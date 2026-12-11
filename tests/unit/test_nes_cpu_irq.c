@@ -13,7 +13,7 @@ static uint16_t pc(const nes_t *n) {
 }
 
 TEST(nes_cpu_irq_nmi_entry) {
-    BOOT(0x58, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA); /* CLI; NOP ... */
+    BOOT(0x58, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA, 0xEA); /* CLI; NOP ... */
     nes_debug_step(n);
     nes_cpu_set_irq(n, NES_IRQ_MAPPER, 1);
     CHECK_EQ(nestu_step(n), 2); /* the NOP at $8001 runs; the IRQ follows it */
@@ -50,6 +50,9 @@ TEST(nes_cpu_irq_nmi_entry) {
     CHECK_EQ(nestu_step(n), 2); /* the line still high is no new edge */
     CHECK_EQ(pc(n), 0x8005);
     nes_cpu_set_nmi(n, 0);
+    nes_cpu_set_nmi(n, 1); /* low and high again between two of the CPU's looks at the line: nothing */
+    nes_cpu_set_nmi(n, 0);
+    nes_debug_step(n);
     nes_cpu_set_nmi(n, 1);
     nes_debug_step(n);
     CHECK_EQ(nestu_step(n), 7);

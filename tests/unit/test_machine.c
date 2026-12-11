@@ -270,9 +270,10 @@ TEST(machine_nes_runs) {
     CHECK(machine_nes(m) != NULL);
     CHECK(machine_gb(m) == NULL);
     CHECK(machine_gba(m) == NULL);
+    machine_run_frame(m); /* power-on to line 240: a short first frame */
     uint64_t before = nes_debug_cycles(machine_nes(m));
     machine_run_frame(m);
-    CHECK(nes_debug_cycles(machine_nes(m)) - before >= 29780);
+    CHECK(nes_debug_cycles(machine_nes(m)) - before >= 29780 - 7); /* a frame, give or take an instruction */
     CHECK(machine_framebuffer(m) != NULL);
     CHECK(!strcmp(machine_title(m), ""));
     CHECK_EQ(machine_crc32(m), nes_rom_crc32(machine_nes(m)));

@@ -326,6 +326,17 @@ static void execute(nes_t *n, uint8_t op) {
     }
 }
 
+/* $4014 (NESdev wiki, "PPU OAM"): one cycle waiting, one more to line up when it starts on an odd cycle, then 256
+ * reads from page XX, each written to $2004: 513 or 514 cycles. The interrupt poll of the instruction before stands.
+ * shortcut: the halted cycles only tick (no repeated read), until a test needs their reads. */
+static void oam_dma(nes_t *n) {
+    n->dma_pending = false;
+    bool odd = n->cycles & 1;
+    nes_tick(n);
+    if (odd) nes_tick(n);
+    for (int i = 0; i < 256; i++) nes_bus_write(n, 0x2004, nes_bus_read(n, (uint16_t)(n->dma_page << 8 | i)));
+}
+
 /* --- The outside ----------------------------------------------------------------------------------------------- */
 
 void nes_cpu_step(nes_t *n) {
@@ -337,6 +348,7 @@ void nes_cpu_step(nes_t *n) {
     if (c->take_int) interrupt(n, INT_HW);
     else execute(n, fetch(n));
     c->take_int = c->poll;
+    if (n->dma_pending) oam_dma(n);
 }
 
 void nes_cpu_reset(nes_t *n) {
@@ -347,8 +359,7 @@ void nes_cpu_reset(nes_t *n) {
 }
 
 void nes_cpu_set_nmi(nes_t *n, int level) {
-    if (level && !n->cpu.nmi_line) n->cpu.nmi_edge = true;
-    n->cpu.nmi_line = level != 0;
+    n->cpu.nmi_line = level != 0; /* the edge is found by the CPU's look in nes_tick */
 }
 
 void nes_cpu_set_irq(nes_t *n, int source_bit, int level) {
