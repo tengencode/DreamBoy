@@ -190,9 +190,9 @@ field); test helper `uint8_t *nestu_rom(size_t prg_kib, size_t chr_kib, int mapp
 (a zeroed iNES file: header right, each 8 KiB PRG / 1 KiB CHR bank's first byte = its bank number, reset vector
 $8000; caller frees).
 
-- [ ] **Step 0:** `git checkout main && git pull --ff-only` (nothing to pull is fine) and
+- [x] **Step 0:** `git checkout main && git pull --ff-only` (nothing to pull is fine) and
   `git checkout -b milestone-19`.
-- [ ] **Step 1: Failing tests** (`test_nes_cart_header.c`)
+- [x] **Step 1: Failing tests** (`test_nes_cart_header.c`)
   - `nes_load_nrom`: `nestu_rom(32, 8, 0, 0, &len)` → `NES_OK`; `nestu_rom(16, 8, 0, 1, &len)` (vertical) → `NES_OK`.
   - `nes_load_rejects`: size 0, 15, 16 (header only), a wrong magic, PRG count 0 → `NES_ERR_ROM`; mapper 5, 9, 24,
     69, 85 → `NES_ERR_UNSUPPORTED_CART`; each of 0, 1, 2, 3, 4, 7, 11, 30, 34, 66, 71 → `NES_OK`.
@@ -210,7 +210,7 @@ $8000; caller frees).
     sanitizer error either way. Files over 16 MiB → `NES_ERR_ROM`.
   - `nes_crc_is_whole_file`: `nes_rom_crc32` equals a bitwise CRC-32 of all the file's bytes, header included.
   - `nes_nrom_map`: NROM-128 mirrors $8000–$BFFF at $C000; NROM-256 flat; PRG-RAM at $6000–$7FFF reads back.
-- [ ] **Step 2: Failing tests** (`test_nes_timing.c`)
+- [x] **Step 2: Failing tests** (`test_nes_timing.c`)
   - `nes_timing_nes2`: NES 2.0 byte 12 = 0 → NTSC, 1 → PAL, 2 (multi-region) → NTSC, 3 (Dendy) → NTSC; the
     header wins over the name.
   - `nes_timing_from_name` (Review Focus 5) — the pinned list, case-insensitive, only inside `(…)` or `[…]`, groups
@@ -219,13 +219,13 @@ $8000; caller frees).
     `(Fr, De)` style language-only groups ignored; NTSC for `(USA)`, `(Japan)`, `(World)`, `(U)`, `(J)`, `(JU)`,
     `(UE)`, `(USA, Europe)`, `Europe Quest (USA)`, `Game [!]`, no tags, `NULL`.
   - `nes_fps_values`: NTSC `nes_fps` within 0.0001 of 1789773 / 29780.5; PAL of 1662607 / 33247.5.
-- [ ] **Step 3:** `bash tools/dev.sh unit nes_` → fails to build (no `nes.h`).
-- [ ] **Step 4: Implement.** PRG and CHR kept as given (not padded); every bank access masks with a mask built from
+- [x] **Step 3:** `bash tools/dev.sh unit nes_` → fails to build (no `nes.h`).
+- [x] **Step 4: Implement.** PRG and CHR kept as given (not padded); every bank access masks with a mask built from
   the next power of two and wraps with `%` where the size is not a power of two. The region table in
   `nes_internal.h` (`cpu_hz`, `cycles_per_frame_x2`, `lines`, `dots_per_cycle_x5` = 15 / 16, …) has both rows from
   now on; later tasks only read it. Power-on memory: all zero (decided here; stable tests).
-- [ ] **Step 5:** `bash tools/dev.sh unit nes_` → pass; `bash tools/dev.sh unit` → the old tests still pass.
-- [ ] **Step 6:** Commit `nes: the core's skeleton, the cartridge header and the TV system`.
+- [x] **Step 5:** `bash tools/dev.sh unit nes_` → pass; `bash tools/dev.sh unit` → the old tests still pass.
+- [x] **Step 6:** Commit `nes: the core's skeleton, the cartridge header and the TV system`.
 
 ### Task 2: The CPU
 
