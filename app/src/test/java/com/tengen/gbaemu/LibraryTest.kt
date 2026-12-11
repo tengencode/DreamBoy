@@ -63,6 +63,70 @@ class LibraryTest {
     }
 
     @Test
+    fun patchFilesAreListedAndNamed() {
+        assertTrue(Library.isGameFile("x.UPS") && Library.isGameFile("y.ips") && Library.isGameFile("z.Bps"))
+        assertFalse(Library.isGameFile(".ips"))
+        assertEquals("Some Hack", Library.nameOf("Some Hack.bps"))
+        assertEquals("Some Hack v2", Library.nameOf("Some Hack v2.IPS"))
+    }
+
+    @Test
+    fun aListFrom130ReadsAndWritesUnchanged() {
+        // exactly what 1.3.0 wrote: "console" on some games, no "patch" or "original"
+        val old = """{
+  "folder": "content://tree/games",
+  "games": [
+    {"key": "docs/a.gba", "uri": "content://tree/a.gba", "name": "a", "id": "0badf00d", "lastPlayed": 5, "outside": false, "size": 99, "console": "gba"},
+    {"key": "docs/b.zip", "uri": "content://tree/b.zip", "name": "b", "id": "", "lastPlayed": 0, "outside": false, "size": 7},
+    {"key": "other/c", "uri": "content://single/c", "name": "c", "id": "12345678", "lastPlayed": 9, "outside": true, "size": 0, "console": "gbc"}
+  ]
+}
+"""
+        val (folder, games) = Library.fromJson(old)
+        assertTrue(games.all { it.patch == null && it.original.isEmpty() })
+        assertEquals(old, Library.toJson(folder, games))
+    }
+
+    @Test
+    fun aPatchCartridgeRoundTrips() {
+        val games = listOf(
+            GameEntry("docs/h.ips", "content://tree/h.ips", "h", "aaaaaaaa", 3, size = 50, patch = PatchKind.IPS, original = "0badf00d"),
+            GameEntry("docs/u.zip", "content://tree/u.zip", "u", size = 60, patch = PatchKind.UPS, original = "12345678"),
+            GameEntry("docs/b.bps", "content://tree/b.bps", "b", patch = PatchKind.BPS), // original not known yet
+            GameEntry("docs/g.gb", "content://tree/g.gb", "g", console = Console.GB),
+        )
+        val json = Library.toJson("content://tree/games", games)
+        assertTrue(json.contains("\"size\": 50, \"patch\": \"ips\", \"original\": \"0badf00d\"}"))
+        assertTrue(json.contains("\"size\": 0, \"patch\": \"bps\"}"))
+        assertEquals(games, Library.fromJson(json).second)
+        assertEquals(json, Library.toJson("content://tree/games", Library.fromJson(json).second))
+    }
+
+    @Test
+    fun mergeKeepsAPatchsOriginal() {
+        val lib = Library(Files.createTempDirectory("lib").toFile())
+        val hack = FoundGame("docs/hack.ups", "content://tree/hack.ups", "hack", 40, patch = PatchKind.UPS)
+        lib.merge(listOf(hack, found("a.gba")))
+        assertEquals(PatchKind.UPS, lib.games[0].patch)
+        assertEquals(null, lib.games[0].console)
+        assertEquals(null, lib.games[1].patch)
+        lib.played(lib.games[0].copy(original = "0badf00d"))
+        lib.merge(listOf(hack, found("a.gba")))
+        assertEquals(GameEntry("docs/hack.ups", "content://tree/hack.ups", "hack", size = 40, patch = PatchKind.UPS, original = "0badf00d"),
+            lib.games[0])
+    }
+
+    @Test
+    fun aRemovedPatchFileLeavesTheList() {
+        val lib = Library(Files.createTempDirectory("lib").toFile())
+        val hack = FoundGame("docs/hack.ips", "content://tree/hack.ips", "hack", 40, patch = PatchKind.IPS)
+        lib.merge(listOf(hack, found("a.gba")))
+        lib.played(lib.games[0].copy(id = "aaaaaaaa", lastPlayed = 5, original = "0badf00d"))
+        lib.merge(listOf(found("a.gba")))
+        assertEquals(listOf("a"), lib.rows().map { it.name })
+    }
+
+    @Test
     fun playedGamesComeFirstNewestFirstThenTheRestAToZ() {
         val lib = Library(Files.createTempDirectory("lib").toFile())
         lib.merge(listOf(found("zeta.gba"), found("Arcade War.gba"), found("meteor.zip"), found("b.gba")))

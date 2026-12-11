@@ -6,6 +6,7 @@
 #include "frame_pacer.h"
 #include "test.h"
 #include "triple_buffer.h"
+#include "turbo.h"
 
 /* ---- fit_rect ---- */
 
@@ -132,6 +133,19 @@ TEST(picture_is_drawn_only_when_something_changed) {
     CHECK(!picture_needs_draw(&last, now, false));
 }
 
+TEST(picture_is_drawn_again_when_colour_or_filter_changes) { /* a paused game shows a new setting at once */
+    picture_look_t last = {0};
+    picture_look_t now = {2424, 1080, FIT_ASPECT, 240, 160, false, 0xFF000000u, 0, 0};
+    CHECK(picture_needs_draw(&last, now, false));
+    CHECK(!picture_needs_draw(&last, now, false));
+    now.colour = 1; /* VIDEO_COLOUR_GBA */
+    CHECK(picture_needs_draw(&last, now, false));
+    CHECK(!picture_needs_draw(&last, now, false));
+    now.filter = 2; /* VIDEO_FILTER_SCANLINES */
+    CHECK(picture_needs_draw(&last, now, false));
+    CHECK(!picture_needs_draw(&last, now, false));
+}
+
 /* ---- frame pacer ---- */
 
 TEST(pacer_first_frame_is_due_one_period_after_now) {
@@ -249,4 +263,63 @@ TEST(tb_threads_never_see_a_torn_or_older_frame) {
     CHECK(!torn);
     CHECK(!older);
     free(tb);
+}
+
+/* ---- turbo: Turbo A / Turbo B (app-only bits 12 and 13) become A / B presses, whole game frames on and off ---- */
+
+#define TA 0x001u /* GBA_KEY_A */
+#define TB 0x002u /* GBA_KEY_B */
+
+TEST(turbo_pattern_for_each_speed) {
+    for (int frames = 1; frames <= 3; frames++) {
+        turbo_t t;
+        turbo_init(&t, frames);
+        for (int i = 0; i < 12; i++) {
+            unsigned want = (i / frames) % 2 == 0 ? TA : 0; /* 1: 1,0,1,0…  2: 1,1,0,0…  3: 1,1,1,0,0,0… */
+            CHECK_EQ(turbo_apply(&t, TURBO_A_BIT), want);
+        }
+    }
+}
+
+TEST(turbo_bad_speed_is_two_frames) {
+    turbo_t t;
+    turbo_init(&t, 9);
+    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT), TA);
+    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT), TA);
+    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT), 0);
+}
+
+TEST(turbo_with_plain_a_held_keeps_a) {
+    turbo_t t;
+    turbo_init(&t, 1);
+    for (int i = 0; i < 6; i++) CHECK_EQ(turbo_apply(&t, TURBO_A_BIT | TA), TA);
+}
+
+TEST(turbo_restarts_with_each_press) {
+    turbo_t t;
+    turbo_init(&t, 2);
+    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT), TA);
+    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT), TA);
+    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT), 0);
+    CHECK_EQ(turbo_apply(&t, 0), 0); /* released for one frame */
+    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT), TA); /* pressed again: on at once */
+}
+
+TEST(turbo_b_and_both) {
+    turbo_t t;
+    turbo_init(&t, 1);
+    CHECK_EQ(turbo_apply(&t, TURBO_B_BIT), TB);
+    CHECK_EQ(turbo_apply(&t, TURBO_B_BIT), 0);
+    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT | TURBO_B_BIT), TA | TB); /* one shared counter */
+    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT | TURBO_B_BIT), 0);
+    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT | TURBO_B_BIT), TA | TB);
+    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT | TURBO_B_BIT | TB), TB); /* an off frame: plain B stays */
+}
+
+TEST(turbo_bits_never_reach_the_game) {
+    turbo_t t;
+    turbo_init(&t, 2);
+    CHECK_EQ(turbo_apply(&t, 0xFFFFu & ~(TURBO_A_BIT | TURBO_B_BIT)), 0x3FFu); /* bits 10–11 (fast, rewind) too */
+    CHECK_EQ(turbo_apply(&t, 0xFFFFu), 0x3FFu);
+    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT | TURBO_B_BIT | 0x0C00u), TA | TB);
 }

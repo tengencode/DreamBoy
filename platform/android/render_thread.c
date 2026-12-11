@@ -24,6 +24,7 @@ struct render_thread {
     ANativeWindow *pending;
     atomic_int fit_mode; /* the picture settings, set from any thread */
     atomic_bool smooth;
+    atomic_int colour, filter;
     atomic_uint background; /* 0xAARRGGBB round the picture */
     unsigned requested, handled;
     bool last_ok;
@@ -104,12 +105,12 @@ static void on_frame(render_thread_t *r) {
     eglQuerySurface(r->egl.display, r->surface, EGL_WIDTH, &w);
     eglQuerySurface(r->egl.display, r->surface, EGL_HEIGHT, &h);
     picture_look_t look = {w, h, atomic_load(&r->fit_mode), r->tb->width, r->tb->height, atomic_load(&r->smooth),
-                           atomic_load(&r->background)};
+                           atomic_load(&r->background), atomic_load(&r->colour), atomic_load(&r->filter)};
     if (!picture_needs_draw(&r->drawn, look, fresh)) { /* paused: the screen keeps the last picture */
         post_frame(r);
         return;
     }
-    video_gl_draw(&r->gl, w, h, look.mode, look.smooth, look.background);
+    video_gl_draw(&r->gl, w, h, look.mode, look.smooth, look.background, look.colour, look.filter);
     if (!eglSwapBuffers(r->egl.display, r->surface) && eglGetError() == EGL_CONTEXT_LOST) {
         LOGE("EGL context lost: rebuilding");
         drop_context(r);
@@ -214,9 +215,11 @@ bool render_set_window(render_thread_t *r, ANativeWindow *w) {
     return ok;
 }
 
-void render_set_picture(render_thread_t *r, int fit_mode, bool smooth) {
+void render_set_picture(render_thread_t *r, int fit_mode, bool smooth, int colour, int filter) {
     atomic_store(&r->fit_mode, fit_mode);
     atomic_store(&r->smooth, smooth);
+    atomic_store(&r->colour, colour);
+    atomic_store(&r->filter, filter);
 }
 
 void render_set_background(render_thread_t *r, uint32_t argb) {

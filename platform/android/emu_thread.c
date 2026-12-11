@@ -20,6 +20,7 @@
 #include "resampler.h"
 #include "save_file.h"
 #include "save_timer.h"
+#include "turbo.h"
 
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "gbaemu", __VA_ARGS__)
 
@@ -44,6 +45,8 @@ struct emu {
     pthread_cond_t wake;
     bool paused, quit;
     key_latch_t keys;
+    atomic_int turbo_frames; /* Turbo speed from the UI thread (1–3) */
+    turbo_t turbo;           /* the emulation thread's */
     atomic_ullong frames;
     atomic_uint keys_seen; /* test hook */
     atomic_int tilt_x, tilt_y, turn, light; /* cartridge sensors, from the UI thread; applied at frame start */
@@ -267,9 +270,11 @@ static void check_achievements(emu_t *e) {
 
 /* One frame of play: keys, sensors, the frame, its picture and sound, the save timer. */
 static void play_frame(emu_t *e, int speed) {
-    unsigned keys = key_latch_take(&e->keys);
+    int turbo_frames = atomic_load(&e->turbo_frames);
+    if (turbo_frames != e->turbo.frames) turbo_init(&e->turbo, turbo_frames);
+    uint16_t keys = turbo_apply(&e->turbo, key_latch_take(&e->keys)); /* per game frame, so also at fast-forward */
     atomic_fetch_or(&e->keys_seen, keys);
-    machine_set_keys(e->m, (uint16_t)keys);
+    machine_set_keys(e->m, keys);
     apply_sensors(e);
     int look = atomic_load(&e->look);
     if (look != e->look_set) machine_set_look(e->m, e->look_set = look);
@@ -461,6 +466,8 @@ emu_t *emu_create(const uint8_t *rom, size_t size, const char *save_path, const 
     pthread_condattr_destroy(&attr);
     pthread_mutex_init(&e->core_lock, NULL);
     key_latch_init(&e->keys);
+    atomic_init(&e->turbo_frames, 2);
+    turbo_init(&e->turbo, 2);
     atomic_init(&e->frames, 0ull);
     atomic_init(&e->keys_seen, 0u);
     atomic_init(&e->tilt_x, 0);
@@ -534,6 +541,10 @@ void emu_resume(emu_t *e) {
 
 void emu_set_keys(emu_t *e, uint16_t pressed) {
     key_latch_set(&e->keys, pressed);
+}
+
+void emu_set_turbo(emu_t *e, int frames) {
+    atomic_store(&e->turbo_frames, frames >= 1 && frames <= 3 ? frames : 2);
 }
 
 void emu_set_fast_forward(emu_t *e, int speed) {

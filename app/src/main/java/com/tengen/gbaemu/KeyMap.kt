@@ -4,7 +4,7 @@ import android.view.KeyEvent
 
 /**
  * Keyboard and gamepad keys → GBA buttons (the same bits as GBA_KEY_* in core/include/gba.h), plus the app's own
- * fast-forward and rewind buttons above them (never sent to the game: see [GBA_BUTTONS]). [bindings] is the default
+ * fast-forward, rewind and turbo buttons above them (never sent to the game: see [GBA_BUTTONS]). [bindings] is the default
  * table; the keys in use are [keyboard] and [gamepad], which KeyBindings.use sets (Settings → Keyboard & controller).
  */
 object KeyMap {
@@ -20,15 +20,19 @@ object KeyMap {
     const val L = 1 shl 9
     const val FAST = 1 shl 10 // ⏩ fast-forward: tap or hold
     const val REWIND = 1 shl 11 // ⟲ rewind: hold
+    const val TURBO_A = 1 shl 12 // A pressed and released per game frames (platform/android/turbo.c)
+    const val TURBO_B = 1 shl 13
     const val GBA_BUTTONS = 0x3FF
 
-    /** One GBA button and what presses it: keyboard keys and gamepad buttons (key code → name to show). */
+    /** One GBA button and what presses it: keyboard keys and gamepad buttons (key code → name to show); none = unbound. */
     class Binding(val bit: Int, val button: String, val keyboard: Map<Int, String>, val gamepad: Map<Int, String>)
 
     /** The default map (and the buttons' names). */
     val bindings = listOf(
         Binding(A, "A", mapOf(KeyEvent.KEYCODE_X to "X"), mapOf(KeyEvent.KEYCODE_BUTTON_A to "A")),
         Binding(B, "B", mapOf(KeyEvent.KEYCODE_Z to "Z"), mapOf(KeyEvent.KEYCODE_BUTTON_B to "B")),
+        Binding(TURBO_A, "Turbo A", emptyMap(), emptyMap()), // unbound by default (18): no old binding changes
+        Binding(TURBO_B, "Turbo B", emptyMap(), emptyMap()),
         Binding(L, "L", mapOf(KeyEvent.KEYCODE_A to "A"), mapOf(KeyEvent.KEYCODE_BUTTON_L1 to "L1")),
         Binding(R, "R", mapOf(KeyEvent.KEYCODE_S to "S"), mapOf(KeyEvent.KEYCODE_BUTTON_R1 to "R1")),
         Binding(START, "Start", mapOf(KeyEvent.KEYCODE_ENTER to "Enter"), mapOf(KeyEvent.KEYCODE_BUTTON_START to "Start")),
@@ -43,10 +47,10 @@ object KeyMap {
 
     /** The keys in use: key code → button bit (the defaults until KeyBindings.use). */
     @Volatile
-    var keyboard: Map<Int, Int> = bindings.associate { it.keyboard.keys.first() to it.bit }
+    var keyboard: Map<Int, Int> = bindings.flatMap { b -> b.keyboard.keys.take(1).map { it to b.bit } }.toMap()
 
     @Volatile
-    var gamepad: Map<Int, Int> = bindings.associate { it.gamepad.keys.first() to it.bit }
+    var gamepad: Map<Int, Int> = bindings.flatMap { b -> b.gamepad.keys.take(1).map { it to b.bit } }.toMap()
 
     /** A keyboard key (not a gamepad button) for ⏩ or ⟲: those go through KeyRepeatFilter. */
     fun isKeyboardExtra(keyCode: Int): Boolean = keyboard[keyCode].let { it == FAST || it == REWIND }

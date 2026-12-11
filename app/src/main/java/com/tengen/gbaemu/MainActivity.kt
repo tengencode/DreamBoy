@@ -1,11 +1,14 @@
 package com.tengen.gbaemu
 
+import android.Manifest
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -28,6 +31,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.text.DateFormat
@@ -89,6 +93,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var boxArt: BoxArt // the game list's box art (10b)
     private var boxHelper: BoxArtHelper? = null // looking up box art while the game list shows
     private var boxFor: GameEntry? = null // the game whose box is being chosen
+    private var patchFor: GameEntry? = null // the game Play with a patch is picking a patch for
+    private var originalFor: GameEntry? = null // the patch cartridge whose original is being picked as a file
+    private var pickOriginal by mutableStateOf<Pair<GameEntry, Boolean>?>(null) // a patch cartridge to pick the original of; true: it went missing
     private var currentCode = "" // the running game's header code (for Find cheats online)
     private var onlineCheats by mutableStateOf<OnlineCheats?>(null)
     private lateinit var ra: Achievements // RetroAchievements (14)
@@ -155,6 +162,12 @@ class MainActivity : ComponentActivity() {
     private val pickBox = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) boxChosen(uri)
     }
+    private val pickPatch = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) patchPicked(uri)
+    }
+    private val pickOriginalFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) originalPicked(uri)
+    }
     private val backupTo = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) backUpTo(uri)
     }
@@ -163,6 +176,9 @@ class MainActivity : ComponentActivity() {
     }
     private val pickBackupFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) useBackupFolder(uri)
+    }
+    private val askStorage = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) takeScreenshot() else toast(Screenshots.NO_PERMISSION)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -238,6 +254,7 @@ class MainActivity : ComponentActivity() {
                         fitMode = settings.size,
                         delta = activeSkin(),
                         console = gameConsole,
+                        turbo = settings.touchTurbo,
                         onAction = ::skinAction,
                         onSkinFailed = { toast("This skin's picture could not be drawn") },
                         overlay = { RaPopupLayer(raView, badges, belowSpeedLabel = settings.showSpeed) },
@@ -288,11 +305,17 @@ class MainActivity : ComponentActivity() {
                         onClose = { holdGame = null },
                         hasBox = g.id.isNotEmpty() && boxArt.picture(g.id) != null,
                         onChooseBox = { holdGame = null; boxFor = g; pickBox.launch(arrayOf("image/*")) },
+                        onPlayWithPatch = { holdGame = null; patchFor = g; pickPatch.launch(arrayOf("*/*")) },
                         onRemoveBox = {
                             holdGame = null
                             idOf(g)?.let { boxArt.remove(it) }
                             libraryRefresh++
                         })
+                }
+                pickOriginal?.let { (p, missing) ->
+                    PickOriginalDialog(missing, PatchMatch.choices(rows), onPick = { pickOriginal = null; useOriginal(p, it) },
+                        onPickFile = { pickOriginal = null; originalFor = p; pickOriginalFile.launch(arrayOf("*/*")) },
+                        onCancel = { pickOriginal = null })
                 }
                 replaceSave?.let { (g, bytes) ->
                     ReplaceSaveDialog(g.name, onReplace = { replaceSave = null; importSave(g, bytes) },
@@ -309,7 +332,7 @@ class MainActivity : ComponentActivity() {
                     MenuPage.MAIN -> GameMenu(currentTitle, fastSpeed, onFastSpeed = { changeSettings(settings.copy(fastSpeed = it)) },
                         onResume = ::resumeGame, onSave = { menu = MenuPage.SAVE },
                         onLoad = { menu = MenuPage.LOAD }, onCheats = { menu = MenuPage.CHEATS },
-                        onSettings = { settingsPage = SettingsPage.MAIN },
+                        onSettings = { settingsPage = SettingsPage.MAIN }, onScreenshot = ::takeScreenshot,
                         onRestart = { askRestart = true }, onQuit = ::quitGame,
                         locked = hardcoreOn, onAchievements = if (raSet) ({
                             raList = NativeBridge.raSummary() to RaAchievement.list(NativeBridge.raAchievements())
@@ -420,7 +443,7 @@ class MainActivity : ComponentActivity() {
                         onCancel = ::closeLayoutEditor,
                         // (the family being edited, not the playing game's: a Delta skin lacking this direction uses Plain)
                         skin = if (chosenSkin(settings, editConsole.family, importedSkins) != null) Skins.PLAIN else Skins.at(settings.skin),
-                        fitMode = settings.size, console = editConsole)
+                        fitMode = settings.size, console = editConsole, turbo = settings.touchTurbo)
                 }
                 waitingKey?.let { (bit, device) ->
                     KeyWaitLayer(KeyMap.bindings.first { it.bit == bit }.button, device, onCancel = { waitingKey = null })
@@ -464,7 +487,10 @@ class MainActivity : ComponentActivity() {
     }
 
     /** "Open one game": the game's row if the list has it (e.g. it is in the folder), else a new outside one. */
-    private fun openFromPicker(uri: Uri) {
+    private fun openFromPicker(uri: Uri) = open(pickedEntry(uri))
+
+    /** A file picked from anywhere: its row if the list has it, else a new outside one (a patch file as a patch). */
+    private fun pickedEntry(uri: Uri): GameEntry {
         try { /* so the list can read it again after a restart */
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (e: SecurityException) {
@@ -475,10 +501,89 @@ class MainActivity : ComponentActivity() {
             uri.toString()
         }
         val info = fileInfo(uri)
-        val entry = library.games.firstOrNull { it.key == key }
-            ?: GameEntry(key, uri.toString(), Library.nameOf(info?.first ?: uri.lastPathSegment ?: "game"), outside = true,
-                size = info?.second ?: 0, console = info?.first?.let(Console::ofName))
-        open(entry)
+        library.games.firstOrNull { it.key == key }?.let { return it }
+        // a zip is what its first game or patch file is, as in the folder scan (hacks' patches mostly come zipped)
+        val inner = RomFile.pickedName(info?.first) { contentResolver.openInputStream(uri) }
+        return GameEntry(key, uri.toString(), Library.nameOf(info?.first ?: uri.lastPathSegment ?: "game"), outside = true,
+            size = info?.second ?: 0, console = inner?.let(Console::ofName), patch = inner?.let(PatchKind::ofName))
+    }
+
+    /**
+     * [game] is [patch]'s original: its id is read if not known yet (and kept, so a game picked as a file joins the
+     * list as an outside game), checked against a UPS / BPS patch's own, then the patch cartridge keeps it and opens.
+     */
+    private fun useOriginal(patch: GameEntry, game: GameEntry) {
+        val games = library.games
+        thread(name = "original") {
+            val id = game.id.ifEmpty { readEntry(game, games)?.let(GameId::of) }
+            // what a UPS / BPS patch says its original is (an IPS patch says nothing)
+            val wanted = if (patch.patch == PatchKind.IPS) "" else patch.original.ifEmpty { sourceIdOf(patch) ?: "" }
+            runOnUiThread {
+                when {
+                    id == null -> toast("Can't open ${game.name}.")
+                    wanted.isNotEmpty() && id != wanted ->
+                        toast(patchRefusedText(Patch.Reason.WRONG_GAME))
+                    else -> {
+                        library.played((library.games.find { it.key == game.key } ?: game).let { it.copy(id = it.id.ifEmpty { id }) })
+                        val p = (library.games.find { it.key == patch.key } ?: patch).copy(original = id)
+                        library.played(p)
+                        library.save()
+                        rows = library.rows()
+                        open(p)
+                    }
+                }
+            }
+        }
+    }
+
+    /** The original of [originalFor], picked as a file. */
+    private fun originalPicked(uri: Uri) {
+        val p = originalFor ?: return
+        originalFor = null
+        val g = pickedEntry(uri)
+        if (g.patch != null) toast(NOT_A_GAME) else useOriginal(p, g)
+    }
+
+    /**
+     * Play with a patch: the patch picked for [patchFor] becomes an outside patch cartridge of that game (or the list's
+     * row for that file gets that game as its original), then opens. A UPS / BPS patch must be for this very game.
+     */
+    private fun patchPicked(uri: Uri) {
+        val game = patchFor ?: return
+        patchFor = null
+        val picked = pickedEntry(uri)
+        val kind = picked.patch ?: run { toast(NOT_A_PATCH); return }
+        val games = library.games
+        thread(name = "patch") {
+            val id = game.id.ifEmpty { readEntry(game, games)?.let(GameId::of) }
+            val error = try {
+                val source = if (kind == PatchKind.IPS) null else openUri(picked.uri)?.use(RomFile::readPatch)?.let { Patch.sourceId(it.bytes, kind) }
+                    ?: throw IOException("can't open ${picked.uri}")
+                when {
+                    id == null -> "Can't open ${game.name}."
+                    source != null && source != id -> patchRefusedText(Patch.Reason.WRONG_GAME)
+                    else -> null
+                }
+            } catch (e: Patch.Refused) {
+                patchRefusedText(e.reason)
+            } catch (e: RomFile.NotAGame) {
+                NOT_A_PATCH
+            } catch (e: Exception) {
+                "Could not read that file."
+            }
+            runOnUiThread {
+                if (error != null || id == null) {
+                    toast(error ?: "Can't open ${game.name}.")
+                    return@runOnUiThread
+                }
+                library.games.find { it.key == game.key && it.id.isEmpty() }?.let { library.played(it.copy(id = id)) }
+                val p = (library.games.find { it.key == picked.key } ?: picked).copy(patch = kind, original = id)
+                library.played(p)
+                library.save()
+                rows = library.rows()
+                open(p)
+            }
+        }
     }
 
     /** The games folder picked: its permission kept (the old folder's given back), the list read from it. */
@@ -517,10 +622,11 @@ class MainActivity : ComponentActivity() {
         }
         val run = ++scanRun
         scanning = true
+        val games = library.games
         thread(name = "library-scan") {
             val found = folder?.let { FolderScan.scan(contentResolver, it) }
             val name = folder?.let { FolderScan.folderName(contentResolver, it) }
-            val ids = unknown.mapNotNull { g -> readGame(Uri.parse(g.uri))?.let { g.key to GameId.of(it) } }.toMap()
+            val ids = unknown.mapNotNull { g -> readEntry(g, games)?.let { g.key to GameId.of(it) } }.toMap()
             val sizes = unsized.mapNotNull { g -> fileInfo(Uri.parse(g.uri))?.second?.takeIf { it > 0 }?.let { g.key to it } }.toMap()
             runOnUiThread {
                 if (run != scanRun) return@runOnUiThread
@@ -536,19 +642,54 @@ class MainActivity : ComponentActivity() {
                 rows = library.rows()
                 libraryRefresh++
                 startBoxArt()
+                if (library.games.any { it.patch != null }) fillPatches(run)
             }
         }
     }
 
-    private fun newBoxHelper() = BoxArtHelper(File(filesDir, "boxart"), boxArt, Net::get,
-        { g -> readGame(Uri.parse(g.uri)) }, BoxPicture::shrink)
+    /**
+     * Patch cartridges' originals, off the main thread ([PatchMatch.fill]: a UPS / BPS patch's footer, an IPS patch's
+     * one game of its name, and the ids of games never opened when a UPS / BPS patch matches none). Only ids and
+     * originals still empty are filled in, so whatever happened to the list meanwhile stays.
+     */
+    private fun fillPatches(run: Int) {
+        val games = library.games
+        thread(name = "patch-match") {
+            val filled = PatchMatch.fill(games,
+                readId = { g -> readEntry(g, games)?.let(GameId::of) },
+                sourceOf = ::sourceIdOf)
+            val news = filled.filter { it !in games }.associateBy { it.key }
+            if (news.isEmpty()) return@thread
+            runOnUiThread {
+                if (run != scanRun) return@runOnUiThread
+                for (g in library.games) news[g.key]?.let { n ->
+                    library.played(g.copy(id = g.id.ifEmpty { n.id }, original = g.original.ifEmpty { n.original }))
+                }
+                library.save()
+                rows = library.rows()
+                libraryRefresh++
+            }
+        }
+    }
+
+    /** A UPS / BPS patch cartridge's source id (its footer's CRC32); null for IPS or a file that can't be read. */
+    private fun sourceIdOf(g: GameEntry): String? = try {
+        openUri(g.uri)?.use(RomFile::readPatch)?.let { Patch.sourceId(it.bytes, g.patch!!) }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun newBoxHelper(): BoxArtHelper {
+        val games = library.games
+        return BoxArtHelper(File(filesDir, "boxart"), boxArt, Net::get, { g -> readEntry(g, games) }, BoxPicture::shrink)
+    }
 
     /** Box art for the games without one, on a background thread, while the game list shows (and the setting is on). */
     private fun startBoxArt() {
         if (!settings.boxArt || playing || boxHelper != null) return
         val h = newBoxHelper()
         boxHelper = h
-        val games = library.rows()
+        val games = library.rows().filter { it.patch == null } // a patch cartridge is never looked up online
         thread(name = "box-art") {
             h.run(games,
                 onId = { g, id ->
@@ -568,16 +709,20 @@ class MainActivity : ComponentActivity() {
         boxHelper = null
     }
 
-    /** The game's box, if it has one (small cards only). */
-    private fun boxOf(g: GameEntry): Bitmap? =
-        if (g.id.isEmpty()) null else boxArt.picture(g.id)?.let { BitmapFactory.decodeFile(it.path) }
+    /** The game's box, if it has one (small cards only); a patch cartridge without its own shows its original's. */
+    private fun boxOf(g: GameEntry): Bitmap? {
+        val original = if (g.patch == null) null else (PatchMatch.state(g, library.games) as? PatchMatch.State.Ready)?.original
+        val file = listOfNotNull(g.id, original?.id).filter { it.isNotEmpty() }.firstNotNullOfOrNull { boxArt.picture(it) }
+        return file?.let { BitmapFactory.decodeFile(it.path) }
+    }
 
     /** A picture the user picked as [boxFor]'s box. */
     private fun boxChosen(uri: Uri) {
         val g = boxFor ?: return
         boxFor = null
+        val games = library.games
         thread(name = "box-picture") { // the picture (up to 50 MiB) and the game may be on a slow or remote provider
-            val id = g.id.ifEmpty { readGame(Uri.parse(g.uri))?.let(GameId::of) }
+            val id = g.id.ifEmpty { readEntry(g, games)?.let(GameId::of) }
             val ok = id != null && readUpTo(uri, 50 shl 20)?.let(BoxPicture::shrink)?.let { boxArt.own(id, it) } == true
             runOnUiThread {
                 if (id != null && g.id.isEmpty()) {
@@ -613,17 +758,19 @@ class MainActivity : ComponentActivity() {
         old.edit().clear().apply()
     }
 
-    /** The game's bytes (from a game file or a .zip), or null. */
-    private fun readGame(uri: Uri): ByteArray? = try {
-        contentResolver.openInputStream(uri)?.use(RomFile::read)
+    /** A list entry's bytes (from a game file or a .zip; a patch cartridge's original, patched), or null. */
+    private fun readEntry(g: GameEntry, games: List<GameEntry>): ByteArray? = try {
+        GameBytes.read(g, games, ::openUri).bytes
     } catch (e: Exception) {
         null
     }
 
+    private fun openUri(uri: String): InputStream? = contentResolver.openInputStream(Uri.parse(uri))
+
     /** The game's id, reading the game if the list doesn't know it yet (then remembered); null if it can't be read. */
     private fun idOf(g: GameEntry): String? {
         if (g.id.isNotEmpty()) return g.id
-        val bytes = readGame(Uri.parse(g.uri)) ?: run { toast("Can't open ${g.name}."); return null }
+        val bytes = readEntry(g, library.games) ?: run { toast("Can't open ${g.name}."); return null }
         val id = GameId.of(bytes)
         library.played(g.copy(id = id))
         library.save()
@@ -697,29 +844,29 @@ class MainActivity : ComponentActivity() {
         stopBoxArt()
         val slow = Runnable { if (busy == null) busy = OPENING }
         handler.postDelayed(slow, 300)
+        val games = library.games
         thread(name = "open-game") {
             val read: Any? = try {
-                contentResolver.openInputStream(Uri.parse(entry.uri))?.use(RomFile::readNamed)
-            } catch (e: RomFile.NotAGame) {
-                e
+                GameBytes.read(entry, games, ::openUri)
             } catch (e: Exception) {
-                null
+                e
             }
-            val bytes: Any? = (read as? RomFile.Named)?.bytes ?: read
-            val id = (bytes as? ByteArray)?.let(GameId::of)
-            // The console: by the game's own bytes; else by the zip's inner name or what the list knows from the
-            // file's name; a game nothing is known about is tried as a GBA game, as before there were others.
-            val console = (bytes as? ByteArray)?.let { Console.of(it, (read as? RomFile.Named)?.zipName) }
-                ?: entry.console ?: Console.GBA
+            // The console: by the game's own (patched) bytes; else by the zip's inner name or what the list knows
+            // from the file's name (GameBytes.Read.nameHint).
+            val console = (read as? GameBytes.Read)?.let { Console.of(it.bytes, it.nameHint) }
+            val id = (read as? GameBytes.Read)?.bytes?.let(GameId::of)
             runOnUiThread {
                 opening = false
                 handler.removeCallbacks(slow)
                 if (busy == OPENING) busy = null
                 if (isDestroyed) return@runOnUiThread
                 when {
-                    bytes is RomFile.NotAGame -> message = NOT_A_GAME
-                    bytes !is ByteArray || id == null -> message = "Can't open ${entry.name}."
-                    else -> openRead(entry.copy(console = console), resumeAuto, bytes, id)
+                    read is RomFile.NotAGame -> message = NOT_A_GAME
+                    read is Patch.Refused -> message = patchRefusedText(read.reason)
+                    read is GameBytes.NoOriginal -> pickOriginal = entry to (read.state == PatchMatch.State.Missing)
+                    read !is GameBytes.Read || id == null -> message = "Can't open ${entry.name}."
+                    console == null -> message = NOT_A_GAME
+                    else -> openRead(entry.copy(console = console), resumeAuto, read.bytes, id)
                 }
             }
         }
@@ -864,8 +1011,10 @@ class MainActivity : ComponentActivity() {
         // thread only gets a window when the view's surface is created (the old one kept the last frame).
         session++
         sendCheats() // after the ROM, its save file and the automatic state: before the first frame
+        NativeBridge.setTurbo(settings.turboFrames) // each game's emulator starts at the default speed
         NativeBridge.start()
         playing = true
+        applyPicture()
         applyBackground()
         setFullScreen(true)
         startExtras()
@@ -923,6 +1072,21 @@ class MainActivity : ComponentActivity() {
         if (states?.save(slot) == true) toast("Saved to slot $slot") else toast("Couldn't save the state.")
         slotsChanged++
         resumeGame()
+    }
+
+    /** The paused game's picture into Pictures/DreamBoy (18), drawn as the screen shows it but 4x and without a filter. */
+    private fun takeScreenshot() {
+        if (Build.VERSION.SDK_INT < 29 &&
+            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) return askStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        val frame = NativeBridge.frameBgr555() ?: return toast(Screenshots.FAILED)
+        val (w, h) = States.sizeOf(frame.size)
+        val colour = Settings.colourMode(settings.colourFix, Console.ofNative(NativeBridge.console()))
+        val title = currentTitle
+        thread(name = "screenshot") {
+            val ok = NativeBridge.screenshot(frame, colour)?.let { Screenshots.save(this, title, it, w * 4, h * 4) } == true
+            runOnUiThread { Toast.makeText(this, if (ok) Screenshots.SAVED else Screenshots.FAILED, Toast.LENGTH_SHORT).show() }
+        }
     }
 
     private fun loadFrom(slot: Int) {
@@ -1023,7 +1187,7 @@ class MainActivity : ComponentActivity() {
     /** Buttons to the game; ⏩ and ⟲ (touch or keys) to the switch and the emulation thread. */
     private fun sendKeys(now: Long = SystemClock.uptimeMillis()) {
         val all = KeyMap.merge(keyboardMask, touchMask)
-        NativeBridge.setKeys(all and KeyMap.GBA_BUTTONS)
+        NativeBridge.setKeys(all and (KeyMap.GBA_BUTTONS or KeyMap.TURBO_A or KeyMap.TURBO_B))
         val fastDown = all and KeyMap.FAST != 0
         if (fastDown != fastSwitch.held) {
             if (fastDown) fastSwitch.press(now) else fastSwitch.release(now)
@@ -1339,12 +1503,17 @@ class MainActivity : ComponentActivity() {
     private fun applyBackground(s: Settings = settings) =
         NativeBridge.setBackground(if (chosenSkin(s, gameConsole.family, importedSkins) != null) 0xFF000000.toInt() else Skins.at(s.skin).body)
 
+    /** The picture settings; the colour correction follows the loaded game's console, so a game start sends them again. */
+    private fun applyPicture(s: Settings = settings) = NativeBridge.setPicture(s.size, s.smooth,
+        Settings.colourMode(s.colourFix, Console.ofNative(NativeBridge.console())), s.filter)
+
     private fun applySettings(s: Settings) {
-        NativeBridge.setPicture(s.size, s.smooth)
+        applyPicture(s)
         NativeBridge.setLook(Looks.forGame(s, current?.takeIf { playing }?.id?.let(gameSettings::of) ?: GameSettings.Game()))
         applyBackground(s)
         NativeBridge.setSound(s.sound, s.soundBursts)
         NativeBridge.setRewindBudget(s.rewindBudget)
+        NativeBridge.setTurbo(s.turboFrames)
         NativeBridge.raSetHardcore(s.hardcore)
         raPopups.leaderboardNotes = s.leaderboardNotes
         raView = raPopups.view()

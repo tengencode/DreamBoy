@@ -71,6 +71,75 @@ class ScreensTest {
         assertEquals(Settings.SIZE_NAMES.indexOf("Whole-number steps"), changed.size)
     }
 
+    @Test
+    fun thePicturePageHasColourAndFilter() { // 18
+        var changed = Settings()
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.PICTURE, Settings(), KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = { changed = it }, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {})
+            }
+        }
+        compose.onNodeWithText("Colour correction").performScrollTo().performClick()
+        assertEquals(false, changed.colourFix) // it was on
+        compose.onNodeWithText("Scanlines").performScrollTo().performClick()
+        assertEquals(NativeBridge.FILTER_SCANLINES, changed.filter)
+    }
+
+    @Test
+    fun theTouchPageHasTheTurboGroup() { // 18
+        val s = mutableStateOf(Settings())
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.TOUCH, s.value, KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = { s.value = it }, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {})
+            }
+        }
+        compose.onNodeWithText("Adds Turbo A and Turbo B to the built-in touch layouts. Not on imported skins.").performScrollTo()
+        compose.onNodeWithText("Turbo buttons").performScrollTo().performClick()
+        assertEquals(true, s.value.touchTurbo)
+        compose.onNodeWithText("Presses a second while held. Also for the Turbo keys on a keyboard or controller.").performScrollTo()
+        compose.onNodeWithText("30").performScrollTo().performClick()
+        assertEquals(1, s.value.turboFrames)
+        compose.onNodeWithText("10").performScrollTo().performClick()
+        assertEquals(Settings(touchTurbo = true, turboFrames = 3), s.value)
+    }
+
+    @Test
+    fun theKeyTableListsTurboAAndB() { // 18
+        val picked = ArrayList<Pair<Int, Int>>()
+        val keys = KeyBindings(MemoryStore()).apply { assign(KeyMap.TURBO_B, KeyBindings.CONTROLLER, android.view.KeyEvent.KEYCODE_BUTTON_Y) }
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.KEYS, Settings(), keys, 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { bit, device -> picked += bit to device }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {})
+            }
+        }
+        compose.onNodeWithText("Turbo A").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Turbo B").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Button Y").performScrollTo().performClick()
+        assertEquals(listOf(KeyMap.TURBO_B to KeyBindings.CONTROLLER), picked)
+        compose.onAllNodesWithText("—").assertCountEquals(3) // Turbo A on both, Turbo B's keyboard key: unbound
+    }
+
+    @Test
+    fun thePictureSummaryNamesAFilterOnlyWhenOneIsOn() {
+        val s = mutableStateOf(Settings())
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.MAIN, s.value, KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {})
+            }
+        }
+        compose.onNodeWithText("Sharp · Fit screen").assertIsDisplayed()
+        s.value = Settings(filter = NativeBridge.FILTER_GRID)
+        compose.onNodeWithText("Sharp · Fit screen · LCD grid").assertIsDisplayed()
+    }
+
     /** Settings at [start], following onPage like the app does; [opened] counts GitHub-page taps. */
     private fun settingsAt(start: SettingsPage, onGithub: () -> Unit = {}) {
         val page = mutableStateOf(start)
@@ -307,6 +376,85 @@ class ScreensTest {
     }
 
     @Test
+    fun aPatchCartridgeSaysItIsAPatch() {
+        val game = GameEntry("g", "u:g", "Sun Quest", "aaaaaaaa", console = Console.GBA)
+        val patch = GameEntry("p", "u:p", "Sun Quest Plus", patch = PatchKind.IPS, original = "aaaaaaaa")
+        val played = patch.copy(key = "q", name = "Sun Quest Redux", console = Console.GBC, lastPlayed = 1)
+        compose.setContent {
+            AppTheme {
+                LibraryScreen(listOf(played, game, patch), "GBA", scanning = false, message = null, refresh = 0,
+                    picture = { null }, onPlay = {}, onHold = {}, onOpenGame = {}, onChangeFolder = {}, onSettings = {})
+            }
+        }
+        compose.onNodeWithText("IPS patch · Never played").assertIsDisplayed() // before the first opening: no console yet
+        compose.onNodeWithText("GBC · IPS patch", substring = true).assertIsDisplayed() // the seated one
+        compose.onNodeWithText("GBA · Never played").assertIsDisplayed() // a plain game as before
+    }
+
+    @Test
+    fun aCartridgeWithoutItsOriginalSaysSo() {
+        val pick = GameEntry("p", "u:p", "Hack One", patch = PatchKind.IPS)
+        val missing = GameEntry("m", "u:m", "Hack Two", patch = PatchKind.UPS, original = "12345678")
+        compose.setContent {
+            AppTheme {
+                LibraryScreen(listOf(pick, missing), "GBA", scanning = false, message = null, refresh = 0,
+                    picture = { null }, onPlay = {}, onHold = {}, onOpenGame = {}, onChangeFolder = {}, onSettings = {})
+            }
+        }
+        compose.onNodeWithText("IPS patch · Pick the original game").assertExists()
+        compose.onNodeWithText("UPS patch · Original game missing").assertExists()
+    }
+
+    @Test
+    fun thePickListHoldsOnlyPlainGames() {
+        val games = listOf(GameEntry("b", "u:b", "Micro Party", console = Console.GB), GameEntry("a", "u:a", "Sun Quest"),
+            GameEntry("p", "u:p", "Sun Quest Plus", patch = PatchKind.BPS, original = "aaaaaaaa"))
+        var picked: GameEntry? = null
+        var files = 0
+        val missing = mutableStateOf(false)
+        compose.setContent {
+            AppTheme {
+                PickOriginalDialog(missing.value, PatchMatch.choices(games), onPick = { picked = it }, onPickFile = { files++ },
+                    onCancel = {})
+            }
+        }
+        compose.onNodeWithText("Which game is this patch for?").assertIsDisplayed()
+        compose.onNodeWithText("Micro Party").assertIsDisplayed()
+        compose.onNodeWithText("Sun Quest Plus").assertDoesNotExist()
+        compose.onNodeWithText("Sun Quest").performClick()
+        assertEquals(games[1], picked)
+        compose.onNodeWithText("Pick a file").performClick()
+        assertEquals(1, files)
+        missing.value = true
+        compose.onNodeWithText("The original game is missing").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPlainGamesSheetOffersPlayWithAPatch() {
+        var withPatch = 0
+        compose.setContent {
+            AppTheme {
+                GameHoldMenu(GameEntry("a", "u:a", "Sun Quest"), onStartFresh = {}, onImport = {}, onExport = {},
+                    onGameSettings = {}, onRemove = null, onClose = {}, onPlayWithPatch = { withPatch++ })
+            }
+        }
+        compose.onNodeWithText("Play with a patch").performClick()
+        assertEquals(1, withPatch)
+    }
+
+    @Test
+    fun aPatchsSheetDoesNot() {
+        compose.setContent {
+            AppTheme {
+                GameHoldMenu(GameEntry("p", "u:p", "Sun Quest Plus", patch = PatchKind.IPS), onStartFresh = {}, onImport = {},
+                    onExport = {}, onGameSettings = {}, onRemove = null, onClose = {}, onPlayWithPatch = {})
+            }
+        }
+        compose.onNodeWithText("Start fresh (from the title screen)").assertIsDisplayed()
+        compose.onNodeWithText("Play with a patch").assertDoesNotExist()
+    }
+
+    @Test
     fun theDownloadBoxArtSwitchIsOnTheMainSettingsPage() {
         var changed = Settings()
         compose.setContent {
@@ -478,6 +626,19 @@ class ScreensTest {
         }
         compose.onNodeWithText("Leaderboards").performClick()
         assertEquals(true, opened)
+    }
+
+    @Test
+    fun thePauseMenuHasScreenshot() { // every game, hardcore too: a screenshot changes nothing in the game
+        var taken = 0
+        compose.setContent {
+            AppTheme {
+                GameMenu("Sun Quest", 4, onFastSpeed = {}, onResume = {}, onSave = {}, onLoad = {}, onCheats = {}, onSettings = {},
+                    onRestart = {}, onQuit = {}, locked = true, onScreenshot = { taken++ })
+            }
+        }
+        compose.onNodeWithText("Screenshot").performScrollTo().performClick()
+        assertEquals(1, taken)
     }
 
     @Test

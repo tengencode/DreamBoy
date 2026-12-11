@@ -15,8 +15,11 @@ static const char *VERTEX_SRC =
     "    gl_Position = vec4(v_uv * 2.0 - 1.0, 0.0, 1.0);\n"
     "}\n";
 
-/* Row 0 of the frame at the top; each 5-bit channel c becomes (c << 3) | (c >> 2). Sharp: the nearest texel.
- * Smooth: the 4 texels around the point mixed by distance (bilinear; an integer texture can't filter itself). */
+/* Row 0 of the frame at the top; each 5-bit channel c becomes (c << 3) | (c >> 2), or the colour correction's
+ * colour. Sharp: the nearest texel. Smooth: the 4 texels around the point mixed by distance (bilinear; an integer
+ * texture can't filter itself). Then the filter, from where the point lies in its game pixel's cell.
+ * The colour models are ares' (ISC, Copyright (c) 2004-2025 ares team, Near et al): gba/ppu/color.cpp PPU::color
+ * and gb/ppu/color.cpp PPU::colorGameBoyColor. */
 static const char *FRAGMENT_SRC =
     "#version 300 es\n"
     "precision highp float;\n"
@@ -25,17 +28,41 @@ static const char *FRAGMENT_SRC =
     "uniform usampler2D u_frame;\n"
     "uniform int u_smooth;\n"
     "uniform ivec2 u_size;\n" /* the frame's size: it sits in the texture's top-left corner */
+    "uniform int u_colour;\n" /* VIDEO_COLOUR_* */
+    "uniform int u_filter;\n" /* VIDEO_FILTER_* */
+    "uniform vec2 u_cell;\n"  /* screen pixels per game pixel, across and down */
     "in vec2 v_uv;\n"
     "out vec4 o_color;\n"
     "vec3 texel(ivec2 t) {\n"
     "    uint p = texelFetch(u_frame, clamp(t, ivec2(0), u_size - 1), 0).r;\n"
     "    uvec3 c = uvec3(p & 31u, (p >> 5) & 31u, (p >> 10) & 31u);\n"
+    "    if (u_colour == 1) {\n" /* GBA: the LCD's gamma 4.0, the channels bleeding into each other, out at 2.2 */
+    "        vec3 x = vec3(c) / 31.0;\n"
+    "        vec3 l = x * x * x * x;\n"
+    "        vec3 m = vec3(dot(l, vec3(240.0, 50.0, 0.0)), dot(l, vec3(10.0, 230.0, 30.0)),\n"
+    "                      dot(l, vec3(50.0, 10.0, 220.0))) / 255.0;\n"
+    "        return clamp(pow(m, vec3(1.0 / 2.2)) * (59683.0 / 65535.0), 0.0, 1.0);\n"
+    "    }\n"
+    "    if (u_colour == 2) {\n" /* Game Boy Color: the channels bleeding into each other, no gamma */
+    "        vec3 f = vec3(c);\n"
+    "        return min(vec3(dot(f, vec3(26.0, 4.0, 2.0)), dot(f, vec3(0.0, 24.0, 8.0)),\n"
+    "                        dot(f, vec3(6.0, 4.0, 22.0))), 960.0) / 1023.0;\n"
+    "    }\n"
     "    return vec3((c << 3) | (c >> 2)) / 255.0;\n"
+    "}\n"
+    /* Grid: the cell's first screen row and column x 0.75; scanlines: its lower half x 0.70. Both fade out between 4
+     * and 2 screen pixels a game pixel, where they would only make a moire. */
+    "vec3 filtered(vec3 c, vec2 s) {\n"
+    "    if (u_filter == 0) return c;\n"
+    "    float fade = clamp((min(u_cell.x, u_cell.y) - 2.0) / 2.0, 0.0, 1.0);\n"
+    "    vec2 at = fract(s) * u_cell;\n"
+    "    bool dark = u_filter == 1 ? (at.x < 1.0 || at.y < 1.0) : fract(s.y) >= 0.5;\n"
+    "    return dark ? c * mix(1.0, u_filter == 1 ? 0.75 : 0.70, fade) : c;\n"
     "}\n"
     "void main() {\n"
     "    vec2 s = vec2(v_uv.x, 1.0 - v_uv.y) * vec2(u_size);\n"
     "    if (u_smooth == 0) {\n"
-    "        o_color = vec4(texel(ivec2(s)), 1.0);\n"
+    "        o_color = vec4(filtered(texel(ivec2(s)), s), 1.0);\n"
     "        return;\n"
     "    }\n"
     "    vec2 p = s - 0.5;\n"
@@ -43,7 +70,7 @@ static const char *FRAGMENT_SRC =
     "    vec2 f = p - floor(p);\n"
     "    vec3 top = mix(texel(i), texel(i + ivec2(1, 0)), f.x);\n"
     "    vec3 bottom = mix(texel(i + ivec2(0, 1)), texel(i + ivec2(1, 1)), f.x);\n"
-    "    o_color = vec4(mix(top, bottom, f.y), 1.0);\n"
+    "    o_color = vec4(filtered(mix(top, bottom, f.y), s), 1.0);\n"
     "}\n";
 
 static GLuint compile(GLenum type, const char *src) {
@@ -81,6 +108,9 @@ bool video_gl_init(video_gl_t *v) {
     glUniform1i(glGetUniformLocation(v->program, "u_frame"), 0);
     v->smooth_loc = glGetUniformLocation(v->program, "u_smooth");
     v->size_loc = glGetUniformLocation(v->program, "u_size");
+    v->colour_loc = glGetUniformLocation(v->program, "u_colour");
+    v->filter_loc = glGetUniformLocation(v->program, "u_filter");
+    v->cell_loc = glGetUniformLocation(v->program, "u_cell");
     v->frame_w = 240;
     v->frame_h = 160;
 
@@ -102,7 +132,8 @@ void video_gl_upload(video_gl_t *v, const uint16_t *pixels, int frame_w, int fra
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, frame_w, frame_h, GL_RED_INTEGER, GL_UNSIGNED_SHORT, pixels);
 }
 
-void video_gl_draw(video_gl_t *v, int width, int height, int fit_mode, bool smooth, uint32_t background) {
+void video_gl_draw(video_gl_t *v, int width, int height, int fit_mode, bool smooth, uint32_t background, int colour,
+                   int filter) {
     glViewport(0, 0, width, height);
     glClearColor((float)((background >> 16) & 0xFF) / 255.0f, (float)((background >> 8) & 0xFF) / 255.0f,
                  (float)(background & 0xFF) / 255.0f, 1.0f);
@@ -113,6 +144,9 @@ void video_gl_draw(video_gl_t *v, int width, int height, int fit_mode, bool smoo
     glUseProgram(v->program);
     glUniform1i(v->smooth_loc, smooth ? 1 : 0);
     glUniform2i(v->size_loc, v->frame_w, v->frame_h);
+    glUniform1i(v->colour_loc, colour);
+    glUniform1i(v->filter_loc, filter);
+    glUniform2f(v->cell_loc, (float)r.w / (float)v->frame_w, (float)r.h / (float)v->frame_h);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, v->texture);
     glBindVertexArray(v->vao);

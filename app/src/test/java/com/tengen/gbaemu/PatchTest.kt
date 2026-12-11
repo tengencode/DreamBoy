@@ -1,0 +1,251 @@
+package com.tengen.gbaemu
+
+import java.io.ByteArrayOutputStream
+import java.util.zip.CRC32
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class PatchTest {
+    // Made-up bytes only: every patch below is built by hand here.
+    private val source = "ABCDEFGHIJ".toByteArray()
+
+    private fun crc(b: ByteArray) = CRC32().apply { update(b) }.value
+
+    private fun bytes(vararg parts: ByteArray) = ByteArrayOutputStream().apply { parts.forEach { write(it) } }.toByteArray()
+    private fun be(v: Int, n: Int) = ByteArray(n) { (v shr (8 * (n - 1 - it))).toByte() }
+    private fun le32(v: Long) = ByteArray(4) { (v shr (8 * it)).toByte() }
+
+    /** The beat varint: 7 bits a byte, the top bit ends it, each continuing byte adds one more step. */
+    private fun varint(n: Long): ByteArray {
+        val out = ByteArrayOutputStream()
+        var v = n
+        while (true) {
+            val x = (v and 0x7F).toInt()
+            v = v shr 7
+            if (v == 0L) { out.write(0x80 or x); break }
+            out.write(x)
+            v--
+        }
+        return out.toByteArray()
+    }
+
+    // IPS
+    private fun rec(offset: Int, data: ByteArray) = bytes(be(offset, 3), be(data.size, 2), data)
+    private fun rle(offset: Int, count: Int, value: Int) = bytes(be(offset, 3), be(0, 2), be(count, 2), byteArrayOf(value.toByte()))
+    private fun ips(vararg records: ByteArray, truncate: Int? = null) =
+        bytes("PATCH".toByteArray(), *records, "EOF".toByteArray(), truncate?.let { be(it, 3) } ?: ByteArray(0))
+
+    // UPS / BPS footer: source CRC, target CRC, then the CRC of everything before it.
+    private fun withFooter(body: ByteArray, srcCrc: Long, tgtCrc: Long): ByteArray {
+        val head = bytes(body, le32(srcCrc), le32(tgtCrc))
+        return bytes(head, le32(crc(head)))
+    }
+
+    private fun upsRaw(srcSize: Long, tgtSize: Long, runs: ByteArray, srcCrc: Long, tgtCrc: Long) =
+        withFooter(bytes("UPS1".toByteArray(), varint(srcSize), varint(tgtSize), runs), srcCrc, tgtCrc)
+
+    /** XOR runs from the source (resized to the target, zero-filled) to the target. */
+    private fun ups(source: ByteArray, target: ByteArray): ByteArray {
+        val resized = source.copyOf(target.size)
+        val runs = ByteArrayOutputStream()
+        var pos = 0
+        var i = 0
+        while (i < target.size) {
+            if (resized[i] == target[i]) { i++; continue }
+            runs.write(varint((i - pos).toLong()))
+            while (i < target.size && resized[i] != target[i]) { runs.write(resized[i].toInt() xor target[i].toInt()); i++ }
+            runs.write(0)
+            i++
+            pos = i
+        }
+        return upsRaw(source.size.toLong(), target.size.toLong(), runs.toByteArray(), crc(source), crc(target))
+    }
+
+    // BPS actions, encoded by hand
+    private fun action(kind: Int, length: Int) = varint(((length - 1).toLong() shl 2) or kind.toLong())
+    private fun offset(delta: Int) = varint((Math.abs(delta).toLong() shl 1) or (if (delta < 0) 1L else 0L))
+    private fun sourceRead(length: Int) = action(0, length)
+    private fun targetRead(data: ByteArray) = bytes(action(1, data.size), data)
+    private fun sourceCopy(length: Int, delta: Int) = bytes(action(2, length), offset(delta))
+    private fun targetCopy(length: Int, delta: Int) = bytes(action(3, length), offset(delta))
+
+    private fun bpsRaw(srcSize: Long, tgtSize: Long, actions: List<ByteArray>, srcCrc: Long, tgtCrc: Long): ByteArray {
+        val meta = "made up".toByteArray()
+        val body = bytes("BPS1".toByteArray(), varint(srcSize), varint(tgtSize), varint(meta.size.toLong()), meta, *actions.toTypedArray())
+        return withFooter(body, srcCrc, tgtCrc)
+    }
+
+    private fun bps(source: ByteArray, target: ByteArray, actions: List<ByteArray>) =
+        bpsRaw(source.size.toLong(), target.size.toLong(), actions, crc(source), crc(target))
+
+    // One patch with every action kind: "ABC" read, "xy" written, "HI" copied forward, "BCD" back, "CDCD" from itself.
+    private val bpsTarget = "ABCxyHIBCDCDCD".toByteArray()
+    private val bpsActions = listOf(
+        sourceRead(3),
+        targetRead("xy".toByteArray()),
+        sourceCopy(2, 7), // source 7..8, then the source offset is 9
+        sourceCopy(3, -8), // source 1..3
+        targetCopy(4, 8), // target 8, 9, then the bytes it just wrote
+    )
+
+    private fun refused(reason: Patch.Reason, block: () -> Any?) {
+        try {
+            block()
+            fail("not refused, expected $reason")
+        } catch (e: Patch.Refused) {
+            assertEquals(reason, e.reason)
+        }
+    }
+
+    @Test
+    fun kindsAreToldByTheEndingInAnyCase() {
+        assertEquals(PatchKind.IPS, PatchKind.ofName("A.IPS"))
+        assertEquals(PatchKind.UPS, PatchKind.ofName("dir/b.Ups"))
+        assertEquals(PatchKind.BPS, PatchKind.ofName("a.bps"))
+        assertNull(PatchKind.ofName("a.gba"))
+        assertNull(PatchKind.ofName("ips"))
+    }
+
+    @Test
+    fun ipsPlainRecords() {
+        val out = Patch.apply(source, ips(rec(0, "ab".toByteArray()), rec(5, "z".toByteArray())), PatchKind.IPS)
+        assertArrayEquals("abCDEzGHIJ".toByteArray(), out)
+        assertNull(Patch.sourceId(ips(), PatchKind.IPS))
+    }
+
+    @Test
+    fun ipsRleRecord() =
+        assertArrayEquals("ABqqqqGHIJ".toByteArray(), Patch.apply(source, ips(rle(2, 4, 'q'.code)), PatchKind.IPS))
+
+    @Test
+    fun ipsTruncates() =
+        assertArrayEquals("xBCD".toByteArray(), Patch.apply(source, ips(rec(0, "x".toByteArray()), truncate = 4), PatchKind.IPS))
+
+    @Test
+    fun ipsGrowsTheFile() {
+        val out = Patch.apply(source, ips(rec(12, "end".toByteArray())), PatchKind.IPS)
+        assertArrayEquals(bytes(source, byteArrayOf(0, 0), "end".toByteArray()), out)
+    }
+
+    @Test
+    fun ipsWithoutMagicIsDamaged() {
+        refused(Patch.Reason.DAMAGED) { Patch.apply(source, "PATCX".toByteArray() + "EOF".toByteArray(), PatchKind.IPS) }
+        refused(Patch.Reason.DAMAGED) { Patch.apply(source, "PATCH".toByteArray() + rec(0, "x".toByteArray()), PatchKind.IPS) } // no EOF
+        refused(Patch.Reason.DAMAGED) { Patch.apply(source, "PATCH".toByteArray() + be(1, 3) + be(9, 2), PatchKind.IPS) } // data cut short
+    }
+
+    /** IPS reaches at most offset 0xFFFFFF + 0xFFFF bytes, under RomFile.MAX_SIZE: no IPS can pass the cap. */
+    @Test
+    fun ipsCannotPassTheCap() {
+        val out = Patch.apply(source, ips(rle(0xFFFFFF, 0xFFFF, 7)), PatchKind.IPS)
+        assertEquals(0xFFFFFF + 0xFFFF, out.size)
+        assertTrue(out.size < RomFile.MAX_SIZE)
+        assertEquals(7.toByte(), out.last())
+    }
+
+    @Test
+    fun upsXorsAndResizes() {
+        val longer = "ABxDEFGHIJKLMNOP".toByteArray()
+        assertArrayEquals(longer, Patch.apply(source, ups(source, longer), PatchKind.UPS))
+        val shorter = "zBCDEf".toByteArray()
+        assertArrayEquals(shorter, Patch.apply(source, ups(source, shorter), PatchKind.UPS))
+    }
+
+    @Test
+    fun upsSourceIdIsTheFootersCrc() =
+        assertEquals(GameId.of(source), Patch.sourceId(ups(source, "ABCDEFGHIX".toByteArray()), PatchKind.UPS))
+
+    @Test
+    fun upsWrongSourceIsRefused() {
+        val patch = ups(source, "ABCDEFGHIX".toByteArray())
+        refused(Patch.Reason.WRONG_GAME) { Patch.apply("ABCDEFGHIK".toByteArray(), patch, PatchKind.UPS) } // same size
+        refused(Patch.Reason.WRONG_GAME) { Patch.apply("ABC".toByteArray(), patch, PatchKind.UPS) }
+    }
+
+    @Test
+    fun upsBadPatchCrcIsDamaged() {
+        val patch = ups(source, "ABCDEFGHIX".toByteArray())
+        patch[patch.size - 1] = (patch[patch.size - 1] + 1).toByte()
+        refused(Patch.Reason.DAMAGED) { Patch.apply(source, patch, PatchKind.UPS) }
+        refused(Patch.Reason.DAMAGED) { Patch.sourceId(patch, PatchKind.UPS) }
+        refused(Patch.Reason.DAMAGED) { Patch.sourceId("UPS1".toByteArray(), PatchKind.UPS) } // too short for a footer
+    }
+
+    @Test
+    fun upsBadTargetCrcIsDamaged() {
+        val runs = bytes(varint(9), byteArrayOf(1, 0))
+        val patch = upsRaw(10, 10, runs, crc(source), crc("something else".toByteArray()))
+        refused(Patch.Reason.DAMAGED) { Patch.apply(source, patch, PatchKind.UPS) }
+    }
+
+    @Test
+    fun bpsEveryActionKind() {
+        val patch = bps(source, bpsTarget, bpsActions)
+        assertArrayEquals(bpsTarget, Patch.apply(source, patch, PatchKind.BPS))
+        assertEquals(GameId.of(source), Patch.sourceId(patch, PatchKind.BPS))
+    }
+
+    @Test
+    fun bpsWrongSourceIsRefused() =
+        refused(Patch.Reason.WRONG_GAME) { Patch.apply("ABCDEFGHIK".toByteArray(), bps(source, bpsTarget, bpsActions), PatchKind.BPS) }
+
+    @Test
+    fun bpsBadPatchCrcIsDamaged() {
+        val patch = bps(source, bpsTarget, bpsActions)
+        patch[6] = (patch[6] + 1).toByte()
+        refused(Patch.Reason.DAMAGED) { Patch.apply(source, patch, PatchKind.BPS) }
+        refused(Patch.Reason.DAMAGED) { Patch.apply(source, "UPS1".toByteArray() + patch.copyOfRange(4, patch.size), PatchKind.BPS) }
+    }
+
+    @Test
+    fun bpsBadTargetCrcIsDamaged() {
+        val patch = bpsRaw(10, bpsTarget.size.toLong(), bpsActions, crc(source), crc("something else".toByteArray()))
+        refused(Patch.Reason.DAMAGED) { Patch.apply(source, patch, PatchKind.BPS) }
+    }
+
+    @Test
+    fun bpsCopyOutsideIsRefused() {
+        fun damaged(target: ByteArray, vararg actions: ByteArray) =
+            refused(Patch.Reason.DAMAGED) { Patch.apply(source, bps(source, target, actions.toList()), PatchKind.BPS) }
+        damaged("A".toByteArray(), sourceCopy(1, -1)) // before the source
+        damaged("AB".toByteArray(), sourceCopy(2, 9)) // past the source's end
+        damaged("AB".toByteArray(), sourceRead(1), targetCopy(1, 1)) // a target byte not written yet
+        damaged("AB".toByteArray(), sourceRead(1), targetCopy(1, -1)) // before the target
+        damaged("A".toByteArray(), sourceRead(2)) // past the target's end
+        damaged(ByteArray(12), targetRead(ByteArray(11)), sourceRead(1)) // a source read past the source's end
+        damaged(ByteArray(0)) // an empty result
+    }
+
+    @Test
+    fun aHugeTargetIsRefusedBeforeAllocating() {
+        refused(Patch.Reason.TOO_BIG) {
+            Patch.apply(source, upsRaw(10, 0xFFFFFFFFL, ByteArray(0), crc(source), 0), PatchKind.UPS)
+        }
+        refused(Patch.Reason.TOO_BIG) {
+            Patch.apply(source, bpsRaw(10, 0xFFFFFFFFL, emptyList(), crc(source), 0), PatchKind.BPS)
+        }
+        refused(Patch.Reason.TOO_BIG) {
+            Patch.apply(source, bpsRaw(10, RomFile.MAX_SIZE + 1L, emptyList(), crc(source), 0), PatchKind.BPS)
+        }
+    }
+
+    @Test
+    fun anEndlessNumberIsRefused() {
+        val zeros = ByteArray(64)
+        refused(Patch.Reason.DAMAGED) { Patch.apply(source, withFooter(bytes("UPS1".toByteArray(), zeros), crc(source), 0), PatchKind.UPS) }
+        refused(Patch.Reason.DAMAGED) { Patch.apply(source, withFooter(bytes("BPS1".toByteArray(), zeros), crc(source), 0), PatchKind.BPS) }
+    }
+
+    @Test
+    fun theSourceIsNeverChanged() {
+        val copy = source.copyOf()
+        Patch.apply(source, ips(rec(0, "zz".toByteArray()), rle(12, 3, 1)), PatchKind.IPS)
+        Patch.apply(source, ups(source, "AxCDEFGHIJKL".toByteArray()), PatchKind.UPS)
+        Patch.apply(source, bps(source, bpsTarget, bpsActions), PatchKind.BPS)
+        assertArrayEquals(copy, source)
+    }
+}

@@ -7,11 +7,14 @@
 #include <stdlib.h>
 
 #include "emu_thread.h"
+#include "fit_rect.h"
 #include "frame_hash.h"
 #include "gb.h"
 #include "gl_readback.h"
 #include "jni_shared.h"
 #include "render_thread.h"
+#include "turbo.h"
+#include "video_gl.h"
 
 static emu_t *s_emu;
 static render_thread_t *s_render;
@@ -24,6 +27,7 @@ static bool s_sound = true;
 static int s_sound_bursts = 2;
 static int s_fit_mode;        /* fit_mode_t */
 static bool s_smooth;
+static int s_colour, s_filter; /* VIDEO_COLOUR_*, VIDEO_FILTER_* */
 static uint32_t s_background = 0xFF000000u; /* round the picture: the skin's body (8b) */
 /* The next game's own settings (used by the next loadRom only). */
 static int s_next_save_type = EMU_AUTO, s_next_clock = EMU_AUTO;
@@ -142,13 +146,17 @@ JNIEXPORT void JNICALL JNI_FN(setSound)(JNIEnv *env, jobject self, jboolean on, 
     if (s_emu) emu_set_sound(s_emu, s_sound, bursts);
 }
 
-/* How the picture fills the screen (fit_mode_t) and whether pixels are smoothed: from the next frame on. */
-JNIEXPORT void JNICALL JNI_FN(setPicture)(JNIEnv *env, jobject self, jint fit_mode, jboolean smooth) {
+/* How the picture fills the screen (fit_mode_t), whether pixels are smoothed, the colour correction (VIDEO_COLOUR_*)
+ * and the screen filter (VIDEO_FILTER_*): from the next frame on. */
+JNIEXPORT void JNICALL JNI_FN(setPicture)(JNIEnv *env, jobject self, jint fit_mode, jboolean smooth, jint colour,
+                                          jint filter) {
     (void)env;
     (void)self;
     s_fit_mode = fit_mode;
     s_smooth = smooth == JNI_TRUE;
-    if (s_render) render_set_picture(s_render, s_fit_mode, s_smooth);
+    s_colour = colour;
+    s_filter = filter;
+    if (s_render) render_set_picture(s_render, s_fit_mode, s_smooth, s_colour, s_filter);
 }
 
 /* The colour round the picture (0xAARRGGBB: the skin's body): from the next frame on. */
@@ -248,6 +256,29 @@ JNIEXPORT jshortArray JNICALL JNI_FN(frameBgr555)(JNIEnv *env, jobject self) {
     return out;
 }
 
+/* A screenshot (18): the frame drawn by the picture shader at 4x, sharp, with the colour correction given and no
+ * filter; ARGB pixels top row first, or null. */
+JNIEXPORT jintArray JNICALL JNI_FN(screenshot)(JNIEnv *env, jobject self, jshortArray pixels, jint colour) {
+    (void)self;
+    jsize count = (*env)->GetArrayLength(env, pixels); /* a Game Boy Advance frame or a Game Boy one */
+    int fw = count == 160 * 144 ? 160 : 240, fh = count == 160 * 144 ? 144 : 160, w = fw * 4, h = fh * 4;
+    if (count != fw * fh) return NULL;
+    jshort *px = (*env)->GetShortArrayElements(env, pixels, NULL);
+    uint32_t *out = malloc((size_t)w * (size_t)h * 4);
+    bool ok = out && gl_readback((const uint16_t *)px, fw, fh, w, h, FIT_STRETCH, false, 0xFF000000u, colour,
+                                 VIDEO_FILTER_NONE, out);
+    (*env)->ReleaseShortArrayElements(env, pixels, px, JNI_ABORT);
+    jintArray result = NULL;
+    if (ok) {
+        for (size_t i = 0; i < (size_t)w * h; i++) /* RGBA bytes (r | g << 8 | b << 16 | a << 24) → ARGB */
+            out[i] = (out[i] & 0xFF00FF00u) | (out[i] & 0xFFu) << 16 | (out[i] >> 16 & 0xFFu);
+        result = (*env)->NewIntArray(env, w * h);
+        if (result) (*env)->SetIntArrayRegion(env, result, 0, w * h, (const jint *)out);
+    }
+    free(out);
+    return result;
+}
+
 JNIEXPORT void JNICALL JNI_FN(setMotion)(JNIEnv *env, jobject self, jint tilt_x, jint tilt_y, jint turn) {
     (void)env;
     (void)self;
@@ -303,7 +334,7 @@ JNIEXPORT void JNICALL JNI_FN(start)(JNIEnv *env, jobject self) {
     if (!s_render) {
         s_render = render_create(emu_frames(s_emu));
         if (s_render) {
-            render_set_picture(s_render, s_fit_mode, s_smooth);
+            render_set_picture(s_render, s_fit_mode, s_smooth, s_colour, s_filter);
             render_set_background(s_render, s_background);
         }
     }
@@ -351,7 +382,13 @@ JNIEXPORT void JNICALL JNI_FN(resume)(JNIEnv *env, jobject self) {
 JNIEXPORT void JNICALL JNI_FN(setKeys)(JNIEnv *env, jobject self, jint pressed) {
     (void)env;
     (void)self;
-    if (s_emu) emu_set_keys(s_emu, (uint16_t)(pressed & 0x3FF));
+    if (s_emu) emu_set_keys(s_emu, (uint16_t)(pressed & (0x3FF | TURBO_A_BIT | TURBO_B_BIT)));
+}
+
+JNIEXPORT void JNICALL JNI_FN(setTurbo)(JNIEnv *env, jobject self, jint frames) {
+    (void)env;
+    (void)self;
+    if (s_emu) emu_set_turbo(s_emu, frames);
 }
 
 JNIEXPORT void JNICALL JNI_FN(setFastForward)(JNIEnv *env, jobject self, jint speed) {
@@ -523,17 +560,19 @@ JNIEXPORT jstring JNICALL JNI_FN(debugRunFramesViaRewind)(JNIEnv *env, jobject s
     return run_headless(env, rom, frames, -1, rewind_at, rewind_steps);
 }
 
-/* Draws one frame offscreen with the real OpenGL code, round it the colour background (0xAARRGGBB); RGBA pixels top
- * row first, or null. */
-JNIEXPORT jintArray JNICALL JNI_FN(debugDrawFrameOn)(JNIEnv *env, jobject self, jshortArray pixels, jint width,
-                                                     jint height, jint fit_mode, jboolean smooth, jint background) {
+/* Draws one frame offscreen with the real OpenGL code, round it the colour background (0xAARRGGBB), with the colour
+ * correction and filter given (VIDEO_COLOUR_*, VIDEO_FILTER_*); RGBA pixels top row first, or null. */
+JNIEXPORT jintArray JNICALL JNI_FN(debugDrawFrameLook)(JNIEnv *env, jobject self, jshortArray pixels, jint width,
+                                                       jint height, jint fit_mode, jboolean smooth, jint background,
+                                                       jint colour, jint filter) {
     (void)self;
     jsize count = (*env)->GetArrayLength(env, pixels); /* a Game Boy Advance frame or a Game Boy one */
     int fw = count == 160 * 144 ? 160 : 240, fh = count == 160 * 144 ? 144 : 160;
     if (count != fw * fh || width <= 0 || height <= 0) return NULL;
     jshort *px = (*env)->GetShortArrayElements(env, pixels, NULL);
     uint32_t *out = malloc((size_t)width * (size_t)height * 4);
-    bool ok = out && gl_readback((const uint16_t *)px, fw, fh, width, height, fit_mode, smooth == JNI_TRUE, (uint32_t)background, out);
+    bool ok = out && gl_readback((const uint16_t *)px, fw, fh, width, height, fit_mode, smooth == JNI_TRUE, (uint32_t)background,
+                             colour, filter, out);
     (*env)->ReleaseShortArrayElements(env, pixels, px, JNI_ABORT);
     jintArray result = NULL;
     if (ok) {
@@ -542,6 +581,12 @@ JNIEXPORT jintArray JNICALL JNI_FN(debugDrawFrameOn)(JNIEnv *env, jobject self, 
     }
     free(out);
     return result;
+}
+
+/* As debugDrawFrameLook with neither colour correction nor a filter. */
+JNIEXPORT jintArray JNICALL JNI_FN(debugDrawFrameOn)(JNIEnv *env, jobject self, jshortArray pixels, jint width,
+                                                     jint height, jint fit_mode, jboolean smooth, jint background) {
+    return JNI_FN(debugDrawFrameLook)(env, self, pixels, width, height, fit_mode, smooth, background, 0, 0);
 }
 
 /* As debugDrawFrameOn on black. */

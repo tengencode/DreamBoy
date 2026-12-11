@@ -15,7 +15,7 @@ find_package(Threads REQUIRED)
 target_link_libraries(unit_tests PRIVATE Threads::Threads)
 target_sources(unit_tests PRIVATE ${PLATFORM_DIR}/audio_ring.c ${PLATFORM_DIR}/rate_control.c)
 target_sources(unit_tests PRIVATE ${PLATFORM_DIR}/resampler.c)
-target_sources(unit_tests PRIVATE ${PLATFORM_DIR}/key_latch.c)
+target_sources(unit_tests PRIVATE ${PLATFORM_DIR}/key_latch.c ${PLATFORM_DIR}/turbo.c)
 target_sources(unit_tests PRIVATE ${PLATFORM_DIR}/save_file.c ${PLATFORM_DIR}/save_timer.c)
 
 # RetroAchievements (milestone 14): rcheevos, the glue and its pretend server.

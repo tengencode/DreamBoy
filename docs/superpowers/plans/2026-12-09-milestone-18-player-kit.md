@@ -77,7 +77,8 @@ small pure-C piece on the emulation thread.
   — nothing at ≤ 2 screen pixels per game pixel, full at ≥ 4 — so no moiré. Correction first, then the filter.
 - **Turbo speed:** on the **Touch buttons** page, in a "Turbo" group with the Turbo buttons switch (it also sets the
   keyboard and controller turbo; the row's help says so). Stored as frames on (= frames off): `3` / `2` / `1` shown
-  "10 a second" / "15 a second" / "30 a second"; default `2`.
+  "10 a second" / "15 a second" / "30 a second"; default `2`. (Task 12: shown as "10" / "15" / "30", the help line
+  saying "Presses a second while held" — the longer words clipped at font 1.3×.)
 - **Turbo phase:** Turbo A and Turbo B share one counter that starts at "pressed" on the first frame any turbo bit is
   held and restarts each time no turbo bit is held.
 - **Screenshot:** drawn by the real shader offscreen (`gl_readback`) at frame × 4, sharp, colour correction as set,
@@ -87,18 +88,18 @@ small pure-C piece on the emulation thread.
 ## Review focus
 
 1. **A 1.3.0 game list** (no `patch` / `original` fields) is read and written back byte-identical, and a list holding a
-   patch cartridge round-trips → Task 2 (`aListFrom130ReadsAndWritesUnchanged`, `aPatchCartridgeRoundTrips`).
-2. **A hostile or broken patch:** a UPS / BPS header claiming a 4 GiB target, an IPS record past 32 MiB, a BPS copy
+   patch cartridge round-trips → Task 2 ✅ (`aListFrom130ReadsAndWritesUnchanged`, `aPatchCartridgeRoundTrips`).
+2. **A hostile or broken patch:** a UPS / BPS header claiming a 4 GiB target, an IPS record at the end of its reach (under 32 MiB), a BPS copy
    reaching outside source or target, a varint that never ends — refused with a reason, no huge allocation, no crash →
-   Task 1 (`aHugeTargetIsRefusedBeforeAllocating`, `ipsPastTheCapIsRefused`, `bpsCopyOutsideIsRefused`,
+   Task 1 ✅ (`aHugeTargetIsRefusedBeforeAllocating`, `ipsCannotPassTheCap`, `bpsCopyOutsideIsRefused`,
    `anEndlessNumberIsRefused`).
 3. **A 1.3.0 settings file:** colour correction on, filter None, turbo speed 15, turbo touch buttons off, Turbo keys
-   unbound and every old binding unchanged → Tasks 6, 8 (`aSettingsFileFrom130GetsTheNewDefaults`,
+   unbound and every old binding unchanged → Tasks 6, 8 ✅ (`aSettingsFileFrom130GetsTheNewDefaults`,
    `oldBindingsStayAndTurboIsUnbound`).
 4. **Grey Game Boy games and correction:** a grey game is never corrected, also when the setting is on, and a Game Boy
    game that runs as Game Boy Color is corrected as one → Task 6 (`colourModeFollowsTheConsole`).
 5. **A game name with characters a file name can't hold** ("A/B: C?") gives a valid screenshot name → Task 10
-   (`aScreenshotNameIsCleaned`).
+   ✅ (`aScreenshotNameIsCleaned`).
 
 ---
 
@@ -127,16 +128,17 @@ small pure-C piece on the emulation thread.
   CRC32, target CRC32, patch CRC32 (of every byte before it), little-endian. Order of checks: magic and patch CRC →
   source size and source CRC (`WRONG_GAME`) → sizes against `RomFile.MAX_SIZE` before allocating (`TOO_BIG`) →
   apply → target CRC (`DAMAGED`). Any read past the end, a varint over 5 bytes, or a copy outside its array →
-  `DAMAGED`. IPS: a write that would pass `MAX_SIZE` → `TOO_BIG`. The result empty → `DAMAGED`.
+  `DAMAGED`. IPS can't pass `MAX_SIZE` (its farthest write ends at `0xFFFFFF + 0xFFFF`, about 16 MiB; found in
+  Task 1), so `TOO_BIG` is UPS / BPS only. The result empty → `DAMAGED`.
 
-- [ ] **Step 0:** `git checkout main && git checkout -b milestone-18`.
-- [ ] **Step 1:** Failing tests in `PatchTest` (helpers in the test build patches by hand: `ips(vararg records)`,
+- [x] **Step 0:** `git checkout main && git checkout -b milestone-18`.
+- [x] **Step 1:** Failing tests in `PatchTest` (helpers in the test build patches by hand: `ips(vararg records)`,
   `varint(n)`, `ups(source, target)` (XOR runs + footer), `bps(source, target, actions)` (each action kind encoded
   by hand + footer), `crc(bytes)` via `java.util.zip.CRC32`):
   `kindsAreToldByTheEndingInAnyCase` (`"A.IPS"` → IPS, `"a.bps"` → BPS, `"a.gba"` → null);
   `ipsPlainRecords`, `ipsRleRecord`, `ipsTruncates` (truncate size shorter than the source), `ipsGrowsTheFile`
-  (a record past the end), `ipsWithoutMagicIsDamaged`, `ipsPastTheCapIsRefused` (offset `0xFFFFFF`, size `0xFFFF`
-  over a `MAX_SIZE - 10` source → `TOO_BIG`);
+  (a record past the end), `ipsWithoutMagicIsDamaged`, `ipsCannotPassTheCap` (was `ipsPastTheCapIsRefused`: an RLE
+  record at offset `0xFFFFFF`, size `0xFFFF` gives a result of `0xFFFFFF + 0xFFFF` bytes, under `MAX_SIZE`);
   `upsXorsAndResizes` (target longer and shorter than source), `upsSourceIdIsTheFootersCrc`,
   `upsWrongSourceIsRefused` (`WRONG_GAME`), `upsBadPatchCrcIsDamaged`, `upsBadTargetCrcIsDamaged`;
   `bpsEveryActionKind` (one patch using source read, target read, source copy back and forward, target copy that
@@ -144,10 +146,10 @@ small pure-C piece on the emulation thread.
   `bpsCopyOutsideIsRefused`; `aHugeTargetIsRefusedBeforeAllocating` (UPS and BPS headers with target size
   `0xFFFFFFFF`, a valid footer → `TOO_BIG`), `anEndlessNumberIsRefused` (`0x00` bytes forever → `DAMAGED`);
   `theSourceIsNeverChanged` (a copy of the source equals it after each kind's `apply`).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — the new tests fail (do not compile).
-- [ ] **Step 3:** Implement `Patch.kt` as above.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest` passes.
-- [ ] **Step 5:** Commit `app: IPS, UPS and BPS patchers`.
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — the new tests fail (do not compile).
+- [x] **Step 3:** Implement `Patch.kt` as above.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest` passes.
+- [x] **Step 5:** Commit `app: IPS, UPS and BPS patchers`.
 
 ### Task 2: Patches in the games folder and the game list
 
@@ -181,7 +183,7 @@ small pure-C piece on the emulation thread.
     (`readId` if empty, and that game's id is kept too); (2) then, if `needsIds`, every plain game with an empty id
     gets `readId(it)` once. Returns the new list (games that could not be read stay as they were).
 
-- [ ] **Step 1:** Failing tests. `RomFileTest`: `readsAPatchFromAZip`, `aZipsFirstGameOrPatchDecides` (zip with
+- [x] **Step 1:** Failing tests. `RomFileTest`: `readsAPatchFromAZip`, `aZipsFirstGameOrPatchDecides` (zip with
   `b.ips` then `a.gba` → `"b.ips"`; the other order → `"a.gba"`). `LibraryTest`: `patchFilesAreListedAndNamed`
   (`isGameFile("x.UPS")`, `nameOf("Some Hack.bps") == "Some Hack"`), `aPatchCartridgeRoundTrips`,
   `aListFrom130ReadsAndWritesUnchanged` (a JSON string as 1.3.0 writes it → `toJson` gives the same string),
@@ -193,10 +195,10 @@ small pure-C piece on the emulation thread.
   `state` is `Ready`), `fillReadsNothingWhenAllIsKnown` (`readId` never called), `fillMatchesAnIpsByName`,
   `idsAreNeededOnlyForAnUnmatchedUpsOrBps`, `patchesAreNeverOriginals` (a patch cartridge whose `id` equals another
   patch's `original` is not its original; `choices` leaves patches out).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest` passes.
-- [ ] **Step 5:** Commit `app: patch files are listed as their own cartridges`.
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest` passes.
+- [x] **Step 5:** Commit `app: patch files are listed as their own cartridges`.
 
 ### Task 3: Opening a patched game
 
@@ -221,17 +223,24 @@ small pure-C piece on the emulation thread.
   replaces the list and is saved as today's ids are. (`library` gains `fun replace(games: List<GameEntry>)` if no
   existing call fits.)
 
-- [ ] **Step 1:** Failing tests in `GameBytesTest` (a made-up 32 KiB Game Boy ROM with a valid header built in the
+- [x] **Step 1:** Failing tests in `GameBytesTest` (a made-up 32 KiB Game Boy ROM with a valid header built in the
   test, and an in-memory opener): `aPlainGameIsReadAsBefore`; `aPatchCartridgeOpensPatched` (an IPS that changes one
   byte at `0x7FF0` → the patched bytes; `GameId.of` differs from the original's); `theOriginalIsUntouched` (the
   opener's array equals its copy after); `aPatchedGameHasItsOwnId` (the save file name `<id>.sav` differs from the
   original's); `aZippedOriginalWorks`; `withoutItsOriginalItSaysWhy` (`NoOriginal(Missing)` and
   `NoOriginal(PickOriginal)`); `aWrongUpsIsRefused` (`Patch.Refused(WRONG_GAME)`).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
-- [ ] **Step 3:** Implement `GameBytes`, then the `MainActivity` changes listed above.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest` passes; `bash tools/dev.sh androidtest` passes (nothing on-device
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
+- [x] **Step 3:** Implement `GameBytes`, then the `MainActivity` changes listed above.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest` passes; `bash tools/dev.sh androidtest` passes (nothing on-device
   changed meaning; `LibraryDeviceTest` included).
-- [ ] **Step 5:** Commit `app: a patch cartridge opens its original with the patch applied`.
+- [x] **Step 5:** Commit `app: a patch cartridge opens its original with the patch applied`.
+
+  *Done 2026-12-09 (as built):* `GameBytes.Read.nameHint` is never null — the zip's inner name, else
+  `"x." + (entry.console ?: GBA)` — so a game nothing is known about is still tried as a GBA game, as before; `open`'s
+  null-console branch (`NOT_A_GAME`) stays as a guard. `refreshLibrary` runs `PatchMatch.fill` in a second background
+  pass (`fillPatches`) started after the merge on the UI thread (only when the list holds a patch cartridge), and
+  writes back only ids and originals that are still empty, by key — no `library.replace` was needed. Until Task 4,
+  `open` shows `Patch.Refused`'s reason name or `NoOriginal`'s state name (`PickOriginal` / `Missing`) as the message.
 
 ### Task 4: The patch screens
 
@@ -258,14 +267,27 @@ game sheet's `ActionSheet`, standard dialogs on the cart colour; no new kind of 
 - `Patch.Reason` words: `DAMAGED` "This patch file is damaged.", `WRONG_GAME` as above, `TOO_BIG` "The patched game
   would be over 32 MB." A patched result `Console.of` can't place: `NOT_A_GAME`.
 
-- [ ] **Step 1:** Failing on-device tests in `ScreensTest`: `aPatchCartridgeSaysItIsAPatch` (node "IPS patch");
+- [x] **Step 1:** Failing on-device tests in `ScreensTest`: `aPatchCartridgeSaysItIsAPatch` (node "IPS patch");
   `aCartridgeWithoutItsOriginalSaysSo` (both states' texts); `thePickListHoldsOnlyPlainGames`;
   `aPlainGamesSheetOffersPlayWithAPatch` and `aPatchsSheetDoesNot`. `UiTextTest`: the new strings pass.
-- [ ] **Step 2:** Implement with impeccable. `bash tools/dev.sh jvmtest`, `bash tools/dev.sh androidtest` pass.
-- [ ] **Step 3:** Look on the phone emulator, light and dark, upright: a made-up IPS and BPS in a test folder
+- [x] **Step 2:** Implement with impeccable. `bash tools/dev.sh jvmtest`, `bash tools/dev.sh androidtest` pass.
+- [x] **Step 3:** Look on the phone emulator, light and dark, upright: a made-up IPS and BPS in a test folder
   (built by a small script in the scratchpad from `tests/own_roms/gb_demo.gb`; never committed) — listed, the pick
   list, a missing original, "Play with a patch", each refusal message. Screenshots in `.impeccable/review/18-*`.
-- [ ] **Step 4:** Commit `app: patch cartridges in the list, picking the original, Play with a patch`.
+- [x] **Step 4:** Commit `app: patch cartridges in the list, picking the original, Play with a patch`.
+
+  *Done 2026-12-09 (as built):* **one dialog for both states** — `PickOriginalDialog(missing, choices, onPick,
+  onPickFile, onCancel)`: the title says "Which game is this patch for?" (IPS not matched) or "The original game is
+  missing", one soft-ink line, the plain games A–Z (name and console mark), then "Pick a file" and Cancel — so a missing
+  original is picked in one step instead of two (the drafts' "Pick from the list" / "Pick a file" dialog in front of the
+  list is gone). The words are in `Console.kt`: `NOT_A_PATCH`, `patchRefusedText(reason)`; `open` shows them, and a
+  `NoOriginal` opens the dialog. A pick (list or file) is checked against a UPS / BPS patch's source id — its
+  `original`, else read from its footer — before it is saved, so a wrong pick changes nothing. "Open a game" given a
+  patch file makes it an outside patch cartridge (`pickedEntry` sets `patch` by the name's ending), which then asks for
+  its original. A grid cartridge's grip line may take **two lines for a patch cartridge** (one line cut "Original game
+  missing"); the rows stay level. Found on the emulator and fixed: after a tap that did not open a game (a dialog, a
+  refusal), the cartridge stayed pushed in and dark — `insertMotion`'s way back was cancelled when `inserting` cleared;
+  it now runs as its own step.
 
 ### Task 5: Colour correction and screen filters in the shader
 
@@ -287,7 +309,7 @@ game sheet's `ActionSheet`, standard dialogs on the cart colour; no new kind of 
   `debugDrawFrameLook(pixels, width, height, fitMode, smooth, background, colour, filter): IntArray?` (the existing
   `debugDrawFrame*` call it with 0, 0); constants `COLOUR_NONE/GBA/GBC`, `FILTER_NONE/GRID/SCANLINES`.
 
-- [ ] **Step 1:** Failing tests. PC: `picture_is_drawn_again_when_colour_or_filter_changes`. On-device in
+- [x] **Step 1:** Failing tests. PC: `picture_is_drawn_again_when_colour_or_filter_changes`. On-device in
   `PictureTest` (a Kotlin reference of the two formulas lives in the test; compare within ±2 per channel):
   `withBothOffTheOutputIsAsBefore` (all 32768 colours in one 240 × 160 frame at 1×: every pixel equals today's
   `(c << 3) | (c >> 2)`); `gbaCorrectionFollowsTheModel` and `gbcCorrectionFollowsTheModel` (all 32768 colours at 1×
@@ -296,10 +318,10 @@ game sheet's `ActionSheet`, standard dialogs on the cart colour; no new kind of 
   `scanlinesDarkenTheLowerHalfOfEachRow` (rows 2–3 of a 4-pixel cell × 0.70, rows 0–1 unchanged);
   `filtersFadeOutWhenPixelsAreSmall` (a 480 × 320 surface: output equals filter none);
   `correctionComesBeforeTheFilter` (GBA + grid at (0,0) = corrected × 0.75).
-- [ ] **Step 2:** `bash tools/dev.sh unit picture`, `bash tools/dev.sh androidtest` — the new ones fail.
-- [ ] **Step 3:** Implement. Kotlin callers of `setPicture` pass `COLOUR_NONE, FILTER_NONE` until Task 6.
-- [ ] **Step 4:** `bash tools/dev.sh unit`, `test`, `androidtest` pass; `FingerprintTest` unchanged.
-- [ ] **Step 5:** Commit `android: colour correction and screen filters in the picture shader`.
+- [x] **Step 2:** `bash tools/dev.sh unit picture`, `bash tools/dev.sh androidtest` — the new ones fail.
+- [x] **Step 3:** Implement. Kotlin callers of `setPicture` pass `COLOUR_NONE, FILTER_NONE` until Task 6.
+- [x] **Step 4:** `bash tools/dev.sh unit`, `test`, `androidtest` pass; `FingerprintTest` unchanged.
+- [x] **Step 5:** Commit `android: colour correction and screen filters in the picture shader`.
 
 ### Task 6: The picture settings
 
@@ -322,16 +344,16 @@ and stop), `Licences.kt`, `app/build.gradle.kts` (the licence copy), `third_part
   like a TV. Shows best with large pixels."). The main page's Picture summary adds the filter when it is not None.
 - The credit as in "Decisions settled here".
 
-- [ ] **Step 1:** Failing tests. `SettingsTest`: `colourAndFilterRoundTrip`, `aSettingsFileFrom130GetsTheNewDefaults`
+- [x] **Step 1:** Failing tests. `SettingsTest`: `colourAndFilterRoundTrip`, `aSettingsFileFrom130GetsTheNewDefaults`
   (an empty store → `colourFix` true, `filter` 0; `screen_filter = 7` → 0); `colourModeFollowsTheConsole` (GBA 1,
   GBC 2, GB 0, null 0, off 0). `LicencesTest`: `aresIsCredited` (a row with asset `licences/ares-isc.txt`). `ScreensTest`:
   `thePicturePageHasColourAndFilter` (switch on by default; picking Scanlines calls `onChange` with `filter = 2`).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. Look at a GBA, a grey Game Boy and a Game Boy Color
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. Look at a GBA, a grey Game Boy and a Game Boy Color
   game (own test ROMs) with correction on and off and each filter, upright and sideways, sharp and smooth, fit and
   whole steps (screenshots `.impeccable/review/18-*`).
-- [ ] **Step 5:** Commit `app: colour correction (on by default) and the screen filter in Settings → Picture`.
+- [x] **Step 5:** Commit `app: colour correction (on by default) and the screen filter in Settings → Picture`.
 
 ### Task 7: Turbo on the emulation thread
 
@@ -350,15 +372,15 @@ and stop), `Licences.kt`, `app/build.gradle.kts` (the licence copy), `third_part
   repeat is per game frame, also at fast-forward). `void emu_set_turbo(emu_t *e, int frames)` (atomic; the emulation
   thread re-inits on change). JNI `setTurbo(frames: Int)`. Hardcore does not limit it.
 
-- [ ] **Step 1:** Failing PC tests: `turbo_pattern_for_each_speed` (frames 1, 2, 3: Turbo A held 12 calls → A on
+- [x] **Step 1:** Failing PC tests: `turbo_pattern_for_each_speed` (frames 1, 2, 3: Turbo A held 12 calls → A on
   `1,0,1,0…` / `1,1,0,0…` / `1,1,1,0,0,0…`); `turbo_with_plain_a_held_keeps_a`; `turbo_restarts_with_each_press`
   (release one call, press again → on); `turbo_b_and_both`; `turbo_bits_never_reach_the_game` (bits 12–13 cleared;
   bits 10–11 too). On-device `KeyTest.turboAReachesTheGameAsA` (`setKeys(TURBO_A)`, a few frames:
   `debugKeysSeen() and KeyMap.A != 0`, `and TURBO_A == 0`).
-- [ ] **Step 2:** `bash tools/dev.sh unit turbo` — fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `bash tools/dev.sh unit`, `test`, `androidtest` pass.
-- [ ] **Step 5:** Commit `android: Turbo A and Turbo B repeat per game frame`.
+- [x] **Step 2:** `bash tools/dev.sh unit turbo` — fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `bash tools/dev.sh unit`, `test`, `androidtest` pass.
+- [x] **Step 5:** Commit `android: Turbo A and Turbo B repeat per game frame`.
 
 ### Task 8: Turbo keys and the turbo settings
 
@@ -373,19 +395,19 @@ and stop), `Licences.kt`, `app/build.gradle.kts` (the licence copy), `third_part
   an empty map). The key table shows them like any row.
 - `Settings.turboFrames: Int = 2` (key `turbo_frames`, valid 1..3), `Settings.touchTurbo: Boolean = false` (key
   `touch_turbo`), `TURBO_NAMES` for frames 3, 2, 1 = "10 a second", "15 a second", "30 a second".
-- Touch buttons page, a group "Turbo": switch "Turbo buttons" (help: "Adds Turbo A and Turbo B to the built-in
+- Touch buttons page, a group "Turbo" (built without a heading: `DESIGN.md`'s groups carry none; its rows name it): switch "Turbo buttons" (help: "Adds Turbo A and Turbo B to the built-in
   touch layouts. Not on imported skins.") and choice "Turbo speed" (help: "Presses a second while held, also for
   Turbo keys on a keyboard or controller."). Task 9 makes the switch draw the buttons.
 
-- [ ] **Step 1:** Failing tests. `KeyBindingsTest`: `oldBindingsStayAndTurboIsUnbound` (a store from 1.3.0 → every old
+- [x] **Step 1:** Failing tests. `KeyBindingsTest`: `oldBindingsStayAndTurboIsUnbound` (a store from 1.3.0 → every old
   key as before, Turbo A / B `NONE`), `turboCanBeBoundAndTakesTheKeyFromAnother`. `KeyMapTest`:
   `aBoundTurboKeyGivesItsBit`. `SettingsTest`: `turboSettingsRoundTripWithDefaults` (empty store → 2, false;
   `turbo_frames = 9` → 2). `ScreensTest`: `theTouchPageHasTheTurboGroup`, `theKeyTableListsTurboAAndB`.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: bind Turbo A to a keyboard key,
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: bind Turbo A to a keyboard key,
   hold it in a game, see the repeat (the app's debug key log or the game).
-- [ ] **Step 5:** Commit `app: Turbo A and Turbo B keys and the turbo settings`.
+- [x] **Step 5:** Commit `app: Turbo A and Turbo B keys and the turbo settings`.
 
 ### Task 9: Turbo touch buttons
 
@@ -403,17 +425,17 @@ impeccable (the mark that tells them apart).
   second ring), pressed state as A and B. Delta skins: unchanged (no turbo).
 - Layout edits for the two items are stored like any item (`LayoutStore` already keys by id).
 
-- [ ] **Step 1:** Failing tests in `TouchLayoutTest`: `turboButtonsOnlyWhenSwitchedOn`;
+- [x] **Step 1:** Failing tests in `TouchLayoutTest`: `turboButtonsOnlyWhenSwitchedOn`;
   `turboButtonsSitNearAAndBAndOverlapNothing` (upright 1080 × 2400 @ 2.625 and 720 × 1280 @ 2.0, sideways 2400 ×
   1080 @ 2.625; GBA and GB; each turbo centre within `2.5 ×` A's radius of A's (B's) centre, no box overlap);
   `aTurboButtonPressesItsBit`; `turboItemsCanBeEdited`. `LayoutStoreTest`: `turboEditsRoundTrip`. On-device
   `TouchTest.turboButtonsAreDrawnAndPressTurbo`.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: switch on, play with Turbo A held
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: switch on, play with Turbo A held
   upright and sideways in a GBA and a Game Boy game; move and size them in the layout editor; screenshots
   `.impeccable/review/18-*`.
-- [ ] **Step 5:** Commit `app: Turbo A and Turbo B touch buttons`.
+- [x] **Step 5:** Commit `app: Turbo A and Turbo B touch buttons`.
 
 ### Task 10: Screenshots
 
@@ -436,18 +458,18 @@ impeccable (the mark that tells them apart).
   else `frameBgr555` → `screenshot` → save on a background thread → a short note "Screenshot saved to
   Pictures/DreamBoy" (or "Couldn't save the screenshot."). The menu stays open.
 
-- [ ] **Step 1:** Failing tests. `ScreenshotsTest`: `aScreenshotNameIsCleaned` (`"A/B: C?"` at a fixed time →
+- [x] **Step 1:** Failing tests. `ScreenshotsTest`: `aScreenshotNameIsCleaned` (`"A/B: C?"` at a fixed time →
   `"A_B_ C_ 2026-12-09 14-03-22.png"`), `aLongNameIsCut`. On-device `ScreenshotDeviceTest`:
   `aScreenshotIsTheFrameTimesFourWithItsCorrection` (a made-up GBA frame: 960 × 640; pixel (4x+i, 4y+j) equals
   `debugDrawFrameLook` at 1× with `COLOUR_GBA` at (x, y), for all i, j in 0..3; a Game Boy frame → 640 × 576),
   `aScreenshotLandsInPicturesDreamBoy` (save, then query `MediaStore` by display name: found, relative path
   `Pictures/DreamBoy/`, decodes to 960 × 640; the test deletes it after). `ScreensTest`:
   `thePauseMenuHasScreenshot`.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — fail.
-- [ ] **Step 3:** Implement with impeccable (the row and the note).
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: a screenshot from a GBA and a
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — fail.
+- [x] **Step 3:** Implement with impeccable (the row and the note).
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: a screenshot from a GBA and a
   Game Boy Color game shows in the Photos / Files app under Pictures/DreamBoy.
-- [ ] **Step 5:** Commit `app: Screenshot in the pause menu, saved to Pictures/DreamBoy`.
+- [x] **Step 5:** Commit `app: Screenshot in the pause menu, saved to Pictures/DreamBoy`.
 
 ### Task 11: The words and the version
 
@@ -455,28 +477,28 @@ impeccable (the mark that tells them apart).
 `DESIGN.md` (only if a component changed: the turbo button's mark, the patch line), `docs/RELEASE.md` (§5: 1.4.0
 release notes and the post drafts), `PRIVACY.md` only if it is tied to the version.
 
-- [ ] **Step 1:** README's every-game list gains patches (`.ips` / `.ups` / `.bps`, kept as their own games), colour
+- [x] **Step 1:** README's every-game list gains patches (`.ips` / `.ups` / `.bps`, kept as their own games), colour
   correction, screen filters, Turbo A / B, screenshots. Release notes for 1.4.0 say colour correction is **on by
   default** and is switched off in Settings → Picture → Colour correction.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` passes (`UiTextTest`, `AboutTextTest`).
-- [ ] **Step 3:** Commit `1.4.0: the words and the version`.
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` passes (`UiTextTest`, `AboutTextTest`).
+- [x] **Step 3:** Commit `1.4.0: the words and the version`.
 
 ### Task 12: Claude's check, all tests, the reviews
 
-- [ ] **Step 1:** Back up the debug app's settings first and put them back after. On the phone emulator, by element
+- [x] **Step 1:** Back up the debug app's settings first and put them back after. On the phone emulator, by element
   text (screenshots `.impeccable/review/18-*`): spec §12's checks — a made-up patch (IPS, UPS, BPS, a zipped one) in
   the games folder appears as its own cartridge and plays with its own save while the original's save is unchanged;
   "Play with a patch"; a wrong UPS / BPS refused with its message; a missing original; colour correction and both
   filters in GBA, Game Boy and Game Boy Color games, upright and sideways; turbo from touch and keyboard; a screenshot in
   the gallery; light and dark; font 1.3×.
-- [ ] **Step 2:** If a phone is connected over USB (`adb devices`): install the debug app (ask first if it would
+- [x] **Step 2:** (2026-12-10: no phone connected — `adb devices` showed the emulator only — so not run.) If a phone is connected over USB (`adb devices`): install the debug app (ask first if it would
   replace the user's own install), the same smoke test, and phone B's frame rate with colour correction and a filter on
   ("Show speed": no lower than with both off).
-- [ ] **Step 3:** impeccable finish review of the new rows, dialogs and buttons: `ship`, or fix and repeat.
-- [ ] **Step 4:** `ponytail-review` of the diff from `main`; fix what it finds.
-- [ ] **Step 5:** All tests on a calm emulator (`adb shell uptime` first): `unit`, `test`, `jvmtest`, `androidtest`,
+- [x] **Step 3:** impeccable finish review of the new rows, dialogs and buttons: `ship`, or fix and repeat.
+- [x] **Step 4:** `ponytail-review` of the diff from `main`; fix what it finds.
+- [x] **Step 5:** All tests on a calm emulator (`adb shell uptime` first): `unit`, `test`, `jvmtest`, `androidtest`,
   `games --check`, `bench --check`. Record the counts in `docs/PROGRESS.md`.
-- [ ] **Step 6:** Commit `milestone 18: the check on the emulator, the reviews`.
+- [x] **Step 6:** Commit `milestone 18: the check on the emulator, the reviews`.
 
 ### Task 13: The release
 

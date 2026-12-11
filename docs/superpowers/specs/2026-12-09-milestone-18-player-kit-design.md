@@ -3,7 +3,7 @@
 **Date:** 2026-12-09
 **Status:** **Approved by the user 2026-12-09** ("Approve it"), after brainstorming with them the same day. Reviewed once by a
 builder-check agent (its points are folded in: the screenshot is a pause-menu row only; state pictures stay
-uncorrected). Plan: `docs/superpowers/plans/2026-12-09-milestone-18-player-kit.md` (written 2026-12-09, 13 tasks; not started).
+uncorrected). Plan: `docs/superpowers/plans/2026-12-09-milestone-18-player-kit.md` (written 2026-12-09, 13 tasks; in progress on branch `milestone-18` — Tasks 1–9 done 2026-12-09, Tasks 10–12 done 2026-12-10 (Task 12: Claude's check, all tests, the reviews); Task 13 the release next, on the user's OK).
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones).
 **Previous work:** DreamBoy 1.3.0 (2026-11-13): Game Boy, Game Boy Color and GBA games, each with cheats,
 RetroAchievements, Delta skins, rumble and tilt.

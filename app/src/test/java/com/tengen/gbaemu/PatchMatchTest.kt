@@ -1,0 +1,116 @@
+package com.tengen.gbaemu
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PatchMatchTest {
+    private fun game(name: String, id: String = "", lastPlayed: Long = 0, outside: Boolean = false, zip: Boolean = false) =
+        GameEntry("docs/$name${if (zip) ".zip" else ".gba"}", "content://tree/$name", name, id, lastPlayed, outside)
+
+    private fun patch(name: String, kind: PatchKind, original: String = "", id: String = "") =
+        GameEntry("docs/$name${kind.ending}", "content://tree/$name${kind.ending}", name, id, patch = kind, original = original)
+
+    @Test
+    fun upsFindsItsOriginalById() {
+        val a = game("a", "0badf00d")
+        val hack = patch("hack", PatchKind.UPS, "0badf00d")
+        assertEquals(PatchMatch.State.Ready(a), PatchMatch.state(hack, listOf(game("b", "11111111"), a, hack)))
+        // two copies with the same id: the in-folder one, even if the outside one was played later
+        val outsideCopy = game("a copy", "0badf00d", lastPlayed = 9, outside = true)
+        val folderCopy = game("a", "0badf00d", lastPlayed = 2)
+        assertEquals(PatchMatch.State.Ready(folderCopy), PatchMatch.state(hack, listOf(outsideCopy, folderCopy)))
+        // among in-folder copies, the latest played
+        val later = game("a again", "0badf00d", lastPlayed = 5)
+        assertEquals(PatchMatch.State.Ready(later), PatchMatch.state(hack, listOf(outsideCopy, folderCopy, later)))
+    }
+
+    @Test
+    fun ipsMatchesByNameOnlyWhenOneGameFits() {
+        val hack = patch("Quest", PatchKind.IPS)
+        assertEquals(emptyList<GameEntry>(), PatchMatch.ipsCandidates(hack, listOf(game("Other"), hack)))
+        val one = game("quest", zip = true) // a zipped game's name (the zip's) counts, case ignored
+        assertEquals(listOf(one), PatchMatch.ipsCandidates(hack, listOf(game("Other"), one, hack)))
+        val two = listOf(one, game("QUEST"))
+        assertEquals(two, PatchMatch.ipsCandidates(hack, two + hack))
+        // none or two: the player picks; one: fill matches it
+        assertEquals(PatchMatch.State.PickOriginal, PatchMatch.state(hack, two + hack))
+        val filled = PatchMatch.fill(two + hack, { "deadbeef" }, { null })
+        assertEquals("", filled.last().original)
+    }
+
+    @Test
+    fun anAnsweredIpsIsRemembered() {
+        val a = game("Unrelated", "0badf00d")
+        val hack = patch("Quest", PatchKind.IPS, "0badf00d")
+        assertEquals(PatchMatch.State.Ready(a), PatchMatch.state(hack, listOf(a, hack)))
+    }
+
+    @Test
+    fun aMissingOriginalIsShownAsMissing() {
+        val games = listOf(game("a", "11111111"))
+        assertEquals(PatchMatch.State.Missing, PatchMatch.state(patch("h", PatchKind.IPS, "0badf00d"), games))
+        assertEquals(PatchMatch.State.Missing, PatchMatch.state(patch("h", PatchKind.UPS, "0badf00d"), games))
+        assertEquals(PatchMatch.State.Missing, PatchMatch.state(patch("h", PatchKind.BPS), games)) // footer not read
+    }
+
+    @Test
+    fun upsFindsItsOriginalAmongGamesNeverOpened() {
+        val games = listOf(game("a"), game("b"), game("c", "33333333"), patch("hack", PatchKind.UPS, "0badf00d"))
+        val read = mutableListOf<String>()
+        val ids = mapOf("a" to "11111111", "b" to "0badf00d")
+        val filled = PatchMatch.fill(games, { read += it.name; ids[it.name] }, { null })
+        assertEquals(listOf("a", "b"), read) // each game never opened read once; known ids not read again
+        assertEquals(listOf("11111111", "0badf00d", "33333333"), filled.take(3).map { it.id })
+        assertEquals(PatchMatch.State.Ready(filled[1]), PatchMatch.state(filled[3], filled))
+        // a game that can't be read stays as it was
+        assertEquals(game("a"), PatchMatch.fill(games, { null }, { null })[0])
+    }
+
+    @Test
+    fun fillReadsNothingWhenAllIsKnown() {
+        val games = listOf(game("a"), game("b", "0badf00d"), patch("hack", PatchKind.BPS, "0badf00d"),
+            patch("Quest", PatchKind.IPS, "11111111"))
+        val filled = PatchMatch.fill(games, { error("read ${it.name}") }, { error("source of ${it.name}") })
+        assertEquals(games, filled)
+    }
+
+    @Test
+    fun fillMatchesAnIpsByName() {
+        val games = listOf(game("Quest"), game("Other"), patch("quest", PatchKind.IPS), patch("hack", PatchKind.UPS))
+        val read = mutableListOf<String>()
+        val filled = PatchMatch.fill(games, { read += it.name; "0badf00d" }, { if (it.name == "hack") "22222222" else null })
+        assertEquals("0badf00d", filled[2].original)
+        assertEquals("0badf00d", filled[0].id) // the original's id read for the match is kept
+        assertEquals("22222222", filled[3].original) // a UPS's original from its footer
+        // the UPS matches nothing and "Other" has no id, so ids are read: each game once
+        assertEquals(listOf("Quest", "Other"), read)
+        assertEquals(PatchMatch.State.Ready(filled[0]), PatchMatch.state(filled[2], filled))
+    }
+
+    @Test
+    fun idsAreNeededOnlyForAnUnmatchedUpsOrBps() {
+        val unknown = game("a")
+        val known = game("b", "0badf00d")
+        assertFalse(PatchMatch.needsIds(listOf(unknown, known))) // no patch
+        assertFalse(PatchMatch.needsIds(listOf(unknown, known, patch("h", PatchKind.UPS, "0badf00d")))) // matched
+        assertTrue(PatchMatch.needsIds(listOf(unknown, known, patch("h", PatchKind.UPS, "12345678"))))
+        assertTrue(PatchMatch.needsIds(listOf(unknown, patch("h", PatchKind.BPS, "12345678"))))
+        assertFalse(PatchMatch.needsIds(listOf(known, patch("h", PatchKind.BPS, "12345678")))) // every id known
+        assertFalse(PatchMatch.needsIds(listOf(unknown, patch("h", PatchKind.UPS)))) // footer not read
+        assertFalse(PatchMatch.needsIds(listOf(unknown, patch("h", PatchKind.IPS, "12345678")))) // IPS: by name or picked
+    }
+
+    @Test
+    fun patchesAreNeverOriginals() {
+        val other = patch("other", PatchKind.BPS, id = "0badf00d")
+        val hack = patch("hack", PatchKind.UPS, "0badf00d")
+        assertEquals(PatchMatch.State.Missing, PatchMatch.state(hack, listOf(other, hack)))
+        val ipsNamedLikeAPatch = patch("other", PatchKind.IPS)
+        assertEquals(emptyList<GameEntry>(), PatchMatch.ipsCandidates(ipsNamedLikeAPatch, listOf(other, ipsNamedLikeAPatch)))
+        val b = game("b")
+        val a = game("A")
+        assertEquals(listOf(a, b), PatchMatch.choices(listOf(b, other, a, hack)))
+    }
+}

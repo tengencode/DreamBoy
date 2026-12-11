@@ -55,6 +55,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Leaderboard
@@ -64,6 +65,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.HideImage
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Replay
@@ -190,11 +192,20 @@ fun playedText(lastPlayed: Long, now: Long = System.currentTimeMillis()): String
 }
 
 /**
- * A cartridge's grip-strip line: the console's printed mark (once the console is known), then when it was played,
- * then "outside the folder": "GBC · Today". The mark comes first so a column of carts reads as a column of marks.
+ * A cartridge's grip-strip line: the console's printed mark (once the console is known), a patch's kind, then when it
+ * was played, then "outside the folder": "GBC · Today", "GBA · IPS patch · Today". The mark comes first so a column of
+ * carts reads as a column of marks.
  */
-fun gripLine(console: Console?, played: String, outside: Boolean = false): String =
-    listOfNotNull(console?.mark, played, "outside the folder".takeIf { outside }).joinToString(" · ")
+fun gripLine(console: Console?, played: String, outside: Boolean = false, patch: PatchKind? = null): String =
+    listOfNotNull(console?.mark, patch?.let { "${it.name} patch" }, played, "outside the folder".takeIf { outside }).joinToString(" · ")
+
+/** What a patch cartridge that can't open yet says in place of its day ([games]: the whole list); else null. */
+fun patchStateText(game: GameEntry?, games: List<GameEntry>): String? =
+    when (if (game?.patch == null) null else PatchMatch.state(game, games)) {
+        PatchMatch.State.PickOriginal -> "Pick the original game"
+        PatchMatch.State.Missing -> "Original game missing"
+        else -> null
+    }
 
 /** The grid's one-line form (12): "Today", "Yesterday", a date, or "Never played" — no time, so it fits with large text. */
 fun playedDay(lastPlayed: Long, now: Long = System.currentTimeMillis()): String {
@@ -250,10 +261,10 @@ fun LibraryScreen(rows: List<GameEntry>, folderName: String?, scanning: Boolean,
                     horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     item(key = "slot:" + (last?.key ?: ""), span = { GridItemSpan(maxLineSpan) }) {
-                        ContinueSlot(last, refresh, picture, inserting == last?.key, insert, done, onHold)
+                        ContinueSlot(last, patchStateText(last, rows), refresh, picture, inserting == last?.key, insert, done, onHold)
                     }
                     items(rest, key = { it.key }) { game ->
-                        GameCartridge(game, refresh, picture, box, inserting == game.key, insert, done, onHold)
+                        GameCartridge(game, patchStateText(game, rows), refresh, picture, box, inserting == game.key, insert, done, onHold)
                     }
                 }
             }
@@ -300,7 +311,7 @@ private fun EmptyLibrary(folderName: String?, scanning: Boolean, onChangeFolder:
  * yet: an empty slot.
  */
 @Composable
-private fun ContinueSlot(game: GameEntry?, refresh: Int, picture: (GameEntry) -> Bitmap?, inserting: Boolean,
+private fun ContinueSlot(game: GameEntry?, note: String?, refresh: Int, picture: (GameEntry) -> Bitmap?, inserting: Boolean,
                          onInsert: (GameEntry) -> Unit, onInserted: (GameEntry) -> Unit, onHold: (GameEntry) -> Unit) {
     SlotBay {
         // The clip's top edge is the middle of the slot's mouth: what slides above it has gone into the slot.
@@ -326,7 +337,7 @@ private fun ContinueSlot(game: GameEntry?, refresh: Int, picture: (GameEntry) ->
                         SeatedLabel(game, bitmap, push.value, onHold, Modifier.width(label), lines = 2)
                         Column(Modifier.weight(1f).fillMaxHeight().padding(start = 20.dp)) {
                             Spacer(Modifier.weight(1f))
-                            PlayedText(game, Modifier.padding(bottom = 12.dp))
+                            PlayedText(game, note, Modifier.padding(bottom = 12.dp))
                             ContinueButton { onInsert(game) }
                         }
                     }
@@ -337,7 +348,7 @@ private fun ContinueSlot(game: GameEntry?, refresh: Int, picture: (GameEntry) ->
                         verticalAlignment = Alignment.CenterVertically) {
                         ContinueButton { onInsert(game) }
                         Spacer(Modifier.weight(1f))
-                        PlayedText(game, Modifier.padding(start = 12.dp))
+                        PlayedText(game, note, Modifier.padding(start = 12.dp))
                     }
                 }
             }
@@ -373,9 +384,9 @@ private fun ContinueButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlayedText(game: GameEntry, modifier: Modifier) {
-    Text(gripLine(game.console, playedText(game.lastPlayed)), style = MaterialTheme.typography.bodyMedium.merge(Tabular),
-        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, modifier = modifier)
+private fun PlayedText(game: GameEntry, note: String?, modifier: Modifier) {
+    Text(gripLine(game.console, note ?: playedText(game.lastPlayed), patch = game.patch), style = MaterialTheme.typography.bodyMedium.merge(Tabular),
+        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (game.patch != null) 3 else 2, modifier = modifier)
 }
 
 /**
@@ -386,18 +397,21 @@ private fun PlayedText(game: GameEntry, modifier: Modifier) {
 private fun insertMotion(inserting: Boolean, onDone: () -> Unit): Animatable<Float, AnimationVector1D> {
     val push = remember { Animatable(0f) }
     LaunchedEffect(inserting) {
-        if (!inserting) return@LaunchedEffect
-        push.animateTo(1f, tween(260, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)))
-        onDone()
-        delay(400)
-        push.snapTo(0f)
+        if (inserting) {
+            push.animateTo(1f, tween(260, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)))
+            onDone() // ends [inserting], which starts this again for the way back
+        } else if (push.value > 0f) {
+            delay(400)
+            push.snapTo(0f)
+        }
     }
     return push
 }
 
-/** One game of the collection: a cartridge with its box (or the picture of where it was left) as the label. */
+/** One game of the collection: a cartridge with its box (or the picture of where it was left) as the label; [note]:
+ *  a patch cartridge's [patchStateText]. */
 @Composable
-private fun GameCartridge(game: GameEntry, refresh: Int, picture: (GameEntry) -> Bitmap?, box: (GameEntry) -> Bitmap?,
+private fun GameCartridge(game: GameEntry, note: String?, refresh: Int, picture: (GameEntry) -> Bitmap?, box: (GameEntry) -> Bitmap?,
                           inserting: Boolean, onInsert: (GameEntry) -> Unit, onInserted: (GameEntry) -> Unit,
                           onHold: (GameEntry) -> Unit) {
     val bitmap = remember(game.id, refresh) { picture(game) }
@@ -426,9 +440,10 @@ private fun GameCartridge(game: GameEntry, refresh: Int, picture: (GameEntry) ->
         }
         Row(Modifier.fillMaxWidth().gripRidges(LocalPak.current.shade).padding(start = 2.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(gripLine(game.console, playedDay(game.lastPlayed), game.outside),
+            // a patch cartridge's line is longer ("GBA · IPS patch · Today", or its state): up to three lines (large text), so its state is never cut
+            Text(gripLine(game.console, note ?: playedDay(game.lastPlayed), game.outside, game.patch),
                 style = MaterialTheme.typography.bodySmall.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                maxLines = if (game.patch != null) 3 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             IconButton(onClick = { onHold(game) }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = "${game.name}: more", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -456,13 +471,15 @@ private fun BlankLabel(big: Boolean) {
         modifier = Modifier.size(if (big) 48.dp else 36.dp))
 }
 
-/** A game's sheet (holding it, or its ⋮). [onRemove] only for games from outside the folder. */
+/** A game's sheet (holding it, or its ⋮). [onRemove] only for games from outside the folder; Play with a patch only on a
+ *  plain game. */
 @Composable
 fun GameHoldMenu(game: GameEntry, onStartFresh: () -> Unit, onImport: () -> Unit, onExport: () -> Unit,
                  onGameSettings: () -> Unit, onRemove: (() -> Unit)?, onClose: () -> Unit, hasBox: Boolean = false,
-                 onChooseBox: () -> Unit = {}, onRemoveBox: () -> Unit = {}) {
+                 onChooseBox: () -> Unit = {}, onRemoveBox: () -> Unit = {}, onPlayWithPatch: () -> Unit = {}) {
     ActionSheet(game.name, listOfNotNull(
         SheetItem(Icons.Filled.Replay, "Start fresh (from the title screen)", onClick = onStartFresh),
+        if (game.patch == null) SheetItem(Icons.Filled.Extension, "Play with a patch", onClick = onPlayWithPatch) else null,
         SheetItem(Icons.Filled.FileDownload, "Import save", onClick = onImport),
         SheetItem(Icons.Filled.FileUpload, "Export save", onClick = onExport),
         // (a Game Boy cartridge says itself what it saves with, and its clock is always on: a grey game has its
@@ -472,6 +489,39 @@ fun GameHoldMenu(game: GameEntry, onStartFresh: () -> Unit, onImport: () -> Unit
         if (hasBox) SheetItem(Icons.Filled.HideImage, "Remove box art", onClick = onRemoveBox) else null,
         onRemove?.let { SheetItem(Icons.Filled.RemoveCircleOutline, "Remove from list", danger = true, onClick = it) },
     ), onClose)
+}
+
+/**
+ * Which game a patch cartridge patches: the list's plain games ([PatchMatch.choices]), a tap picks one; or a file from
+ * anywhere. [missing]: the original it had is gone (or a UPS / BPS patch matched nothing), so the title says so.
+ */
+@Composable
+fun PickOriginalDialog(missing: Boolean, choices: List<GameEntry>, onPick: (GameEntry) -> Unit, onPickFile: () -> Unit,
+                       onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(if (missing) "The original game is missing" else "Which game is this patch for?") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(if (missing) "Pick the game this patch was made for." else "An IPS patch doesn't name its game. Pick the one it was made for.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                if (choices.isEmpty()) Text("No games in your list yet.", Modifier.padding(vertical = 14.dp))
+                for (g in choices) {
+                    Row(Modifier.fillMaxWidth().clickable { onPick(g) }.heightIn(min = 48.dp).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(g.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        g.console?.let {
+                            Text(it.mark, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onPickFile) { Text("Pick a file") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
 }
 
 /** A text button in the error colour, for what can't be undone. */
@@ -545,7 +595,8 @@ internal fun MenuLayer(maxWidth: Dp = 440.dp, content: @Composable ColumnScope.(
 @Composable
 fun GameMenu(title: String, fastSpeed: Int, onFastSpeed: (Int) -> Unit, onResume: () -> Unit, onSave: () -> Unit,
              onLoad: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit, onRestart: () -> Unit, onQuit: () -> Unit,
-             locked: Boolean = false, onAchievements: (() -> Unit)? = null, onLeaderboards: (() -> Unit)? = null) {
+             locked: Boolean = false, onAchievements: (() -> Unit)? = null, onLeaderboards: (() -> Unit)? = null,
+             onScreenshot: () -> Unit = {}) {
     BoxWithConstraints {
         val wide = maxWidth > maxHeight && maxHeight < 520.dp
         MenuLayer(maxWidth = if (wide) 720.dp else 420.dp) {
@@ -558,7 +609,7 @@ fun GameMenu(title: String, fastSpeed: Int, onFastSpeed: (Int) -> Unit, onResume
                         RestartQuit(onRestart, onQuit)
                     }
                     Column(Modifier.weight(1f).align(Alignment.CenterVertically)) {
-                        MenuTilesCut(onSave, onLoad, onCheats, onSettings, locked, onAchievements, onLeaderboards)
+                        MenuTilesCut(onSave, onLoad, onScreenshot, onCheats, onSettings, locked, onAchievements, onLeaderboards)
                     }
                 }
             } else {
@@ -567,7 +618,7 @@ fun GameMenu(title: String, fastSpeed: Int, onFastSpeed: (Int) -> Unit, onResume
                     Spacer(Modifier.height(16.dp))
                     ResumeButton(onResume)
                     Spacer(Modifier.height(14.dp))
-                    MenuTiles(onSave, onLoad, onCheats, onSettings, locked, onAchievements, onLeaderboards)
+                    MenuTiles(onSave, onLoad, onScreenshot, onCheats, onSettings, locked, onAchievements, onLeaderboards)
                     SpeedChoices(fastSpeed, onFastSpeed)
                     RestartQuit(onRestart, onQuit)
                 }
@@ -586,9 +637,9 @@ private fun ResumeButton(onResume: () -> Unit) {
 }
 
 @Composable
-private fun MenuTiles(onSave: () -> Unit, onLoad: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit,
+private fun MenuTiles(onSave: () -> Unit, onLoad: () -> Unit, onScreenshot: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit,
                       locked: Boolean = false, onAchievements: (() -> Unit)? = null, onLeaderboards: (() -> Unit)? = null) {
-    val rows = menuRows(onSave, onLoad, onCheats, onSettings, locked, onAchievements, onLeaderboards)
+    val rows = menuRows(onSave, onLoad, onScreenshot, onCheats, onSettings, locked, onAchievements, onLeaderboards)
     Column {
         rows.forEachIndexed { i, row ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -599,19 +650,23 @@ private fun MenuTiles(onSave: () -> Unit, onLoad: () -> Unit, onCheats: () -> Un
 
 /** Sideways the rows sit in their own column; on a short screen it scrolls, cut partway through a row so it plainly goes on. */
 @Composable
-private fun ColumnScope.MenuTilesCut(onSave: () -> Unit, onLoad: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit,
+private fun ColumnScope.MenuTilesCut(onSave: () -> Unit, onLoad: () -> Unit, onScreenshot: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit,
                                      locked: Boolean, onAchievements: (() -> Unit)?, onLeaderboards: (() -> Unit)?) {
-    val rows = menuRows(onSave, onLoad, onCheats, onSettings, locked, onAchievements, onLeaderboards)
+    val rows = menuRows(onSave, onLoad, onScreenshot, onCheats, onSettings, locked, onAchievements, onLeaderboards)
     CutList(rows.size, rows.size) { i -> rows[i]() }
 }
 
-/** The pause menu's rows, in order: Save state, Load state, Achievements and Leaderboards (games that have them), Cheats, Settings. */
-private fun menuRows(onSave: () -> Unit, onLoad: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit, locked: Boolean,
+/**
+ * The pause menu's rows, in order: Save state, Load state, Screenshot, Achievements and Leaderboards (games that have
+ * them), Cheats, Settings. Screenshot is never off: it changes nothing in the game, so hardcore allows it.
+ */
+private fun menuRows(onSave: () -> Unit, onLoad: () -> Unit, onScreenshot: () -> Unit, onCheats: () -> Unit, onSettings: () -> Unit, locked: Boolean,
                      onAchievements: (() -> Unit)?, onLeaderboards: (() -> Unit)?): List<@Composable () -> Unit> {
     val off = "Off in hardcore mode"
     return buildList {
         add { MenuRow(Icons.Filled.Save, "Save state", onSave) }
         add { MenuRow(Icons.Filled.FolderOpen, "Load state", onLoad, enabled = !locked, note = if (locked) off else null) }
+        add { MenuRow(Icons.Filled.PhotoCamera, "Screenshot", onScreenshot) }
         if (onAchievements != null) add { MenuRow(Icons.Filled.EmojiEvents, "Achievements", onAchievements) }
         if (onLeaderboards != null) add { MenuRow(Icons.Filled.Leaderboard, "Leaderboards", onLeaderboards) }
         add { MenuRow(Icons.Filled.AutoFixHigh, "Cheats", onCheats, enabled = !locked, note = if (locked) off else null) }
@@ -977,7 +1032,7 @@ fun GameScreen(controlsHidden: Boolean, fastOn: Boolean, onTouchMask: (Int) -> U
                onManualLight: (Int?) -> Unit = {}, touchLook: Int = Settings.LOOK_NORMAL, buzz: Boolean = true,
                layouts: LayoutStore.Layouts = LayoutStore.Layouts(), showSpeed: Boolean = false, skin: Skin = Skins.PLAIN,
                fitMode: Int = Settings.SIZE_FIT, delta: SkinFiles.Imported? = null, onAction: (DeltaSkin.Action) -> Unit = {},
-               onSkinFailed: () -> Unit = {}, console: Console = Console.GBA,
+               onSkinFailed: () -> Unit = {}, console: Console = Console.GBA, turbo: Boolean = false,
                overlay: @Composable BoxScope.() -> Unit = {}) {
     // The skin's body round the picture: here, and inside the game's surface by OpenGL (NativeBridge.setBackground);
     // black with a Delta skin (9).
@@ -1022,6 +1077,7 @@ fun GameScreen(controlsHidden: Boolean, fastOn: Boolean, onTouchMask: (Int) -> U
             update = { v ->
                 v.sideways = sideways
                 v.console = console
+                v.turbo = turbo
                 v.edits = edits
                 v.hidden = controlsHidden
                 v.fastOn = fastOn

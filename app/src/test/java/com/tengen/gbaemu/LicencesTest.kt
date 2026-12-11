@@ -35,9 +35,18 @@ class LicencesTest {
 
     @Test
     fun everyLicenceTextIsInTheApp() {
-        val made = setOf("licences/gpl-3.0.txt", "licences/rcheevos-mit.txt", "licences/sameboy-mit.txt") // copied in at build time
+        val made = setOf("licences/gpl-3.0.txt", "licences/rcheevos-mit.txt", "licences/sameboy-mit.txt", // copied in at build time
+            "licences/ares-isc.txt")
         val missing = Licences.SHIPPED.map { it.asset }.filter { it !in made && !File("src/main/assets/${it}").isFile }
         assertEquals(emptyList<String>(), missing)
+    }
+
+    @Test
+    fun aresIsCredited() { // the colour correction's model (18)
+        val ares = Licences.SHIPPED.single { it.asset == "licences/ares-isc.txt" }
+        assertEquals("ISC", ares.licence)
+        assertTrue(File("../third_party/ares-LICENSE.txt").readText().contains("ares team, Near et al"))
+        assertTrue(gradle.readText().contains("third_party/ares-LICENSE.txt"))
     }
 
     @Test

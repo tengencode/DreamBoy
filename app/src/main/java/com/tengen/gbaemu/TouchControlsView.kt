@@ -94,6 +94,15 @@ class TouchControlsView(context: Context) : View(context) {
             }
         }
 
+    /** Turbo A and Turbo B buttons (Settings.touchTurbo, 18): the A / B colours with an inner ring. */
+    var turbo = false
+        set(value) {
+            if (field != value) {
+                field = value
+                relayout()
+            }
+        }
+
     var buzz = true
 
     var onMask: (Int) -> Unit = {}
@@ -147,13 +156,15 @@ class TouchControlsView(context: Context) : View(context) {
         strokeWidth = 1.5f * resources.displayMetrics.density
     }
 
+    private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
     private val dpadShape = Path() // the cross as one shape, so see-through arms do not overlap
     private val fastShape = Path()
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = relayout()
 
     private fun relayout() {
-        val l = if (width > 0 && height > 0) TouchLayout(width.toFloat(), height.toFloat(), density, sideways, edits, fitMode, console) else null
+        val l = if (width > 0 && height > 0) TouchLayout(width.toFloat(), height.toFloat(), density, sideways, edits, fitMode, console, turbo) else null
         touchLayout = l
         dpadShape.reset()
         if (l != null) {
@@ -264,7 +275,7 @@ class TouchControlsView(context: Context) : View(context) {
         for (b in layout.buttons) {
             val over = if (s.seeThroughBesideGame) layout.overPicture(b) else layout.overGame(b)
             val (part, partInk) = when (b.bit) {
-                KeyMap.A, KeyMap.B -> s.ab to s.abText
+                KeyMap.A, KeyMap.B, KeyMap.TURBO_A, KeyMap.TURBO_B -> s.ab to s.abText
                 KeyMap.SELECT, KeyMap.START -> s.small to s.smallText
                 else -> s.shoulder to s.shoulderText // L, R, rewind, fast-forward
             }
@@ -285,7 +296,14 @@ class TouchControlsView(context: Context) : View(context) {
                 if (edge) canvas.drawRoundRect(b.left, b.top, b.right, b.bottom, corner, corner, rim)
             }
             text.color = if (lit) s.litText else ink
+            val turboButton = b.bit == KeyMap.TURBO_A || b.bit == KeyMap.TURBO_B
+            if (turboButton) { // the mark that tells it from A / B: a ring inside, in the letter's colour
+                mark.color = ink
+                mark.strokeWidth = 1.5f * density * b.scale
+                canvas.drawCircle(b.cx, b.cy, (b.right - b.left) / 2 * 0.78f, mark)
+            }
             text.textSize = b.scale * when {
+                turboButton -> 22 * density * TouchLayout.TURBO_SIZE
                 b.round -> 22 * density
                 b.bit == KeyMap.FAST || b.bit == KeyMap.REWIND -> 20 * density // symbols, not words
                 else -> 13 * density

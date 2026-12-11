@@ -8,7 +8,8 @@ import kotlin.math.roundToInt
 /** What the layout editor can move: the game picture, the D-pad (as one) and each button. */
 enum class LayoutItem(val id: String, val label: String) {
     PICTURE("picture", "Game picture"), DPAD("dpad", "D-pad"), L("l", "L"), R("r", "R"), REWIND("rewind", "Rewind"),
-    FAST("fast", "Fast-forward"), A("a", "A"), B("b", "B"), SELECT("select", "Select"), START("start", "Start");
+    FAST("fast", "Fast-forward"), A("a", "A"), B("b", "B"), SELECT("select", "Select"), START("start", "Start"),
+    TURBO_A("turbo_a", "Turbo A"), TURBO_B("turbo_b", "Turbo B");
 
     companion object {
         fun byId(id: String): LayoutItem? = entries.firstOrNull { it.id == id }
@@ -26,11 +27,12 @@ data class Place(val x: Float, val y: Float, val scale: Float = 1f)
  * and R. [edits] (the layout editor, 6c) move items anywhere and size them ½×–2×, always inside the screen.
  * [fitMode] (Settings.SIZE_*) places the game itself inside the picture's box ([game], 8b).
  * [console] gives the picture's shape (3:2, or 10:9 for a Game Boy) and says whether there are L and R buttons.
+ * [turbo] (Settings.touchTurbo, 18) adds Turbo A above A and Turbo B above B (KeyMap.TURBO_A / TURBO_B).
  * Pure maths (no Android classes), so it is tested on the PC.
  */
 class TouchLayout(val width: Float, val height: Float, private val density: Float, val sideways: Boolean,
                   val edits: Map<LayoutItem, Place> = emptyMap(), val fitMode: Int = Settings.SIZE_FIT,
-                  val console: Console = Console.GBA) {
+                  val console: Console = Console.GBA, val turbo: Boolean = false) {
     data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float) {
         val cx get() = (left + right) / 2
         val cy get() = (top + bottom) / 2
@@ -55,8 +57,11 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
     val dpadRadius: Float
     val buttons: List<Button>
     private val scales = HashMap<LayoutItem, Float>()
-    /** The buttons this console has, in drawing order (a Game Boy has no L and R). */
-    private val shown = BUTTONS.filter { console.hasShoulders || (it.first != LayoutItem.L && it.first != LayoutItem.R) }
+    /** The buttons this console has, in drawing order (a Game Boy has no L and R; the turbo ones only when switched on). */
+    private val shown = BUTTONS.filter {
+        (console.hasShoulders || (it.first != LayoutItem.L && it.first != LayoutItem.R)) &&
+            (turbo || (it.first != LayoutItem.TURBO_A && it.first != LayoutItem.TURBO_B))
+    }
 
     /** What the layout editor can move here. */
     val items: List<LayoutItem> get() = listOf(LayoutItem.PICTURE, LayoutItem.DPAD) + shown.map { it.first }
@@ -70,7 +75,17 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
         dpadRadius = (dpad.right - dpad.left) / 2
         buttons = shown.map { (item, bit, label) ->
             val b = placed(item, defaults.getValue(item))
-            Button(bit, label, bit == KeyMap.A || bit == KeyMap.B, b.left, b.top, b.right, b.bottom, scales.getValue(item))
+            Button(bit, label, bit in ROUND, b.left, b.top, b.right, b.bottom, scales.getValue(item))
+        }
+    }
+
+    /** Turbo A just above A and Turbo B just above B, round, 0.7 × their size (18). */
+    private fun addTurbo(boxes: HashMap<LayoutItem, Box>) {
+        for ((turbo, face) in listOf(LayoutItem.TURBO_A to LayoutItem.A, LayoutItem.TURBO_B to LayoutItem.B)) {
+            val f = boxes.getValue(face)
+            val r = (f.right - f.left) / 2 * TURBO_SIZE
+            val cy = f.top - 8 * dp - r
+            boxes[turbo] = Box(f.cx - r, cy - r, f.cx + r, cy + r)
         }
     }
 
@@ -137,6 +152,7 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
                 boxes[LayoutItem.START] = Box(width - 16 * dp - smallW, smallTop, width - 16 * dp, smallTop + smallH)
             }
         }
+        addTurbo(boxes)
         return boxes
     }
 
@@ -156,7 +172,7 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
 
     /** The same layout with [item] at [place] (its size brought into ½–2). */
     fun with(item: LayoutItem, place: Place): TouchLayout =
-        TouchLayout(width, height, density, sideways, edits + (item to place.copy(scale = clampScale(place.scale))), fitMode, console)
+        TouchLayout(width, height, density, sideways, edits + (item to place.copy(scale = clampScale(place.scale))), fitMode, console, turbo)
 
     /** Where [item] is now, as a Place (for the editor). */
     fun place(item: LayoutItem): Place {
@@ -223,7 +239,10 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
             Triple(LayoutItem.REWIND, KeyMap.REWIND, "⟲"), Triple(LayoutItem.FAST, KeyMap.FAST, "⏩"),
             Triple(LayoutItem.A, KeyMap.A, "A"), Triple(LayoutItem.B, KeyMap.B, "B"),
             Triple(LayoutItem.SELECT, KeyMap.SELECT, "SELECT"), Triple(LayoutItem.START, KeyMap.START, "START"),
+            Triple(LayoutItem.TURBO_A, KeyMap.TURBO_A, "A"), Triple(LayoutItem.TURBO_B, KeyMap.TURBO_B, "B"),
         )
+        private val ROUND = setOf(KeyMap.A, KeyMap.B, KeyMap.TURBO_A, KeyMap.TURBO_B)
+        const val TURBO_SIZE = 0.7f // a turbo button's size next to A's
 
         fun clampScale(s: Float) = s.coerceIn(MIN_SCALE, MAX_SCALE)
 

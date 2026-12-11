@@ -17,7 +17,13 @@ account needed.
 For every game (`.gba`, `.gb`, `.gbc`, or one of them in a `.zip`):
 
 - Save states (10 slots and a quick slot), rewind and fast-forward
+- Patches (`.ips`, `.ups`, `.bps`, also in a `.zip`): put one in your games folder and it becomes a game of its own,
+  with its own saves, next to the original, which is never changed; or hold a game → Play with a patch
+- Colour correction (on by default) so Game Boy Advance and Game Boy Color games show the colours of the console's
+  own screen, and LCD grid or scanline screen filters
 - Touch controls with a layout editor, 13 console skins, keyboards and gamepads
+- Turbo A and Turbo B, on a key, a gamepad button or touch buttons of their own
+- Screenshots from the pause menu, saved to Pictures/DreamBoy
 - Imported Delta skins (`.deltaskin`) made for Game Boy, Game Boy Color or Game Boy Advance; each console keeps its
   own
 - In-game saves in the usual `.sav` format, and the real-time clock of cartridges that have one

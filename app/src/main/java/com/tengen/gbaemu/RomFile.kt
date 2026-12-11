@@ -7,13 +7,15 @@ import java.util.zip.ZipInputStream
 
 /**
  * A game's bytes from a game file (`.gba`, `.gb`, `.gbc`), or from the first game file inside a `.zip` (told apart by
- * the zip's first bytes).
+ * the zip's first bytes). A patch file (`.ips`, `.ups`, `.bps`) is read the same way ([readPatch]).
  */
 object RomFile {
     const val MAX_SIZE = 32 * 1024 * 1024
     val GAME_ENDINGS = listOf(".gba", ".gb", ".gbc")
+    val PATCH_ENDINGS = PatchKind.entries.map { it.ending }
 
     private fun isGameName(name: String) = GAME_ENDINGS.any { name.endsWith(it, ignoreCase = true) }
+    private fun isPatchName(name: String) = PatchKind.ofName(name) != null
 
     /** Not a game this app can run: empty, over 32 MiB, or a zip without a game file inside. */
     class NotAGame(message: String) : Exception(message)
@@ -24,7 +26,12 @@ object RomFile {
     /** Reads the game (closes nothing: the caller owns [input]). Throws [NotAGame], or an IOException if reading fails. */
     fun read(input: InputStream): ByteArray = readNamed(input).bytes
 
-    fun readNamed(input: InputStream): Named {
+    fun readNamed(input: InputStream): Named = readFirst(input, ::isGameName, "no game file inside this zip")
+
+    /** A patch file's bytes: a plain patch file, or the first patch file inside a zip. Same limits as a game. */
+    fun readPatch(input: InputStream): Named = readFirst(input, ::isPatchName, "no patch file inside this zip")
+
+    private fun readFirst(input: InputStream, wanted: (String) -> Boolean, none: String): Named {
         val buf = BufferedInputStream(input)
         buf.mark(4)
         val head = ByteArray(4)
@@ -38,17 +45,29 @@ object RomFile {
         if (n == 4 && isZip(head)) {
             val zip = ZipInputStream(buf)
             while (true) {
-                val e = zip.nextEntry ?: throw NotAGame("no game file inside this zip")
-                if (!e.isDirectory && isGameName(e.name)) return Named(limited(zip), e.name)
+                val e = zip.nextEntry ?: throw NotAGame(none)
+                if (!e.isDirectory && wanted(e.name)) return Named(limited(zip), e.name)
             }
         }
         return Named(limited(buf), null)
     }
 
     /** The name of the first game file in the zip [input] (reads only as far as that name), or null: none, or no zip. */
-    fun zipGameName(input: InputStream): String? = try {
+    fun zipGameName(input: InputStream): String? = zipFirst(input, ::isGameName)
+
+    /** The name of the first game **or** patch file in the zip [input] (it decides what the zip is), or null. */
+    fun zipFirstName(input: InputStream): String? = zipFirst(input) { isGameName(it) || isPatchName(it) }
+
+    /** The name that says what a picked file is: for a zip, the first game or patch file inside it (as the folder scan
+     *  reads zips); else, or if the zip can't be read, the file's own [name]. */
+    fun pickedName(name: String?, open: () -> InputStream?): String? {
+        if (name == null || !name.endsWith(".zip", ignoreCase = true)) return name
+        return try { open()?.use(::zipFirstName) } catch (e: Exception) { null } ?: name
+    }
+
+    private fun zipFirst(input: InputStream, wanted: (String) -> Boolean): String? = try {
         val zip = ZipInputStream(BufferedInputStream(input))
-        generateSequence { zip.nextEntry }.firstOrNull { !it.isDirectory && isGameName(it.name) }?.name
+        generateSequence { zip.nextEntry }.firstOrNull { !it.isDirectory && wanted(it.name) }?.name
     } catch (e: Exception) {
         null
     }
