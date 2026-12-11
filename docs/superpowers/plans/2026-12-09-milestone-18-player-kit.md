@@ -476,11 +476,11 @@ impeccable (the mark that tells them apart).
 `DESIGN.md` (only if a component changed: the turbo button's mark, the patch line), `docs/RELEASE.md` (§5: 1.4.0
 release notes and the post drafts), `PRIVACY.md` only if it is tied to the version.
 
-- [ ] **Step 1:** README's every-game list gains patches (`.ips` / `.ups` / `.bps`, kept as their own games), colour
+- [x] **Step 1:** README's every-game list gains patches (`.ips` / `.ups` / `.bps`, kept as their own games), colour
   correction, screen filters, Turbo A / B, screenshots. Release notes for 1.4.0 say colour correction is **on by
   default** and is switched off in Settings → Picture → Colour correction.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` passes (`UiTextTest`, `AboutTextTest`).
-- [ ] **Step 3:** Commit `1.4.0: the words and the version`.
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` passes (`UiTextTest`, `AboutTextTest`).
+- [x] **Step 3:** Commit `1.4.0: the words and the version`.
 
 ### Task 12: Claude's check, all tests, the reviews
 

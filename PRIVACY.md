@@ -1,6 +1,6 @@
 # DreamBoy privacy policy
 
-_Last updated: 13 November 2026 (the app now plays Game Boy and Game Boy Color games too, and from 1.2.0 RetroAchievements and cheat files work for them as for Game Boy Advance games; what happens with your data is the same). Applies to DreamBoy 1.0.0 and later._
+_Last updated: 10 December 2026 (from 1.4.0 the screenshots you take are saved in your phone's Pictures/DreamBoy folder; nothing else changes, and the app uses the internet as before). Applies to DreamBoy 1.0.0 and later._
 
 DreamBoy is a free, open-source Game Boy, Game Boy Color and Game Boy Advance emulator for Android. This page says what the app does with your
 data. The short version: **your games, saves and settings stay on your phone, and the app has no server of its own.**
@@ -10,6 +10,8 @@ data. The short version: **your games, saves and settings stay on your phone, an
 - Your games, save files, save states, cheats, skins, settings and box art stay in the app's own storage on your phone,
   or in folders you pick.
 - Backups are files you make yourself and keep wherever you choose. The app never uploads them.
+- Screenshots you take from the pause menu are saved as pictures in your phone's Pictures/DreamBoy folder, where
+  your gallery and other apps that can see your pictures find them. The app never uploads them.
 - Android's own cloud backup is switched off for this app.
 - There is **no account system, no analytics, no advertising and no tracking** in DreamBoy, and no server run by us.
 

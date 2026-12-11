@@ -84,6 +84,11 @@ better than being found out.
 > - Its own cores in C. The GBA core's CPU loop is hand-written ARM64 assembly, so it runs full speed on cheap and old
 >   phones (3.4x to 6.4x real time on the small core of a 2018 phone).
 > - Save states, rewind and fast-forward
+> - ROM patches (.ips, .ups, .bps): drop one in your games folder and it shows up as its own game, with its own saves.
+>   The original file is never touched.
+> - Colour correction (on by default) for GBA and Game Boy Color games, and LCD grid or scanline filters
+> - Turbo A and Turbo B, on keys, gamepad buttons or touch buttons
+> - Screenshots from the pause menu
 > - Cheats: Game Genie, GameShark, Action Replay, CodeBreaker, and libretro .cht files
 > - RetroAchievements with your own account. Hardcore and leaderboard scores wait until RetroAchievements approves the app.
 > - Imported Delta skins (one for your GBA games, another for your Game Boy games), 13 built-in skins and a touch layout editor
@@ -95,7 +100,7 @@ better than being found out.
 > Missing: link cable, Super Game Boy borders and a few rare Game Boy cartridge types. You bring your own games. A
 > built-in GBA BIOS means you don't need a BIOS file.
 >
-> I built it with a lot of help from an AI assistant (Claude), and the commits say so. Over 1,300 automated tests
+> I built it with a lot of help from an AI assistant (Claude), and the commits say so. Over 1,400 automated tests
 > and public test ROMs check it, and I ran 36 games through it. Bug reports are welcome.
 >
 > Download the APK (Obtainium works too): https://github.com/tengencode/DreamBoy/releases/latest
@@ -118,13 +123,41 @@ better than being found out.
 
 On the wiki's Game Boy Advance emulators page (and the Game Boy / Game Boy Color one), in the Android table: DreamBoy,
 latest version, active, GPL-3.0, link to `https://github.com/tengencode/DreamBoy`, and a short note ("own cores, the GBA
-one with ARM64 assembly; RetroAchievements; Delta skins").
+one with ARM64 assembly; RetroAchievements; Delta skins; ROM patches").
 Follow the page's existing format.
 
 ### Awesome lists
 
 A pull request to a list that has an Android-emulator or GBA-emulator section, one line in the list's own format:
-`[DreamBoy](https://github.com/tengencode/DreamBoy) - Free, open-source Game Boy, Game Boy Color and GBA emulator for Android with RetroAchievements and Delta skins.`
+`[DreamBoy](https://github.com/tengencode/DreamBoy) - Free, open-source Game Boy, Game Boy Color and GBA emulator for Android with RetroAchievements, Delta skins and ROM patches.`
+
+### Release notes and a short post for 1.4.0 (the player kit)
+
+> **DreamBoy 1.4.0: patches, colour correction, turbo and screenshots**
+>
+> New for Game Boy, Game Boy Color and GBA games alike:
+>
+> - **Patches as games of their own:** put an `.ips`, `.ups` or `.bps` patch (or a `.zip` with one inside) in your
+>   games folder and it shows up as its own cartridge next to the original game, with its own saves, states, cheats
+>   and settings. The original file is never changed. A UPS or BPS patch finds its game by the game's checksum; an
+>   IPS patch by its name, or the app asks you once which game it is for. To play a patch from somewhere else, hold
+>   a game → Play with a patch.
+> - **Colour correction, on by default:** GBA and Game Boy Color games now show their colours as those consoles'
+>   own screens did, softer than the raw colours. To keep the old look, switch off Settings → Picture → Colour
+>   correction. Grey Game Boy games are not changed.
+> - **Screen filters:** a faint LCD grid or scanlines, under Settings → Picture → Screen filter. They show best with
+>   large pixels.
+> - **Turbo A and Turbo B:** hold one and the game gets A or B pressed 15 times a second (10 or 30 under Settings →
+>   Touch buttons → Turbo speed). Bind them to keys or gamepad buttons under Settings → Keyboard and controller (they
+>   start unbound), or switch on Settings → Touch buttons → Turbo buttons: they sit above A and B and can be moved in
+>   the layout editor. Imported Delta skins don't have them.
+> - **Screenshots:** pause the game and tap Screenshot. The picture is saved at four times the console's size, with
+>   the colour correction as set and no screen filter, to Pictures/DreamBoy, where your gallery finds it. On Android
+>   8 and 9 the app asks for storage permission the first time.
+>
+> Your saves, states and settings carry over; only the colours of GBA and Game Boy Color games look different until
+> you switch the correction off. Update by installing the new APK over the old one (or let Obtainium do it):
+> https://github.com/tengencode/DreamBoy/releases/latest
 
 ### Release notes and a short post for 1.1.0 (Game Boy and Game Boy Color)
 
