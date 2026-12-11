@@ -183,7 +183,7 @@ static nes_t *before_half_clock(int before) {
     wr(n, 0x4000, 0x00);
     wr(n, 0x4003, 0x08);
     wr(n, 0x4017, 0x00);
-    uint64_t clock = n->cycles + (n->cycles & 1 ? 4 : 3) + 14913;
+    uint64_t clock = n->cycles + (n->cycles & 1 ? 3 : 4) + 14913;
     while (n->cycles + 1 < clock - before) nes_tick(n);
     return n;
 }
@@ -322,7 +322,7 @@ static fc_log_t follow(nes_t *n, uint8_t v, int parity, long cycles) {
     while ((n->cycles + 1) % 2 != (uint64_t)parity) nes_tick(n);
     wr(n, 0x4017, v);
     uint64_t w = n->cycles;
-    log.delay = w & 1 ? 4 : 3; /* between two sound-chip cycles: 4 */
+    log.delay = w & 1 ? 3 : 4; /* written on a get (even) cycle: 4 */
     for (long k = 1; k <= cycles; k++) {
         uint8_t decay = c->env_decay, len = c->len;
         bool irq = n->cpu.irq & NES_IRQ_FRAME;
@@ -339,7 +339,7 @@ TEST(nes_apu_frame_4step) {
         nes_t *n = boot();
         fc_log_t l = follow(n, 0x00, parity, 29830 + 7470);
         long d = l.delay;
-        CHECK_EQ(d, parity ? 4 : 3);
+        CHECK_EQ(d, parity ? 3 : 4);
         CHECK_EQ(l.nq, 5);
         CHECK_EQ(l.q[0], d + 7457);
         CHECK_EQ(l.q[1], d + 14913);
@@ -502,5 +502,172 @@ TEST(nes_apu_power_on) {
     nes_debug_press_reset(n);
     CHECK_EQ(n->apu.fc, 7);    /* again with the reset button's sequence */
     CHECK_EQ(n->cpu.irq & NES_IRQ_FRAME, 0);
+    nes_destroy(n);
+}
+
+/* --- The sample channel (NESdev wiki: "APU DMC", "DMA") -------------------------------------------------------- */
+
+/* CPU steps (JMP $8000: three reads each) until cond holds; 0 if it never does within 100,000 steps. */
+#define RUN_UNTIL(n, cond)                                                                                          \
+    do {                                                                                                            \
+        long k_ = 0;                                                                                                \
+        while (!(cond) && k_ < 100000) nestu_step(n), k_++;                                                         \
+        CHECK(cond);                                                                                                \
+    } while (0)
+
+/* Ticks until the DMC's output level moves. */
+static long to_level_change(nes_t *n) {
+    uint8_t level = n->apu.dmc_level;
+    long k = 0;
+    while (n->apu.dmc_level == level && k < 100000) {
+        nes_tick(n);
+        k++;
+    }
+    return k;
+}
+
+TEST(nes_dmc_rates) {
+    static const uint16_t rates[16] = {428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54};
+    for (int r = 0; r < 16; r++) {
+        nes_t *n = boot();
+        wr(n, 0x4010, (uint8_t)r);
+        wr(n, 0x4011, 127);
+        wr(n, 0x4012, 0x01); /* $C040: zeros, so every bit takes the level down 2 */
+        wr(n, 0x4013, 0x00); /* one byte */
+        wr(n, 0x4015, 0x10);
+        RUN_UNTIL(n, !n->apu.dmc_silent); /* the byte is in the shift register: 8 clocks of bits */
+        to_level_change(n);
+        uint8_t before = n->apu.dmc_level;
+        CHECK_EQ(to_level_change(n), rates[r]);
+        CHECK_EQ(n->apu.dmc_level, before - 2);
+        nes_destroy(n);
+    }
+}
+
+TEST(nes_dmc_irq) {
+    nes_t *n = boot(); /* I is set after reset: the IRQ line is only watched */
+    wr(n, 0x4010, 0x8F);
+    wr(n, 0x4012, 0x01);
+    wr(n, 0x4013, 0x00);
+    wr(n, 0x4015, 0x10);
+    CHECK_EQ(nes_bus_read(n, 0x4015) & 0x10, 0x10); /* bytes left */
+    CHECK_EQ(n->cpu.irq & NES_IRQ_DMC, 0);
+    RUN_UNTIL(n, n->cpu.irq & NES_IRQ_DMC); /* the last byte read */
+    CHECK_EQ(nes_bus_read(n, 0x4015) & 0x90, 0x80);
+    CHECK_EQ(n->cpu.irq & NES_IRQ_DMC, NES_IRQ_DMC); /* a read keeps it */
+    wr(n, 0x4015, 0x00);
+    CHECK_EQ(n->cpu.irq & NES_IRQ_DMC, 0);
+
+    RUN_UNTIL(n, n->apu.dmc_full == false && n->apu.dmc_dma == false);
+    wr(n, 0x4015, 0x10);
+    RUN_UNTIL(n, n->cpu.irq & NES_IRQ_DMC);
+    wr(n, 0x4010, 0x0F); /* clearing the enable clears the flag */
+    CHECK_EQ(n->cpu.irq & NES_IRQ_DMC, 0);
+
+    wr(n, 0x4010, 0xCF); /* loop: never an IRQ */
+    wr(n, 0x4015, 0x10);
+    for (int i = 0; i < 3000; i++) nestu_step(n);
+    CHECK_EQ(n->cpu.irq & NES_IRQ_DMC, 0);
+    CHECK_EQ(nes_bus_read(n, 0x4015) & 0x10, 0x10);
+    nes_destroy(n);
+}
+
+TEST(nes_dmc_loop_and_wrap) {
+    nes_t *n = boot();
+    wr(n, 0x4010, 0x4F); /* loop, rate 15 */
+    wr(n, 0x4012, 0xFF); /* $FFC0 */
+    wr(n, 0x4013, 0x04); /* 65 bytes: $FFC0-$FFFF, then $8000 */
+    wr(n, 0x4015, 0x10);
+    RUN_UNTIL(n, n->apu.dmc_left == 1);
+    CHECK_EQ(n->apu.dmc_addr, 0x8000); /* after $FFFF */
+    CHECK_EQ(n->apu.dmc_buf, 0x91);    /* the byte at $FFFF */
+    RUN_UNTIL(n, n->apu.dmc_left != 1);
+    CHECK_EQ(n->apu.dmc_buf, 0x4C);    /* $8000: the JMP's opcode */
+    CHECK_EQ(n->apu.dmc_left, 65);     /* looped: started again */
+    CHECK_EQ(n->apu.dmc_addr, 0xFFC0);
+    nes_destroy(n);
+}
+
+TEST(nes_dmc_steals_cycles) {
+    nes_t *n = boot(); /* JMP $8000: every cycle a read, so no halt waits for a write */
+    wr(n, 0x4010, 0x0F);
+    wr(n, 0x4012, 0x01);
+    wr(n, 0x4013, 0x01); /* 17 bytes */
+    uint64_t start = n->cycles;
+    wr(n, 0x4015, 0x10);
+    long steps = 0;
+    while (n->apu.dmc_left || n->apu.dmc_dma) nestu_step(n), steps++;
+    /* the write's cycle, 3 per JMP, the first fetch 3 (it halts on a get cycle), the 16 others 4 (on a put) */
+    CHECK_EQ(n->cycles - start, 1 + 3 * steps + 3 + 16 * 4);
+
+    /* The halted cycles repeat the CPU's read: LDA $2007 read 3 more times, then the fetch, then the real read. */
+    nes_t *m = boot();
+    if (!((m->cycles + 4) & 1)) nestu_exec(m, (const uint8_t[]){0x24, 0x00}, 2); /* BIT $00: 3 cycles */
+    m->apu.dmc_left = 1;
+    m->apu.dmc_addr = 0xC040;
+    m->apu.dmc_dma = true;
+    m->apu.dmc_halt_at = m->cycles + 4; /* LDA's read of $2007, on a put cycle */
+    memcpy(&m->ram[0x700], (const uint8_t[]){0xAD, 0x07, 0x20}, 3); /* LDA $2007 */
+    nes_debug_set_reg(m, NES_REG_PC, 0x700);
+    uint16_t v = m->ppu.v;
+    nestu_log_on(m);
+    CHECK_EQ(nestu_step(m), 4 + 4);
+    m->debug_hook = NULL;
+    static const uint16_t want[8] = {0x700, 0x701, 0x702, 0x2007, 0x2007, 0x2007, 0xC040, 0x2007};
+    CHECK_EQ(nestu_logged, 8);
+    for (int i = 0; i < 8; i++) CHECK_EQ(nestu_log[i].addr, want[i]);
+    CHECK_EQ(m->ppu.v, (uint16_t)(v + 4)); /* each read of $2007 moved the address */
+    CHECK_EQ(m->apu.dmc_left, 0);
+    nes_destroy(m);
+    nes_destroy(n);
+}
+
+/* LDA $4016 with a fetch: the halted cycles read $4016 again, but the controller sees back-to-back reads as one, so it
+ * moves one button too far in all (dma_4016_read). */
+TEST(nes_dmc_4016_read) {
+    nes_t *n = boot();
+    nes_set_keys(n, NES_KEY_A | NES_KEY_SELECT);
+    wr(n, 0x4016, 1);
+    wr(n, 0x4016, 0);
+    if (!((n->cycles + 4) & 1)) nestu_exec(n, (const uint8_t[]){0x24, 0x00}, 2); /* BIT $00: 3 cycles */
+    n->apu.dmc_left = 1;
+    n->apu.dmc_addr = 0xC040;
+    n->apu.dmc_dma = true;
+    n->apu.dmc_halt_at = n->cycles + 4; /* LDA's read of $4016, on a put cycle */
+    CHECK_EQ(nestu_exec(n, (const uint8_t[]){0xAD, 0x16, 0x40}, 3), 4 + 4); /* LDA $4016 */
+    CHECK_EQ(nes_debug_reg(n, NES_REG_A) & 1, 0); /* B, not A */
+    CHECK_EQ(nes_bus_read(n, 0x4016) & 1, 1);     /* Select */
+    nes_destroy(n);
+}
+
+/* A fetch waiting for the bus while the sprite DMA runs takes its get cycle; the sprite DMA loses 2 cycles (the get
+ * and one to line up again), 1 when the fetch comes on its second-to-last put, 3 on its last. */
+TEST(nes_dmc_during_oam_dma) {
+    static const int puts[3] = {100, 254, 255}, extra[3] = {2, 1, 3};
+    for (int t = 0; t < 3; t++) {
+        nes_t *n = boot();
+        if ((n->cycles + 4) & 1) nestu_exec(n, (const uint8_t[]){0x24, 0x00}, 2); /* BIT $00: now 513 cycles */
+        uint64_t s = n->cycles;
+        n->apu.dmc_left = 1;
+        n->apu.dmc_addr = 0xC040;
+        n->apu.dmc_dma = true;
+        n->apu.dmc_halt_at = s + 7 + 2 * (uint64_t)puts[t]; /* the sprite DMA's put of byte puts[t] */
+        CHECK_EQ(nestu_exec(n, (const uint8_t[]){0x8D, 0x14, 0x40}, 3), 4 + 513 + extra[t]); /* STA $4014 */
+        CHECK_EQ(n->apu.dmc_left, 0);
+        CHECK(!n->apu.dmc_dma);
+        nes_destroy(n);
+    }
+}
+
+TEST(nes_dmc_direct_load) {
+    nes_t *n = boot();
+    wr(n, 0x4011, 0x45);
+    CHECK_EQ(n->apu.dmc_level, 0x45);
+    wr(n, 0x4011, 0xFF);
+    CHECK_EQ(n->apu.dmc_level, 0x7F); /* 7 bits */
+    n->apu.ch[2].step = 15;           /* the triangle at 0 */
+    CHECK(fabs(nes_apu_mix(n) - n->mix_tnd[127]) < 1e-6);
+    for (int i = 0; i < 2000; i++) nes_tick(n); /* silent: the output unit leaves the level alone */
+    CHECK_EQ(n->apu.dmc_level, 0x7F);
     nes_destroy(n);
 }

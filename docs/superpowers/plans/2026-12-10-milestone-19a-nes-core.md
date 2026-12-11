@@ -448,15 +448,15 @@ through `nes_bus_read` that halt the CPU (4 cycles usually; 3 or 2 when they fal
 NESdev wiki's "DMA" page says), and the repeated read of the register the CPU was reading ($2007, $4016) during the
 halt.
 
-- [ ] **Step 1: Failing tests:** `nes_dmc_rates` (each of the 16 rates: bits clocked per cycles), `nes_dmc_irq`
+- [x] **Step 1: Failing tests:** `nes_dmc_rates` (each of the 16 rates: bits clocked per cycles), `nes_dmc_irq`
   (end of sample with the IRQ bit; cleared by writing $4015 or clearing the bit), `nes_dmc_loop_and_wrap`,
   `nes_dmc_steals_cycles` (a loop of known length runs 4 cycles longer per sample byte read),
   `nes_dmc_during_oam_dma`, `nes_dmc_direct_load`.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests:** `apu_test` 7–8, `cpu_interrupts_v2` (all 5 singles; memtext) — the IRQ / NMI / BRK
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests:** `apu_test` 7–8, `cpu_interrupts_v2` (all 5 singles; memtext) — the IRQ / NMI / BRK
   timing with the frame counter and DMC. **Time-boxed:** `dmc_dma_during_read4` (each sub-ROM; record), `sprdma_and_dmc_dma`
   if the collection has it (record).
-- [ ] **Step 6:** Commit `nes: the sample channel and its memory reads`.
+- [x] **Step 6:** Commit `nes: the sample channel and its memory reads`.
 
 ### Task 9: The simple cartridge chips — MMC1, UxROM, CNROM, AxROM, 11, 30, 34, 66, 71
 

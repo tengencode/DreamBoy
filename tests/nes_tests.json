@@ -71,5 +71,19 @@
   {"name": "blargg_apu_08_irq_timing", "rom": "blargg_apu_2005.07.30/08.irq_timing.nes", "mode": "hash", "frames": 300, "hash": "4d801ed71f411503"},
   {"name": "blargg_apu_09_reset_timing", "rom": "blargg_apu_2005.07.30/09.reset_timing.nes", "mode": "hash", "frames": 300, "hash": "4d801ed71f411503"},
   {"name": "blargg_apu_10_len_halt_timing", "rom": "blargg_apu_2005.07.30/10.len_halt_timing.nes", "mode": "hash", "frames": 300, "hash": "4d801ed71f411503"},
-  {"name": "blargg_apu_11_len_reload_timing", "rom": "blargg_apu_2005.07.30/11.len_reload_timing.nes", "mode": "hash", "frames": 300, "hash": "4d801ed71f411503"}
+  {"name": "blargg_apu_11_len_reload_timing", "rom": "blargg_apu_2005.07.30/11.len_reload_timing.nes", "mode": "hash", "frames": 300, "hash": "4d801ed71f411503"},
+  {"name": "apu_test_7_dmc_basics", "rom": "apu_test/rom_singles/7-dmc_basics.nes", "mode": "memtext"},
+  {"name": "apu_test_8_dmc_rates", "rom": "apu_test/rom_singles/8-dmc_rates.nes", "mode": "memtext"},
+  {"name": "cpu_interrupts_v2_1_cli_latency", "rom": "cpu_interrupts_v2/rom_singles/1-cli_latency.nes", "mode": "memtext"},
+  {"name": "cpu_interrupts_v2_2_nmi_and_brk", "rom": "cpu_interrupts_v2/rom_singles/2-nmi_and_brk.nes", "mode": "memtext"},
+  {"name": "cpu_interrupts_v2_3_nmi_and_irq", "rom": "cpu_interrupts_v2/rom_singles/3-nmi_and_irq.nes", "mode": "memtext"},
+  {"name": "cpu_interrupts_v2_4_irq_and_dma", "rom": "cpu_interrupts_v2/rom_singles/4-irq_and_dma.nes", "mode": "memtext"},
+  {"name": "cpu_interrupts_v2_5_branch_delays_irq", "rom": "cpu_interrupts_v2/rom_singles/5-branch_delays_irq.nes", "mode": "memtext"},
+  {"name": "dmc_dma_during_read4_dma_2007_read", "rom": "dmc_dma_during_read4/dma_2007_read.nes", "mode": "hash", "frames": 300, "hash": "73281afc1bef9f01"},
+  {"name": "dmc_dma_during_read4_dma_2007_write", "rom": "dmc_dma_during_read4/dma_2007_write.nes", "mode": "hash", "frames": 300, "hash": "17c8ab233659466f"},
+  {"name": "dmc_dma_during_read4_dma_4016_read", "rom": "dmc_dma_during_read4/dma_4016_read.nes", "mode": "hash", "frames": 300, "hash": "38a21cc612f9289f"},
+  {"name": "dmc_dma_during_read4_double_2007_read", "rom": "dmc_dma_during_read4/double_2007_read.nes", "mode": "hash", "frames": 300, "hash": "082bdb5be2e6abe1"},
+  {"name": "dmc_dma_during_read4_read_write_2007", "rom": "dmc_dma_during_read4/read_write_2007.nes", "mode": "hash", "frames": 300, "hash": "aa4253318c7c0d23"},
+  {"name": "sprdma_and_dmc_dma", "rom": "sprdma_and_dmc_dma/sprdma_and_dmc_dma.nes", "mode": "hash", "frames": 300, "hash": "fb1fe9a20cadef15"},
+  {"name": "sprdma_and_dmc_dma_512", "rom": "sprdma_and_dmc_dma/sprdma_and_dmc_dma_512.nes", "mode": "hash", "frames": 300, "hash": "c0904879287ec2a1"}
 ]}

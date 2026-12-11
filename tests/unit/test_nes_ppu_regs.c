@@ -135,6 +135,12 @@ TEST(nes_ppu_scroll_regs) {
     nes_destroy(n);
 }
 
+/* A $2007 read with a cycle before it, as a program's reads have (back-to-back reads behave apart). */
+static uint8_t data_read(nes_t *n) {
+    nes_tick(n);
+    return nes_bus_read(n, 0x2007);
+}
+
 TEST(nes_ppu_data) {
     nes_t *n = boot();
     set_addr(n, 0x2000);
@@ -142,9 +148,9 @@ TEST(nes_ppu_data) {
     nes_bus_write(n, 0x2007, 0x22);
     CHECK_EQ(n->ppu.v, 0x2002);
     set_addr(n, 0x2000);
-    nes_bus_read(n, 0x2007); /* the old buffer */
-    CHECK_EQ(nes_bus_read(n, 0x2007), 0x11);
-    CHECK_EQ(nes_bus_read(n, 0x2007), 0x22);
+    data_read(n); /* the old buffer */
+    CHECK_EQ(data_read(n), 0x11);
+    CHECK_EQ(data_read(n), 0x22);
 
     nes_bus_write(n, 0x2000, 0x04); /* +32 */
     set_addr(n, 0x2100);
@@ -186,6 +192,23 @@ TEST(nes_ppu_data) {
     nes_destroy(n);
 }
 
+/* $2007 read on two cycles in a row (LDA $20F7,X with X = $10: the dummy read at $2007, then $2107): the second
+ * still gets the buffer from before the first, whose refill lands later; both move the address and refill
+ * (blargg's double_2007_read, one of its outcomes). */
+TEST(nes_ppu_data_back_to_back) {
+    nes_t *n = boot();
+    set_addr(n, 0x2000);
+    for (int i = 1; i <= 7; i++) nes_bus_write(n, 0x2007, (uint8_t)(i * 0x11));
+    set_addr(n, 0x2001);
+    data_read(n); /* the buffer: $22 */
+    nes_debug_set_reg(n, NES_REG_X, 0x10);
+    nestu_exec(n, (const uint8_t[]){0xBD, 0xF7, 0x20}, 3); /* LDA $20F7,X */
+    CHECK_EQ(nes_debug_reg(n, NES_REG_A), 0x22);
+    CHECK_EQ(n->ppu.v, 0x2004);
+    CHECK_EQ(data_read(n), 0x44);
+    nes_destroy(n);
+}
+
 TEST(nes_ppu_nametable_mirroring) {
     nes_t *h = boot_rom(8, 0x00); /* horizontal: $2000 = $2400, $2800 = $2C00 */
     poke(h, 0x2000, 0xA1);
@@ -222,8 +245,8 @@ TEST(nes_ppu_chr) {
     poke(rom, 0x0400, 0x99);
     CHECK_EQ(nes_debug_ppu_peek(rom, 0x0400), 1);
     set_addr(rom, 0x1C00);
-    nes_bus_read(rom, 0x2007);
-    CHECK_EQ(nes_bus_read(rom, 0x2007), 7); /* through the read buffer */
+    data_read(rom);
+    CHECK_EQ(data_read(rom), 7); /* through the read buffer */
     nes_destroy(rom);
 
     nes_t *ram = boot_rom(0, 0); /* CHR-RAM */

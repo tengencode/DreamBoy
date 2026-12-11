@@ -137,16 +137,20 @@ uint8_t nes_ppu_read(nes_t *n, uint16_t addr) {
         else
             v = p->oam[p->oam_addr];
         return drive(n, v, 0xFF);
-    case 7:
+    case 7: {
+        uint8_t old = p->buffer;
         if ((p->v & 0x3FFF) >= 0x3F00) {
             v = drive(n, nes_ppu_peek(n, p->v), 0x3F); /* the palette at once, 6 bits */
             p->buffer = nes_ppu_peek(n, (uint16_t)(p->v - 0x1000)); /* the nametable byte under it */
         } else {
-            v = drive(n, p->buffer, 0xFF);
+            v = drive(n, n->cycles == p->read_at + 1 ? p->buffer_old : p->buffer, 0xFF); /* double_2007_read */
             p->buffer = nes_ppu_peek(n, p->v);
         }
+        p->buffer_old = old;
+        p->read_at = n->cycles;
         data_step(n);
         return v;
+    }
     default:
         return latch(n); /* write-only */
     }

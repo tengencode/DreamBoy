@@ -63,6 +63,8 @@ typedef struct {
     bool w;               /* the $2005 / $2006 write toggle */
     uint8_t ctrl, mask, status, oam_addr;
     uint8_t buffer;       /* the $2007 read buffer */
+    uint8_t buffer_old;   /* the buffer before the last $2007 read's refill, and that read's CPU cycle: a read */
+    uint64_t read_at;     /* on the next cycle still gets it (the refill lands later) */
     uint8_t latch;        /* the registers' open bus; each bit decays to 0 when not driven for about 600 ms */
     uint64_t latch_at[8]; /* the CPU cycle each bit was last driven */
     uint16_t line, dot;   /* the next dot */
@@ -116,8 +118,16 @@ typedef struct {
 
 typedef struct {
     nes_apu_ch_t ch[4];   /* pulse 1, pulse 2, triangle, noise */
-    uint8_t dmc[4];       /* $4010-$4013 as written (the channel plays in Task 8) */
-    bool dmc_on;          /* $4015 bit 4 */
+    uint8_t dmc[4];       /* $4010-$4013 as written */
+    uint16_t dmc_timer;   /* CPU cycles to the output unit's next clock */
+    uint8_t dmc_level;    /* the 7-bit output */
+    uint8_t dmc_shift, dmc_bits; /* the output unit's shift register and the bits left in it (8 per byte) */
+    bool dmc_silent;      /* this byte's 8 clocks leave the level alone (the buffer was empty when it began) */
+    uint8_t dmc_buf;      /* the sample buffer */
+    bool dmc_full;
+    uint16_t dmc_addr, dmc_left; /* the memory reader: the next address and the bytes left */
+    bool dmc_dma;         /* a fetch is waiting for the bus: the CPU halts at its first read from dmc_halt_at on */
+    uint64_t dmc_halt_at; /* a CPU cycle number (n->cycles once that cycle has ticked) */
     uint8_t fc_value;     /* the last $4017 write */
     uint8_t fc_delay;     /* CPU cycles until that write resets the frame counter (0: none waiting) */
     uint16_t fc;          /* CPU cycles since the frame counter was last reset */
@@ -182,6 +192,7 @@ void nes_apu_half(nes_t *n);              /* length counters and sweeps */
 uint8_t nes_apu_level(const nes_t *n, int ch); /* a channel's output now, 0-15 */
 float nes_apu_mix(const nes_t *n);           /* the mixer's output now, 0-1 */
 float nes_apu_filter(nes_apu_t *a, float x);   /* the output filters, one CPU cycle */
+void nes_apu_dmc_fill(nes_t *n, uint8_t v);    /* the DMA's fetch of the sample byte at apu.dmc_addr */
 
 nes_err_t nes_cart_load(nes_t *n, const uint8_t *rom, size_t size);
 void nes_cart_free(nes_t *n);

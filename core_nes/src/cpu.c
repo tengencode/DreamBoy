@@ -11,7 +11,11 @@ enum { FC = NES_FLAG_C, FZ = NES_FLAG_Z, FI = NES_FLAG_I, FB = NES_FLAG_B, FU = 
        FN = NES_FLAG_N };
 enum { INT_HW, INT_BRK, INT_RESET };
 
+static void dma(nes_t *n, uint16_t addr);
+
+/* A read cycle: where a waiting sample fetch halts the CPU (writes cannot be halted). */
 static uint8_t rd(nes_t *n, uint16_t addr) {
+    if (n->apu.dmc_dma && n->cycles + 1 >= n->apu.dmc_halt_at) dma(n, addr);
     return nes_bus_read(n, addr);
 }
 
@@ -326,15 +330,41 @@ static void execute(nes_t *n, uint8_t op) {
     }
 }
 
-/* $4014 (NESdev wiki, "PPU OAM"): one cycle waiting, one more to line up when it starts on an odd cycle, then 256
- * reads from page XX, each written to $2004: 513 or 514 cycles. The interrupt poll of the instruction before stands.
- * shortcut: the halted cycles only tick (no repeated read), until a test needs their reads. */
-static void oam_dma(nes_t *n) {
+/* The two DMAs (NESdev wiki, "DMA") while the CPU is halted on a read of addr, which it repeats on every cycle they
+ * leave idle. Reads (gets) come on even cycles, writes (puts) on odd ones. The sprite DMA ($4014): a halt cycle, one
+ * more to line up on a get, then 256 get / put pairs to $2004: 513 or 514 cycles. The sample fetch: its halt, a dummy
+ * cycle, then the next get, which it takes before the sprite DMA (that then lines up again). Their idle cycles
+ * overlap. The interrupt poll of the instruction before stands. */
+static void dma(nes_t *n, uint16_t addr) {
+    nes_apu_t *a = &n->apu;
+    bool oam = n->dma_pending, started = false, have = false;
+    int i = 0, dmc = -1, idle = 0; /* the sprite byte; cycles since the sample fetch halted (-1: not halted) */
+    uint8_t v = 0;
     n->dma_pending = false;
-    bool odd = n->cycles & 1;
-    nes_tick(n);
-    if (odd) nes_tick(n);
-    for (int i = 0; i < 256; i++) nes_bus_write(n, 0x2004, nes_bus_read(n, (uint16_t)(n->dma_page << 8 | i)));
+    for (;;) {
+        if (dmc < 0 && a->dmc_dma && n->cycles + 1 >= a->dmc_halt_at) dmc = 0;
+        if (!oam && dmc < 0) return;
+        bool get = !((n->cycles + 1) & 1);
+        if (dmc >= 2 && get) {
+            nes_apu_dmc_fill(n, nes_bus_read(n, a->dmc_addr));
+            dmc = -1;
+            continue;
+        }
+        if (oam && started && get && !have) {
+            v = nes_bus_read(n, (uint16_t)(n->dma_page << 8 | i));
+            have = true;
+        } else if (oam && have && !get) {
+            nes_bus_write(n, 0x2004, v);
+            have = false;
+            oam = ++i < 256;
+        } else if (idle++ && (addr == 0x4016 || addr == 0x4017)) {
+            nes_tick(n); /* the controllers see back-to-back reads as one (NES-001): no more clocks */
+        } else {
+            nes_bus_read(n, addr);
+        }
+        started = true;
+        if (dmc >= 0) dmc++;
+    }
 }
 
 /* --- The outside ----------------------------------------------------------------------------------------------- */
@@ -348,7 +378,7 @@ void nes_cpu_step(nes_t *n) {
     if (c->take_int) interrupt(n, INT_HW);
     else execute(n, fetch(n));
     c->take_int = c->poll;
-    if (n->dma_pending) oam_dma(n);
+    if (n->dma_pending) dma(n, c->pc); /* the next cycle reads at PC (an opcode or an interrupt's dummy read) */
 }
 
 void nes_cpu_reset(nes_t *n) {

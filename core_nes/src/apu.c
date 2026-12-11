@@ -1,8 +1,8 @@
 /* The sound chip (NESdev wiki: "APU" and its pages for each part): two pulses, the triangle, the noise, the frame
  * counter and its IRQ, the non-linear mixer, the console's output filters, and the box average down to 32,768 Hz.
  * Everything runs once a CPU cycle (nes_apu_cycle from nes_tick); timers count CPU cycles, so a pulse's period is
- * (t + 1) x 2 of them. The sample channel (DMC) keeps its register writes; it plays from Task 8.
- * shortcut: NTSC's noise table and frame-counter steps only, until Task 11 adds PAL's. */
+ * (t + 1) x 2 of them. The sample channel (DMC) asks the CPU for its bytes (nes_apu_dmc_fill; cpu.c's DMA).
+ * shortcut: NTSC's noise, DMC rate and frame-counter tables only, until Task 11 adds PAL's. */
 #include <math.h>
 #include <string.h>
 
@@ -12,6 +12,7 @@ static const uint8_t length_table[32] = {10, 254, 20, 2,  40, 4,  80, 6,  160, 8
                                          12, 16,  24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30};
 static const uint8_t duty_table[4] = {0x80, 0xC0, 0xF0, 0x3F}; /* bit s: the output at sequencer step s */
 static const uint16_t noise_table[16] = {4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068};
+static const uint16_t dmc_rates[16] = {428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54};
 
 /* The frame counter's steps, in CPU cycles after its reset ("APU Frame Counter"). */
 #define TWO_PI 6.283185307179586
@@ -30,6 +31,9 @@ void nes_apu_reset(nes_t *n, bool power) {
     if (power) {
         memset(a, 0, sizeof *a);
         a->ch[3].lfsr = 1;
+        a->dmc_bits = 8;
+        a->dmc_silent = true;
+        a->dmc_timer = dmc_rates[0] - 1;
         /* first-order filters at the CPU rate: RC / (RC + dt) for the high-passes, dt / (RC + dt) for the low-pass */
         double dt = 1.0 / nes_regions[n->run_timing].cpu_hz, rc90 = 1 / (TWO_PI * 90), rc440 = 1 / (TWO_PI * 440),
                rc14k = 1 / (TWO_PI * 14000);
@@ -71,7 +75,7 @@ uint8_t nes_apu_level(const nes_t *n, int ch) {
 
 float nes_apu_mix(const nes_t *n) {
     int p = nes_apu_level(n, 0) + nes_apu_level(n, 1);
-    return n->mix_pulse[p] + n->mix_tnd[3 * nes_apu_level(n, 2) + 2 * nes_apu_level(n, 3)];
+    return n->mix_pulse[p] + n->mix_tnd[3 * nes_apu_level(n, 2) + 2 * nes_apu_level(n, 3) + n->apu.dmc_level];
 }
 
 static void timers(nes_apu_t *a) {
@@ -133,6 +137,57 @@ void nes_apu_half(nes_t *n) {
             c->sweep_div--;
         }
     }
+}
+
+/* --- The sample channel (NESdev wiki: "APU DMC", "DMA") -------------------------------------------------------- */
+
+/* The memory reader wants a byte when the buffer is empty and the sample is not over; the CPU halts for it at its
+ * first read from cycle `at` on. */
+static void dmc_want(nes_apu_t *a, uint64_t at) {
+    if (a->dmc_full || !a->dmc_left || a->dmc_dma) return;
+    a->dmc_dma = true;
+    a->dmc_halt_at = at;
+}
+
+static void dmc_restart(nes_apu_t *a) {
+    a->dmc_addr = (uint16_t)(0xC000 | a->dmc[2] << 6);
+    a->dmc_left = (uint16_t)(a->dmc[3] * 16 + 1);
+}
+
+void nes_apu_dmc_fill(nes_t *n, uint8_t v) {
+    nes_apu_t *a = &n->apu;
+    a->dmc_dma = false;
+    a->dmc_buf = v;
+    a->dmc_full = true;
+    a->dmc_addr = a->dmc_addr == 0xFFFF ? 0x8000 : (uint16_t)(a->dmc_addr + 1);
+    if (--a->dmc_left) return;
+    if (a->dmc[0] & 0x40) dmc_restart(a);
+    else if (a->dmc[0] & 0x80) nes_cpu_set_irq(n, NES_IRQ_DMC, 1);
+}
+
+/* The output unit: one bit a clock, the level up or down 2 within 0-127; a new byte from the buffer every 8. */
+static void dmc_clock(nes_t *n) {
+    nes_apu_t *a = &n->apu;
+    if (a->dmc_timer) {
+        a->dmc_timer--;
+        return;
+    }
+    a->dmc_timer = (uint16_t)(dmc_rates[a->dmc[0] & 15] - 1);
+    if (!a->dmc_silent) {
+        if (a->dmc_shift & 1) {
+            if (a->dmc_level <= 125) a->dmc_level += 2;
+        } else if (a->dmc_level >= 2) {
+            a->dmc_level -= 2;
+        }
+    }
+    a->dmc_shift >>= 1;
+    if (--a->dmc_bits) return;
+    a->dmc_bits = 8;
+    a->dmc_silent = !a->dmc_full;
+    if (!a->dmc_full) return;
+    a->dmc_shift = a->dmc_buf;
+    a->dmc_full = false;
+    dmc_want(a, n->cycles + 1 + (n->cycles & 1)); /* a refill halts on a put (odd) cycle */
 }
 
 /* --- The frame counter ----------------------------------------------------------------------------------------- */
@@ -202,6 +257,7 @@ void nes_apu_cycle(nes_t *n) {
         c->len_new = 0;
     }
     timers(a);
+    dmc_clock(n);
     a->box += nes_apu_filter(a, nes_apu_mix(n));
     a->box_n++;
     a->box_acc += NES_AUDIO_RATE;
@@ -233,6 +289,7 @@ uint8_t nes_apu_read(nes_t *n) {
     uint8_t v = n->open_bus & 0x20;
     for (int i = 0; i < 4; i++)
         if (n->apu.ch[i].len) v |= (uint8_t)(1 << i);
+    if (n->apu.dmc_left) v |= 0x10;
     if (n->cpu.irq & NES_IRQ_FRAME) v |= 0x40;
     if (n->cpu.irq & NES_IRQ_DMC) v |= 0x80;
     nes_cpu_set_irq(n, NES_IRQ_FRAME, 0);
@@ -244,6 +301,8 @@ void nes_apu_write(nes_t *n, uint16_t addr, uint8_t v) {
     nes_apu_t *a = &n->apu;
     if (addr >= 0x4010 && addr <= 0x4013) {
         a->dmc[addr & 3] = v;
+        if (addr == 0x4010 && !(v & 0x80)) nes_cpu_set_irq(n, NES_IRQ_DMC, 0);
+        if (addr == 0x4011) a->dmc_level = v & 0x7F;
         return;
     }
     if (addr == 0x4015) {
@@ -251,12 +310,19 @@ void nes_apu_write(nes_t *n, uint16_t addr, uint8_t v) {
             a->ch[i].on = v >> i & 1;
             if (!a->ch[i].on) a->ch[i].len = a->ch[i].len_new = 0;
         }
-        a->dmc_on = v & 0x10;
+        nes_cpu_set_irq(n, NES_IRQ_DMC, 0);
+        if (!(v & 0x10)) {
+            a->dmc_left = 0;
+            a->dmc_dma = false;
+        } else {
+            if (!a->dmc_left) dmc_restart(a);
+            dmc_want(a, n->cycles + 3 + ((n->cycles + 3) & 1)); /* a first fetch halts on a get (even) cycle, 3-4 on */
+        }
         return;
     }
     if (addr == 0x4017) {
         a->fc_value = v;
-        a->fc_delay = n->cycles & 1 ? 4 : 3; /* between two sound-chip cycles it waits one more */
+        a->fc_delay = n->cycles & 1 ? 3 : 4; /* written on a get (even) cycle it waits one more (cpu_interrupts_v2 4) */
         if (v & 0x40) nes_cpu_set_irq(n, NES_IRQ_FRAME, 0);
         return;
     }
