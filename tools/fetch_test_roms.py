@@ -9,12 +9,18 @@
   retrio/gb-test-roms collection), the mooneye test suite's prebuilt package, dmg-acid2 and cgb-acid2 with their
   reference pictures. Every one is checked against a pinned SHA-256.
 - NES test ROMs (milestone 19), in tests/roms/nes/: a pinned commit of the christopherpow/nes-test-roms collection
-  (blargg's ROMs, nestest and its log, and more), checked against a pinned SHA-256.
+  (blargg's ROMs, nestest and its log, and more), checked against a pinned SHA-256; and Holy Mapperel (tepples'
+  mapper test, zlib licence) in tests/roms/nes/holy_mapperel/, its pinned release .7z unpacked with bsdtar (Windows'
+  own tar.exe; elsewhere install bsdtar / libarchive-tools).
 Files that are already present with the right size are not downloaded again.
 """
 import hashlib
 import io
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -135,6 +141,9 @@ GB_ACID = {  # local name in tests/roms/gb/acid/: (URL, size in bytes, SHA-256)
 NES_COMMIT = "95d8f621ae55cee0d09b91519a8989ae0e64753b"  # github.com/christopherpow/nes-test-roms, 2022-03-02
 NES_FILES = 291  # the .nes files in it, and other/nestest.log
 NES_SHA256 = "7fc63ca528878f99012745f3109e6b95b7c08f00066677cac234103211641a81"  # of the sorted "<path> <sha256 of the file>" lines of those files
+HOLY_MAPPEREL_URL = "https://github.com/pinobatch/holy-mapperel/releases/download/v0.02/holy-mapperel-bin-0.02.7z"
+HOLY_MAPPEREL_SHA256 = "70f85671e21f293599baebb662faeb06a4c04e9c9ceb283d96d4197f09e4ce7a"  # the .7z, 17,964 bytes; downloaded twice 2026-12-12
+HOLY_MAPPEREL_ROMS = 40  # testroms/*.nes in it
 
 
 # Homebrew Game Boy / Game Boy Color games for the game check and the speed scenes (milestone 17), downloaded with
@@ -299,6 +308,37 @@ def fetch_nes():
     print(f"nes: {len(files)} files")
 
 
+def bsdtar():
+    # Only libarchive's tar reads .7z: Windows ships it as System32\tar.exe (Git Bash's tar is GNU tar).
+    windows = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32" / "tar.exe"
+    return str(windows) if windows.exists() else shutil.which("bsdtar") or "tar"
+
+
+def fetch_holy_mapperel():
+    out_dir = ROOT / "nes" / "holy_mapperel"
+    if (out_dir / ".complete").exists():
+        return
+    data = fetch(HOLY_MAPPEREL_URL)
+    check_pin("holy-mapperel-bin-0.02.7z", hashlib.sha256(data).hexdigest(), HOLY_MAPPEREL_SHA256)
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / "hm.7z"
+        archive.write_bytes(data)
+        unpacked = Path(tmp) / "out"
+        unpacked.mkdir()
+        try:
+            subprocess.run([bsdtar(), "-xf", str(archive), "-C", str(unpacked)], check=True)
+        except (OSError, subprocess.CalledProcessError) as e:
+            sys.exit(f"Holy Mapperel: could not unpack the .7z ({e}); it needs bsdtar (libarchive)")
+        roms = sorted((unpacked / "testroms").glob("*.nes"))
+        if len(roms) != HOLY_MAPPEREL_ROMS:
+            sys.exit(f"Holy Mapperel: expected {HOLY_MAPPEREL_ROMS} ROMs, found {len(roms)}")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for rom in roms:
+            shutil.copyfile(rom, out_dir / rom.name)
+    (out_dir / ".complete").write_text(HOLY_MAPPEREL_SHA256)
+    print(f"nes/holy_mapperel: {len(roms)} ROMs")
+
+
 def fetch_gb_mooneye():
     out_dir = ROOT / "gb" / "mooneye"
     if (out_dir / ".complete").exists():
@@ -341,6 +381,7 @@ def main():
     fetch_gb_blargg()
     fetch_gb_mooneye()
     fetch_nes()
+    fetch_holy_mapperel()
     fetch_jsmolka()
     fetch_mgba_suite()
     fetch_homebrew()

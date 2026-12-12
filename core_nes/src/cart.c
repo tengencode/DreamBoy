@@ -86,6 +86,10 @@ nes_err_t nes_cart_load(nes_t *n, const uint8_t *rom, size_t size) {
         prg + chr > size - start)
         return NES_ERR_ROM;
     if (!supported(c.mapper)) return NES_ERR_UNSUPPORTED_CART;
+    if (c.mapper == 30) { /* UNROM 512: flags 6 bit 3 without bit 0 is one screen, picked by the chip */
+        if ((h[6] & 0x09) == 0x08) c.mirroring = MIRROR_SINGLE0;
+        if (!c.nes2) c.chr_ram_size = 0x8000; /* iNES: 32 KiB CHR-RAM */
+    }
     c.prg_size = (uint32_t)prg;
     c.chr_size = (uint32_t)chr;
     /* RAM the CPU or the picture chip sees through 8 KiB windows is at least 8 KiB, so no window reads past it. */
@@ -115,22 +119,16 @@ nes_err_t nes_cart_load(nes_t *n, const uint8_t *rom, size_t size) {
     return NES_OK;
 }
 
-void nes_cart_reset(nes_t *n) {
-    for (uint32_t i = 0; i < 4; i++) n->prg_map[i] = (i * 0x2000) % n->info.prg_size; /* NROM-128 mirrors */
-    uint32_t chr = n->info.chr_size ? n->info.chr_size : n->info.chr_ram_size;
-    for (uint32_t i = 0; i < 8; i++) n->chr_map[i] = (i * 0x400) % chr;
-    n->mirroring = n->info.mirroring;
-}
-
 uint8_t nes_cart_read(const nes_t *n, uint16_t addr, uint8_t open_bus) {
     if (!n->info.prg) return open_bus; /* no game loaded */
     if (addr >= 0x8000) return n->info.prg[n->prg_map[addr >> 13 & 3] + (addr & 0x1FFF)];
-    if (addr >= 0x6000 && n->prg_ram) return n->prg_ram[addr & 0x1FFF];
+    if (addr >= 0x6000 && n->prg_ram && n->ram_on) return n->prg_ram[n->ram_map + (addr & 0x1FFF)];
     return open_bus;
 }
 
 void nes_cart_write(nes_t *n, uint16_t addr, uint8_t v) {
-    if (addr >= 0x6000 && addr < 0x8000 && n->prg_ram) n->prg_ram[addr & 0x1FFF] = v;
+    if (addr >= 0x6000 && addr < 0x8000 && n->prg_ram && n->ram_on) n->prg_ram[n->ram_map + (addr & 0x1FFF)] = v;
+    nes_mapper_write(n, addr, v);
 }
 
 uint8_t nes_cart_chr_read(const nes_t *n, uint16_t addr) {

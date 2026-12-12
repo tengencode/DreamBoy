@@ -140,6 +140,13 @@ typedef struct {
     uint32_t read, count;
 } nes_apu_t;
 
+/* The cartridge chip's registers as written (mappers.c); nes_mapper_update rebuilds the banks from them. */
+typedef struct {
+    uint8_t reg[4]; /* MMC1: control, CHR 0, CHR 1, PRG; NINA-001: $7FFD-$7FFF; 71: PRG, mirroring; others: reg[0] */
+    uint8_t shift, shift_n; /* MMC1's serial port: the bits so far (bit 0 first) and how many */
+    uint64_t last_write;  /* MMC1: the CPU cycle of the last write to $8000-$FFFF */
+} nes_mapper_t;
+
 struct nes {
     cart_info_t info;
     nes_timing_t timing;
@@ -150,6 +157,9 @@ struct nes {
     uint32_t prg_map[4];   /* where the 8 KiB windows at $8000, $A000, $C000, $E000 start in info.prg */
     uint32_t chr_map[8];   /* where the 1 KiB windows of the picture chip's $0000-$1FFF start in CHR-ROM / RAM */
     mirror_t mirroring;    /* the nametables' mirroring now (a cartridge chip may change it) */
+    uint32_t ram_map;      /* where the 8 KiB window at $6000 starts in prg_ram */
+    bool ram_on;           /* PRG-RAM answers at $6000-$7FFF (MMC1 can switch it off: open bus) */
+    nes_mapper_t mapper;
     nes_timing_t run_timing; /* the TV system the machine was powered on with (nes_timing applies at the next reset) */
     nes_cpu_t cpu;
     nes_ppu_t ppu;
@@ -196,10 +206,13 @@ void nes_apu_dmc_fill(nes_t *n, uint8_t v);    /* the DMA's fetch of the sample 
 
 nes_err_t nes_cart_load(nes_t *n, const uint8_t *rom, size_t size);
 void nes_cart_free(nes_t *n);
-void nes_cart_reset(nes_t *n);
 uint8_t nes_cart_read(const nes_t *n, uint16_t addr, uint8_t open_bus); /* $4020-$FFFF; nothing there: open_bus */
 void nes_cart_write(nes_t *n, uint16_t addr, uint8_t v);
 uint8_t nes_cart_chr_read(const nes_t *n, uint16_t addr); /* the picture chip's $0000-$1FFF */
 void nes_cart_chr_write(nes_t *n, uint16_t addr, uint8_t v); /* CHR-RAM only */
+
+void nes_mapper_reset(nes_t *n);  /* power-on registers, then nes_mapper_update */
+void nes_mapper_update(nes_t *n); /* banks, PRG-RAM window, mirroring from the registers (also after a state load) */
+void nes_mapper_write(nes_t *n, uint16_t addr, uint8_t v); /* CPU writes to $4020-$FFFF */
 
 #endif

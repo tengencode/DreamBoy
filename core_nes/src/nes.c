@@ -34,7 +34,7 @@ void nes_reset(nes_t *n) {
     n->cycles = 0;
     n->run_timing = n->timing;
     n->dma_pending = false;
-    nes_cart_reset(n);
+    nes_mapper_reset(n);
     nes_ppu_reset(n, true);
     nes_apu_reset(n, true);
     memset(&n->cpu, 0, sizeof n->cpu);

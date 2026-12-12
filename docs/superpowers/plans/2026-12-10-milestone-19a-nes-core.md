@@ -468,7 +468,7 @@ halt.
 (rebuilt from the registers by `nes_mapper_update(nes_t*)` — also after a state load), the mirroring as four
 nametable page numbers (four-screen uses 2 extra KiB, allocated at load).
 
-- [ ] **Step 1: Failing tests** — ROMs from `nestu_rom`, each bank's first byte = its number:
+- [x] **Step 1: Failing tests** — ROMs from `nestu_rom`, each bank's first byte = its number:
   - `nes_mmc1_*`: the 5-write serial register (bit 7 resets it and sets PRG mode 3); a write on the cycle right after
     another write is ignored (the read-modify-write case: `INC $8000` sets one bit, not two); control: mirroring (one
     screen low / high, vertical, horizontal), PRG modes 0/1 (32 KiB), 2 (first fixed), 3 (last fixed), CHR 8 KiB / two
@@ -484,14 +484,14 @@ nametable page numbers (four-screen uses 2 extra KiB, allocated at load).
   - Bus conflicts are not emulated (homebrew writes matching values); note it if Holy Mapperel reports one.
   - `nes_mapper_banks_wrap` (Review Focus 2): for each mapper, every register written with 0xFF and 0x00 on the
     smallest ROM it allows; read all of $6000–$FFFF and PPU $0000–$3FFF — no sanitizer error, bank numbers wrap.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests.** Fetch Holy Mapperel (tepples' mapper test, free licence; its release ROMs — one per
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests.** Fetch Holy Mapperel (tepples' mapper test, free licence; its release ROMs — one per
   mapper and board configuration — from the author's GitHub or the NESdev wiki link, pinned). Run every ROM for a
   mapper of this task, screenshot, read its results screen by eye, fix until all show pass, lock each hash
   (`nes_tests.json`, mode `hash`). Mappers with no Holy Mapperel ROM (likely 11, 30, 71) are covered by the unit tests
   and a homebrew game in Task 15 — record which. Also `instr_test-v5/all_instrs.nes` and `official_only.nes` (MMC1,
   memtext) and the `instr_misc` / `cpu_exec_space` ROMs if the collection has them.
-- [ ] **Step 6:** Commit `nes: cartridge chips MMC1, UxROM, CNROM, AxROM, 11, 30, 34, 66, 71`.
+- [x] **Step 6:** Commit `nes: cartridge chips MMC1, UxROM, CNROM, AxROM, 11, 30, 34, 66, 71`.
 
 ### Task 10: MMC3 and its line counter
 

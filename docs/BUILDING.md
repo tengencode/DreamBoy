@@ -18,8 +18,9 @@ bash tools/dev.sh androidtest   # the on-device tests on the phone emulator
 ```
 
 `tools/dev.sh` lists every command at its top. Test ROMs are downloaded, and checked against pinned SHA-256 sums, with
-`python tools/fetch_test_roms.py`. They are never committed. Which Game Boy test ROMs must pass is listed in
-`tests/gb_tests.json`.
+`python tools/fetch_test_roms.py`. They are never committed. One NES archive is a `.7z`, which the script unpacks
+with bsdtar: Windows has it as its own `tar.exe`; elsewhere install bsdtar (libarchive). Which Game Boy and NES test
+ROMs must pass is listed in `tests/gb_tests.json` and `tests/nes_tests.json`.
 
 To check your own games, list them in `tests/games/games.local.txt` and `tests/bench/scenes.local.txt`. Both are
 gitignored, and their format is described in `tests/games/games.txt` and `tests/bench/scenes.txt`.
