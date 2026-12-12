@@ -122,12 +122,14 @@ nes_err_t nes_cart_load(nes_t *n, const uint8_t *rom, size_t size) {
 uint8_t nes_cart_read(const nes_t *n, uint16_t addr, uint8_t open_bus) {
     if (!n->info.prg) return open_bus; /* no game loaded */
     if (addr >= 0x8000) return n->info.prg[n->prg_map[addr >> 13 & 3] + (addr & 0x1FFF)];
+    if (addr >= 0x6000 && nes_mmc6(n)) return nes_mmc6_read(n, addr, open_bus);
     if (addr >= 0x6000 && n->prg_ram && n->ram_on) return n->prg_ram[n->ram_map + (addr & 0x1FFF)];
     return open_bus;
 }
 
 void nes_cart_write(nes_t *n, uint16_t addr, uint8_t v) {
-    if (addr >= 0x6000 && addr < 0x8000 && n->prg_ram && n->ram_on) n->prg_ram[n->ram_map + (addr & 0x1FFF)] = v;
+    if (addr >= 0x6000 && addr < 0x8000 && nes_mmc6(n)) nes_mmc6_write(n, addr, v);
+    else if (addr >= 0x6000 && addr < 0x8000 && n->prg_ram && n->ram_on && !n->ram_ro) n->prg_ram[n->ram_map + (addr & 0x1FFF)] = v;
     nes_mapper_write(n, addr, v);
 }
 

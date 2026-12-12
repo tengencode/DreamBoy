@@ -76,7 +76,7 @@ typedef struct {
     uint8_t nt, at, pt_lo, pt_hi; /* the background tile being fetched: its name, palette (2 bits), pattern bytes */
     uint16_t bg_lo, bg_hi; /* the background's pattern shift registers: high byte this tile, low byte the next */
     uint16_t at_lo, at_hi; /* its palette bits, spread to 8 per tile, shifted alongside */
-    uint16_t bus;         /* the last address the chip read (the cartridge sees it: MMC3 counts A12 rises) */
+    uint16_t bus;         /* the address on the chip's bus (the cartridge sees it: MMC3 counts A12 rises) */
     uint8_t oam2[32];     /* secondary OAM: the sprites the evaluation found for the next line */
     uint8_t oam2_i;       /* the next byte of secondary OAM the evaluation writes */
     uint8_t eval, copy;   /* the evaluation's step (EVAL_* in ppu.c) and the sprite bytes it has left to copy */
@@ -142,9 +142,15 @@ typedef struct {
 
 /* The cartridge chip's registers as written (mappers.c); nes_mapper_update rebuilds the banks from them. */
 typedef struct {
-    uint8_t reg[4]; /* MMC1: control, CHR 0, CHR 1, PRG; NINA-001: $7FFD-$7FFF; 71: PRG, mirroring; others: reg[0] */
+    uint8_t reg[4]; /* MMC1: control, CHR 0, CHR 1, PRG; NINA-001: $7FFD-$7FFF; 71: PRG, mirroring;
+                     * MMC3: $8000, $A000, $A001; others: reg[0] */
     uint8_t shift, shift_n; /* MMC1's serial port: the bits so far (bit 0 first) and how many */
     uint64_t last_write;  /* MMC1: the CPU cycle of the last write to $8000-$FFFF */
+    uint8_t bank[8];      /* MMC3: R0-R7 */
+    uint8_t latch, counter; /* MMC3's line counter: $C000 and the count */
+    bool reload, irq_on;  /* $C001 asked for a reload at the next clock; $E001 / $E000 */
+    bool a12;             /* PPU A12 as last seen */
+    uint64_t a12_low_at;  /* the CPU cycle A12 last went low */
 } nes_mapper_t;
 
 struct nes {
@@ -159,6 +165,7 @@ struct nes {
     mirror_t mirroring;    /* the nametables' mirroring now (a cartridge chip may change it) */
     uint32_t ram_map;      /* where the 8 KiB window at $6000 starts in prg_ram */
     bool ram_on;           /* PRG-RAM answers at $6000-$7FFF (MMC1 can switch it off: open bus) */
+    bool ram_ro;           /* PRG-RAM write-protected (MMC3's $A001 bit 6) */
     nes_mapper_t mapper;
     nes_timing_t run_timing; /* the TV system the machine was powered on with (nes_timing applies at the next reset) */
     nes_cpu_t cpu;
@@ -214,5 +221,9 @@ void nes_cart_chr_write(nes_t *n, uint16_t addr, uint8_t v); /* CHR-RAM only */
 void nes_mapper_reset(nes_t *n);  /* power-on registers, then nes_mapper_update */
 void nes_mapper_update(nes_t *n); /* banks, PRG-RAM window, mirroring from the registers (also after a state load) */
 void nes_mapper_write(nes_t *n, uint16_t addr, uint8_t v); /* CPU writes to $4020-$FFFF */
+void nes_mapper_ppu_addr(nes_t *n, uint16_t addr); /* an address on the picture chip's bus (MMC3 watches A12) */
+bool nes_mmc6(const nes_t *n);                      /* mapper 4, NES 2.0 submapper 1: the MMC6's own RAM */
+uint8_t nes_mmc6_read(const nes_t *n, uint16_t addr, uint8_t open_bus); /* $6000-$7FFF */
+void nes_mmc6_write(nes_t *n, uint16_t addr, uint8_t v);
 
 #endif

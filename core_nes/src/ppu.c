@@ -99,6 +99,12 @@ static uint8_t drive(nes_t *n, uint8_t v, uint8_t driven) {
     return p->latch;
 }
 
+/* The chip's address bus shows v while it is not fetching (the cartridge sees it: $2006 / $2007 can clock MMC3). */
+static void bus_v(nes_t *n) {
+    n->ppu.bus = n->ppu.v & 0x3FFF;
+    nes_mapper_ppu_addr(n, n->ppu.bus);
+}
+
 /* --- Registers -------------------------------------------------------------------------------------------------- */
 
 static void update_nmi(nes_t *n) {
@@ -113,6 +119,7 @@ static void data_step(nes_t *n) {
         step_y(p);
     } else {
         p->v = (uint16_t)((p->v + (p->ctrl & CTRL_INC32 ? 32 : 1)) & 0x7FFF);
+        bus_v(n);
     }
 }
 
@@ -190,6 +197,7 @@ void nes_ppu_write(nes_t *n, uint16_t addr, uint8_t v) {
         } else {
             p->t = (uint16_t)((p->t & 0x7F00) | v);
             p->v = p->t;
+            if (!fetching(n)) bus_v(n);
         }
         p->w = !p->w;
         break;
@@ -202,10 +210,15 @@ void nes_ppu_write(nes_t *n, uint16_t addr, uint8_t v) {
 
 /* --- The background (NESdev wiki: "PPU rendering") -------------------------------------------------------------- */
 
-/* A read the rendering makes: its address is on the chip's bus, where the cartridge sees it. */
-static uint8_t fetch(nes_t *n, uint16_t addr) {
+/* The rendering's reads take two dots: the address goes out on the chip's bus on the first (the cartridge sees it
+ * there: MMC3 counts A12 rises), the byte comes on the second. */
+static void addr_out(nes_t *n, uint16_t addr) {
     n->ppu.bus = addr;
-    return nes_ppu_peek(n, addr);
+    nes_mapper_ppu_addr(n, addr);
+}
+
+static uint8_t fetch(const nes_t *n) {
+    return nes_ppu_peek(n, n->ppu.bus);
 }
 
 /* One dot of the 8-dot fetch pipeline (dots 1-256, and the next line's first two tiles at 321-336): the name, the
@@ -222,15 +235,16 @@ static void bg_fetch(nes_t *n) {
         }
     }
     if (!((d >= 1 && d <= 256) || (d >= 321 && d <= 336))) return;
-    uint16_t v = p->v, pattern = (uint16_t)((p->ctrl & CTRL_BG_1000) << 8 | p->nt << 4 | v >> 12);
+    uint16_t v = p->v;
     switch (d & 7) {
-    case 2: p->nt = fetch(n, (uint16_t)(0x2000 | (v & 0x0FFF))); break;
-    case 4: /* one byte per 4x4 tiles; the tile's quadrant picks its 2 bits */
-        p->at = fetch(n, (uint16_t)(0x23C0 | (v & 0x0C00) | (v >> 4 & 0x38) | (v >> 2 & 0x07))) >>
-                    ((v >> 4 & 4) | (v & 2)) & 3;
-        break;
-    case 6: p->pt_lo = fetch(n, pattern); break;
-    case 0: p->pt_hi = fetch(n, (uint16_t)(pattern + 8)); break;
+    case 1: addr_out(n, (uint16_t)(0x2000 | (v & 0x0FFF))); break;
+    case 2: p->nt = fetch(n); break;
+    case 3: addr_out(n, (uint16_t)(0x23C0 | (v & 0x0C00) | (v >> 4 & 0x38) | (v >> 2 & 0x07))); break;
+    case 4: p->at = fetch(n) >> ((v >> 4 & 4) | (v & 2)) & 3; break; /* one byte per 4x4 tiles: the quadrant's bits */
+    case 5: addr_out(n, (uint16_t)((p->ctrl & CTRL_BG_1000) << 8 | p->nt << 4 | v >> 12)); break;
+    case 6: p->pt_lo = fetch(n); break;
+    case 7: addr_out(n, (uint16_t)(p->bus + 8)); break;
+    case 0: p->pt_hi = fetch(n); break;
     }
 }
 
@@ -301,7 +315,8 @@ static void sprite_eval(nes_t *n) {
     }
 }
 
-/* Dots 257-320: one 8-dot slot per sprite of the next line, its pattern bytes read at the slot's 6th and 8th dot.
+/* Dots 257-320: one 8-dot slot per sprite of the next line: two nametable reads nobody uses (A12 low: MMC3 sees it),
+ * then its two pattern bytes, each address out on the pair's first dot and read on its second.
  * Empty slots fetch tile $FF (the cartridge sees those addresses too). Each sprite's opaque pixels go into spr_line
  * where no earlier slot has one: an earlier sprite wins the pixel even when it is behind the background, which then
  * hides the later one too (the priority quirk). */
@@ -312,18 +327,28 @@ static void sprite_fetch(nes_t *n) {
     p->oam_addr = 0;
     if (d == 257) p->spr_count = p->line < 240 ? p->oam2_i >> 2 : 0; /* the pre-render line: none for line 0 */
     p->oam_bus = s[k < 3 ? k : 3];
-    if (k != 5 && k != 7) return;
-    bool real = slot < p->spr_count;
-    unsigned h = p->ctrl & CTRL_SPR16 ? 16 : 8, tile = real ? s[1] : 0xFF;
-    unsigned row = real ? (unsigned)(p->line - s[0]) & (h - 1) : 0;
-    if (real && (s[2] & 0x80)) row ^= h - 1; /* Y flip; 8x16 swaps the halves too */
-    uint16_t addr = (uint16_t)(h == 16 ? (tile & 1) << 12 | (tile & 0xFE) << 4 | (row & 8) << 1 | (row & 7)
-                                       : (p->ctrl & CTRL_SPR_1000) << 9 | tile << 4 | row);
-    if (k == 5) {
-        p->spr_pt = fetch(n, addr);
+    if (k < 4) {
+        if (!(k & 1)) addr_out(n, (uint16_t)(0x2000 | (p->v & 0x0FFF))); /* the unused nametable reads */
         return;
     }
-    uint8_t lo = p->spr_pt, hi = fetch(n, (uint16_t)(addr + 8)), attr = s[2];
+    if (k == 5) {
+        p->spr_pt = fetch(n);
+        return;
+    }
+    if (k == 6) {
+        addr_out(n, (uint16_t)(p->bus + 8));
+        return;
+    }
+    bool real = slot < p->spr_count;
+    if (k == 4) {
+        unsigned h = p->ctrl & CTRL_SPR16 ? 16 : 8, tile = real ? s[1] : 0xFF;
+        unsigned row = real ? (unsigned)(p->line - s[0]) & (h - 1) : 0;
+        if (real && (s[2] & 0x80)) row ^= h - 1; /* Y flip; 8x16 swaps the halves too */
+        addr_out(n, (uint16_t)(h == 16 ? (tile & 1) << 12 | (tile & 0xFE) << 4 | (row & 8) << 1 | (row & 7)
+                                       : (p->ctrl & CTRL_SPR_1000) << 9 | tile << 4 | row));
+        return;
+    }
+    uint8_t lo = p->spr_pt, hi = fetch(n), attr = s[2];
     if (!real) return;
     uint8_t flags = (uint8_t)(0x10 | (attr & 3) << 2 | (attr & 0x20 ? SPR_BEHIND : 0) |
                               (slot == 0 && p->spr0_next ? SPR_ZERO : 0));

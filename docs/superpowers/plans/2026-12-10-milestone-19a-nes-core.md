@@ -505,17 +505,17 @@ half-enables), $C000 latch, $C001 reload, $E000 IRQ off + acknowledge, $E001 IRQ
 rising after A12 stayed low for at least 3 CPU cycles (the M2 filter); the "new" (Sharp) behaviour: reload when 0 or
 on reload request, else decrement; IRQ when it is 0 after that and the IRQ is on.
 
-- [ ] **Step 1: Failing tests:** `nes_mmc3_banking` (both PRG modes: $8000 / $C000 swap with the second-to-last bank
+- [x] **Step 1: Failing tests:** `nes_mmc3_banking` (both PRG modes: $8000 / $C000 swap with the second-to-last bank
   fixed; both CHR modes), `nes_mmc3_a12_filter` (a rise after 2 low cycles does not count, after 3 does),
   `nes_mmc3_counter` (reload value N → IRQ on the (N+1)th clock; reload 0 → IRQ every clock; $C001 forces a reload at
   the next clock; $E000 acknowledges and stops), `nes_mmc3_scanline_irq` (backgrounds at $0000 and sprites at $1000
   with rendering on: one clock per line at dot 260; with 8×16 sprites from both tables as the NESdev wiki's "MMC3"
   page says), `nes_mmc3_banks_wrap` (Review Focus 2: every register 0xFF on a 32 KiB PRG / 8 KiB CHR-RAM ROM).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests:** `mmc3_test_2` singles 1–5 (memtext) and 6 — `6-MMC3_alt` is for the older revision this
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests:** `mmc3_test_2` singles 1–5 (memtext) and 6 — `6-MMC3_alt` is for the older revision this
   core does not copy: record it as skipped; `mmc3_irq_tests` if the collection has them (record); Holy Mapperel's MMC3
   and MMC6 ROMs (by eye, lock the hashes).
-- [ ] **Step 6:** Commit `nes: MMC3 and its line counter`.
+- [x] **Step 6:** Commit `nes: MMC3 and its line counter`.
 
 ### Task 11: European (PAL) timing
 

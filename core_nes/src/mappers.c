@@ -1,6 +1,7 @@
 /* The cartridge chips (NESdev wiki: "MMC1", "UxROM", "CNROM", "AxROM", "Color Dreams", "UNROM 512", "BNROM",
  * "NINA-001", "GxROM", "Camerica"). The registers live in n->mapper; nes_mapper_update turns them into the banks:
- * byte offsets into the PRG / CHR copy, every bank number wrapped to the ROM's size. MMC3 is Task 10's.
+ * byte offsets into the PRG / CHR copy, every bank number wrapped to the ROM's size. MMC3 / MMC6 ("MMC3", "MMC6"):
+ * the "new" (Sharp MMC3B / C) line counter; the older revisions are not copied.
  * Bus conflicts are not emulated (games and homebrew write the value the ROM holds there anyway). */
 #include <string.h>
 
@@ -41,6 +42,29 @@ static bool nina001(const nes_t *n) { /* mapper 34's other board: CHR-ROM over 8
     return n->info.chr_size > 0x2000 || n->info.submapper == 1;
 }
 
+bool nes_mmc6(const nes_t *n) {
+    return n->info.mapper == 4 && n->info.nes2 && n->info.submapper == 1;
+}
+
+static void mmc3(nes_t *n) {
+    const nes_mapper_t *m = &n->mapper;
+    uint8_t sel = m->reg[0];
+    prg8(n, sel & 0x40 ? 2 : 0, m->bank[6]);
+    prg8(n, sel & 0x40 ? 0 : 2, -2);
+    prg8(n, 1, m->bank[7]);
+    prg8(n, 3, -1);
+    int lo = sel & 0x80 ? 4 : 0; /* CHR A12 inversion swaps the 2 KiB and the 1 KiB halves */
+    chr(n, lo, 2, m->bank[0] & 0xFEu);
+    chr(n, lo + 2, 2, m->bank[1] & 0xFEu);
+    for (int i = 0; i < 4; i++) chr(n, (lo ^ 4) + i, 1, m->bank[2 + i]);
+    if (n->info.mirroring != MIRROR_FOUR) n->mirroring = m->reg[1] & 1 ? MIRROR_H : MIRROR_V;
+    /* $A001 only on NES 2.0 MMC3 boards: an iNES dump may be an MMC6 game, whose $A001 bits mean something else. */
+    if (n->info.nes2 && !nes_mmc6(n)) {
+        n->ram_on = m->reg[2] & 0x80;
+        n->ram_ro = m->reg[2] & 0x40;
+    }
+}
+
 static void mmc1(nes_t *n) {
     static const mirror_t mirror[4] = {MIRROR_SINGLE0, MIRROR_SINGLE1, MIRROR_V, MIRROR_H};
     const uint8_t *r = n->mapper.reg;
@@ -68,11 +92,13 @@ void nes_mapper_update(nes_t *n) {
     const uint8_t *r = n->mapper.reg;
     n->mirroring = n->info.mirroring;
     n->ram_on = true;
+    n->ram_ro = false;
     n->ram_map = 0;
     prg32(n, 0);
     chr(n, 0, 8, 0);
     switch (n->info.mapper) {
     case 1: mmc1(n); break;
+    case 4: mmc3(n); break;
     case 2: prg16(n, 0, r[0]); prg_last16(n); break;
     case 3: chr(n, 0, 8, r[0] * 8u); break;
     case 7:
@@ -106,6 +132,10 @@ void nes_mapper_update(nes_t *n) {
 void nes_mapper_reset(nes_t *n) {
     memset(&n->mapper, 0, sizeof n->mapper);
     if (n->info.mapper == 1) n->mapper.reg[0] = 0x0C; /* PRG mode 3: the last bank at $C000 */
+    if (n->info.mapper == 4) {
+        n->mapper.reg[1] = n->info.mirroring == MIRROR_H; /* the header's mirroring until the game sets it */
+        n->mapper.reg[2] = nes_mmc6(n) ? 0 : 0x80; /* MMC3 PRG-RAM on and writable; MMC6 RAM off */
+    }
     nes_mapper_update(n);
 }
 
@@ -127,10 +157,65 @@ static void mmc1_write(nes_t *n, uint16_t addr, uint8_t v) {
     nes_mapper_update(n);
 }
 
+static void mmc3_write(nes_t *n, uint16_t addr, uint8_t v) {
+    nes_mapper_t *m = &n->mapper;
+    switch ((addr >> 12 & 6) | (addr & 1)) {
+    case 0:
+        m->reg[0] = v;
+        if (nes_mmc6(n) && !(v & 0x20)) m->reg[2] = 0; /* MMC6 RAM off: $A001 held at 0 */
+        break;
+    case 1: m->bank[m->reg[0] & 7] = v; break;
+    case 2: m->reg[1] = v; break;
+    case 3:
+        if (!nes_mmc6(n) || (m->reg[0] & 0x20)) m->reg[2] = v;
+        break;
+    case 4: m->latch = v; break;
+    case 5: m->counter = 0, m->reload = true; break;
+    case 6:
+        m->irq_on = false;
+        nes_cpu_set_irq(n, NES_IRQ_MAPPER, 0);
+        break;
+    default: m->irq_on = true; break;
+    }
+    nes_mapper_update(n);
+}
+
+/* The line counter's clock: a PPU A12 rise after A12 stayed low for 3 CPU cycles (M2's falling edges). */
+void nes_mapper_ppu_addr(nes_t *n, uint16_t addr) {
+    nes_mapper_t *m = &n->mapper;
+    if (n->info.mapper != 4) return;
+    bool high = addr & 0x1000;
+    if (high && !m->a12 && n->cycles - m->a12_low_at >= 3) {
+        if (m->counter == 0 || m->reload) m->counter = m->latch;
+        else m->counter--;
+        m->reload = false;
+        if (m->counter == 0 && m->irq_on) nes_cpu_set_irq(n, NES_IRQ_MAPPER, 1);
+    }
+    if (!high && m->a12) m->a12_low_at = n->cycles;
+    m->a12 = high;
+}
+
+/* MMC6: 1 KiB in the chip at $7000-$7FFF (mirrored), two 512-byte halves each with a read and a write enable in
+ * $A001 (HhLl: high read, high write, low read, low write); writing needs the read enable too. */
+uint8_t nes_mmc6_read(const nes_t *n, uint16_t addr, uint8_t open_bus) {
+    uint8_t r = n->mapper.reg[2];
+    if (addr < 0x7000 || !(r & 0xA0) || !n->prg_ram) return open_bus;
+    unsigned i = addr & 0x3FF;
+    return r & (i & 0x200 ? 0x80 : 0x20) ? n->prg_ram[i] : 0; /* the other half reads 0 */
+}
+
+void nes_mmc6_write(nes_t *n, uint16_t addr, uint8_t v) {
+    unsigned i = addr & 0x3FF, need = i & 0x200 ? 0xC0 : 0x30;
+    if (addr >= 0x7000 && n->prg_ram && (n->mapper.reg[2] & need) == need) n->prg_ram[i] = v;
+}
+
 void nes_mapper_write(nes_t *n, uint16_t addr, uint8_t v) {
     nes_mapper_t *m = &n->mapper;
     switch (n->info.mapper) {
     case 0: return;
+    case 4:
+        if (addr >= 0x8000) mmc3_write(n, addr, v);
+        return;
     case 1:
         if (addr < 0x8000) return;
         mmc1_write(n, addr, v);
