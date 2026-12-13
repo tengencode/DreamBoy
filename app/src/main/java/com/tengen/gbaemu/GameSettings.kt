@@ -54,15 +54,22 @@ class GameSettings(private val store: IntStore) {
 
         private fun validTv(tv: Int) = tv == TV_NTSC || tv == TV_PAL
 
-        /** A TV system's words in Game settings; Auto names what it chose when that is known ([detected]). */
-        fun tvName(tv: Int, detected: Int?): String = when (tv) {
-            TV_NTSC -> "60 Hz (US, Japan)"
-            TV_PAL -> "50 Hz (Europe)"
-            else -> when (detected) {
-                TV_NTSC -> "Auto (60 Hz)"
-                TV_PAL -> "Auto (50 Hz)"
-                else -> "Auto"
+        /** A TV system's word in Game settings: short, as three sit side by side. */
+        fun tvName(tv: Int): String = when (tv) {
+            TV_NTSC -> "60 Hz"
+            TV_PAL -> "50 Hz"
+            else -> "Auto"
+        }
+
+        /** The TV system's help: what each means, and what Auto chose the last time when that is known ([detected]). */
+        fun tvHelp(detected: Int?): String {
+            val chose = when (detected) {
+                TV_NTSC -> " Auto chose 60 Hz the last time."
+                TV_PAL -> " Auto chose 50 Hz the last time."
+                else -> ""
             }
+            return "60 Hz for US and Japanese games, 50 Hz for European ones.$chose Used the next time this game opens. " +
+                "Save states made with the other setting don't load."
         }
         const val SAVE_NONE = 0 // the numbers of gba_save_type_t (core/include/gba.h)
         const val SAVE_UNKNOWN = 1

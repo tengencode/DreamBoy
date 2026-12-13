@@ -443,7 +443,7 @@ cores; tests `AboutTextTest`, `UiTextTest`, the version / User-Agent tests.
 
 ### Task 11: Claude's check on the phone emulator, all tests, the reviews
 
-- [ ] **Step 1:** Back up the debug app's settings first and put them back after. `bash tools/dev.sh install`; push
+- [x] **Step 1:** Back up the debug app's settings first and put them back after. `bash tools/dev.sh install`; push
   the test files ("Decisions settled here") and two homebrew NES games beside the GBA and Game Boy demos into the
   emulator's games folder. By element text, screenshots into `.impeccable/review/19b-*` — spec §10.2's list: an
   `.nes` game next to `.gb`, `.gbc` and `.gba` games in one list; opened, saved, the save surviving closing the app; a
@@ -453,14 +453,14 @@ cores; tests `AboutTextTest`, `UiTextTest`, the version / User-Agent tests.
   built-in console skin colouring an NES game; the made-up NES Delta skin; box art; a patched NES game from `Demo Hack.ips` and from `Demo Bare.ups`; Turbo A; a filter; a screenshot
   (1024 × 896 in `Pictures/DreamBoy`); `Demo Zip.zip`; the unsupported cartridge's message; a backup made and
   restored (an NES save, state, layout and TV setting come back).
-- [ ] **Step 2:** impeccable finish review of the changed screens (the TV system row, the NES layout rows, the mark,
+- [x] **Step 2:** impeccable finish review of the changed screens (the TV system row, the NES layout rows, the mark,
   the Skin page) → `ship`, or fix and repeat; `DESIGN.md` + `.impeccable/design.json` through the documenter if the
   design system changed (the mark list gains NES).
-- [ ] **Step 3:** `ponytail-review` of the whole branch (`git diff main...HEAD`, spec §10.2: 19a's core and 19b's
+- [x] **Step 3:** `ponytail-review` of the whole branch (`git diff main...HEAD`, spec §10.2: 19a's core and 19b's
   app). Fix what it finds (a core fix keeps every 19a test, fingerprint and lock unchanged).
-- [ ] **Step 4:** All tests on a calm emulator (`adb shell uptime` first): `unit`, `test` (background), `jvmtest`,
+- [x] **Step 4:** All tests on a calm emulator (`adb shell uptime` first): `unit`, `test` (background), `jvmtest`,
   `androidtest`, `games --check`, `bench --check`. Record the counts in `docs/PROGRESS.md`.
-- [ ] **Step 5:** Commit `milestone 19b: Claude's check on the emulator, the reviews`.
+- [x] **Step 5:** Commit `milestone 19b: Claude's check on the emulator, the reviews`.
 
 ### Task 12: A real phone over USB
 

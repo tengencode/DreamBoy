@@ -95,10 +95,18 @@ class GameSettingsTest {
 
     @Test
     fun tvNames() {
-        assertEquals("Auto", GameSettings.tvName(GameSettings.AUTO, null))
-        assertEquals("Auto (60 Hz)", GameSettings.tvName(GameSettings.AUTO, GameSettings.TV_NTSC))
-        assertEquals("Auto (50 Hz)", GameSettings.tvName(GameSettings.AUTO, GameSettings.TV_PAL))
-        assertEquals("60 Hz (US, Japan)", GameSettings.tvName(GameSettings.TV_NTSC, GameSettings.TV_PAL))
-        assertEquals("50 Hz (Europe)", GameSettings.tvName(GameSettings.TV_PAL, null))
+        // short, so three fit side by side in the dialog at a large font size (the longer ones were cut off, Task 11)
+        assertEquals(listOf("Auto", "60 Hz", "50 Hz"),
+            listOf(GameSettings.AUTO, GameSettings.TV_NTSC, GameSettings.TV_PAL).map(GameSettings::tvName))
+    }
+
+    @Test
+    fun theTvHelpSaysWhatEachMeansAndWhatAutoChose() {
+        val rest = "Used the next time this game opens. Save states made with the other setting don't load."
+        assertEquals("60 Hz for US and Japanese games, 50 Hz for European ones. $rest", GameSettings.tvHelp(null))
+        assertEquals("60 Hz for US and Japanese games, 50 Hz for European ones. Auto chose 50 Hz the last time. $rest",
+            GameSettings.tvHelp(GameSettings.TV_PAL))
+        assertEquals("60 Hz for US and Japanese games, 50 Hz for European ones. Auto chose 60 Hz the last time. $rest",
+            GameSettings.tvHelp(GameSettings.TV_NTSC))
     }
 }

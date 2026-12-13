@@ -263,8 +263,9 @@ class ScreensTest {
         page.value = SettingsPage.TOUCH
         compose.onNodeWithText("GBA: Bumble · Game Boy: ${Skins.at(5).name} · NES: ${Skins.at(5).name}").assertIsDisplayed() // the Skin row names each family's skin
         compose.onNodeWithText("This skin sets its own layout").assertIsDisplayed() // upright: the skin covers it
-        compose.onNodeWithText("Edit upright layout").performClick()
-        compose.onNodeWithText("Edit sideways layout").performClick()
+        compose.onNodeWithText("Edit GBA upright layout").performClick()
+        compose.onNodeWithText("Edit GBA sideways layout").performClick()
+        compose.onNodeWithText("For GBA games").assertIsDisplayed() // 19b: the GBA rows say whose they are, as the others do
         assertEquals(listOf(true), edited) // only sideways opens
     }
 
@@ -292,7 +293,7 @@ class ScreensTest {
         assertEquals(Settings(skin = 1), changed)
         page.value = SettingsPage.TOUCH
         compose.onNodeWithText("GBA: Plain · Game Boy: Pocket · NES: Plain").assertIsDisplayed()
-        for (row in listOf("Edit upright layout", "Edit sideways layout", "Edit Game Boy upright layout", "Edit Game Boy sideways layout")) {
+        for (row in listOf("Edit GBA upright layout", "Edit GBA sideways layout", "Edit Game Boy upright layout", "Edit Game Boy sideways layout")) {
             compose.onNodeWithText(row).performScrollTo().performClick()
         }
         assertEquals(listOf(false to "gba", true to "gba", true to "gb"), edited) // only the Game Boy skin's upright row is off
@@ -540,10 +541,11 @@ class ScreensTest {
             }
         }
         compose.onNodeWithText("TV system").assertIsDisplayed()
-        compose.onNodeWithText("Auto (50 Hz)").assertIsDisplayed()
+        compose.onNodeWithText("Auto").assertIsDisplayed()
+        compose.onNodeWithText("Auto chose 50 Hz the last time", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Save type").assertDoesNotExist()
         compose.onNodeWithText("Colours").assertDoesNotExist()
-        compose.onNodeWithText("60 Hz (US, Japan)").performClick()
+        compose.onNodeWithText("60 Hz").performClick()
         assertEquals(GameSettings.TV_NTSC, changed?.tv)
     }
 

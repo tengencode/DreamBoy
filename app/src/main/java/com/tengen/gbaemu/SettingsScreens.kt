@@ -247,10 +247,11 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         }
                         Group {
                         val own = "This skin sets its own layout"
-                        val edit = "Move and size every button and the game picture"
-                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit upright layout", if (chosenGba?.upright == true) own else edit,
+                        // Each family's rows say whose they are (19b: with three families, unnamed rows read as "all games").
+                        val gba = "For GBA games"
+                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit GBA upright layout", if (chosenGba?.upright == true) own else gba,
                             enabled = chosenGba?.upright != true) { onEditLayout(false, "gba") }
-                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit sideways layout", if (chosenGba?.sideways == true) own else edit,
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit GBA sideways layout", if (chosenGba?.sideways == true) own else gba,
                             enabled = chosenGba?.sideways != true) { onEditLayout(true, "gba") }
                         // Game Boy and Game Boy Color games: another picture shape and no L and R, so their own layouts,
                         // and their own imported skin (17c).
@@ -693,9 +694,9 @@ fun GameSettingsDialog(name: String, game: GameSettings.Game, detected: Pair<Int
                 Column {
                     Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                     Text("TV system", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(bottom = 8.dp))
-                    Choices(tvs.map { GameSettings.tvName(it, detectedTv) }, tvs.indexOf(game.tv).coerceAtLeast(0),
+                    Choices(tvs.map(GameSettings::tvName), tvs.indexOf(game.tv).coerceAtLeast(0),
                         onPick = { onChange(game.copy(tv = tvs[it])) })
-                    Help("Used the next time this game opens. Save states made with the other setting don't load.")
+                    Help(GameSettings.tvHelp(detectedTv))
                 }
             },
             confirmButton = { TextButton(onClick = onDone) { Text("Done") } },
