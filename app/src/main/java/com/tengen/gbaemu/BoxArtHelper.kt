@@ -6,8 +6,8 @@ import java.net.URLEncoder
 /**
  * Box art and cheat files from libretro (10b). [run] works through the game list one game at a time until [stop]:
  * libretro's game list first (one per console, each kept 30 days: `names.tsv` for GBA, `names-gb.tsv`,
- * `names-gbc.tsv`), then each game that needs a lookup ([BoxArt]): its
- * fingerprint and header code → its name → its box, shrunk and saved. Pure — downloading, reading a game and shrinking
+ * `names-gbc.tsv`, `names-nes.tsv`), then each game that needs a lookup ([BoxArt]): its
+ * fingerprint and header code (an NES game: its fingerprint without the header) → its name → its box, shrunk and saved. Pure — downloading, reading a game and shrinking
  * a picture are passed in — so it is tested on the PC; MainActivity runs it on a background thread.
  */
 class BoxArtHelper(
@@ -66,7 +66,6 @@ class BoxArtHelper(
         for (g in games) {
             if (stopped) return
             val console = g.console ?: Console.GBA
-            if (console == Console.NES) continue // shortcut: no NES box art until 19b Task 9 adds libretro's NES list
             val own = list(console) ?: continue
             if (g.id.isNotEmpty() && !boxArt.needsLookup(g.id, own.time)) continue
             var id = g.id
@@ -79,6 +78,8 @@ class BoxArtHelper(
                     if (!boxArt.needsLookup(id, own.time)) continue
                 }
                 found = find(console, id, if (console == Console.GBA) GameNames.code(rom) else "")
+                    // NES lists may give the CRC of the file without its 16-byte header (19b)
+                    ?: GameId.bare(rom)?.let { find(console, it, "") }
             }
             if (found == null) {
                 boxArt.none(id, "", now())

@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
     private var originalFor: GameEntry? = null // the patch cartridge whose original is being picked as a file
     private var pickOriginal by mutableStateOf<Pair<GameEntry, Boolean>?>(null) // a patch cartridge to pick the original of; true: it went missing
     private var currentCode = "" // the running game's header code (for Find cheats online)
+    private var currentBare: String? = null // an NES game's id without its header (for Find cheats online, 19b)
     private var onlineCheats by mutableStateOf<OnlineCheats?>(null)
     private lateinit var ra: Achievements // RetroAchievements (14)
     private lateinit var badges: BadgeCache
@@ -884,6 +885,7 @@ class MainActivity : ComponentActivity() {
         rom.flip()
         val saves = File(filesDir, "saves").apply { mkdirs() }
         currentCode = GameNames.code(bytes)
+        currentBare = GameId.bare(bytes)
         val bios = if (settings.biosFile) {
             Bios.load(filesDir) ?: null.also { toast("The BIOS file is missing; the built-in BIOS is used.") }
         } else null
@@ -1258,6 +1260,7 @@ class MainActivity : ComponentActivity() {
     private fun findCheatsOnline() {
         val g = current ?: return
         val code = currentCode
+        val bare = currentBare
         onlineCheats = OnlineCheats.Looking
         thread(name = "cheats-online") {
             val h = newBoxHelper()
@@ -1265,6 +1268,7 @@ class MainActivity : ComponentActivity() {
             val console = g.console ?: Console.GBA
             val names = if (known == null) h.names(console) else null
             val name = known ?: names?.find(g.id, if (console == Console.GBA) code else "") // (only GBA headers carry a game code)
+                ?: bare?.let { names?.find(it, "") }
             val state = when {
                 name == null -> OnlineCheats.Message(if (names == null) CheatSources.NO_INTERNET else CheatSources.NONE_FOUND)
                 else -> when (val files = h.cheatFiles(name, console)) {

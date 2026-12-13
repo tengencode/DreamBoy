@@ -410,18 +410,18 @@ Through impeccable (the Skin page's third family).
 id, then by `GameId.bare` of the game's bytes; no other list to try; the cap from "Decisions settled here"), `MainActivity.kt`
 (the Find-cheats-online name lookup tries the headerless id for NES too); tests `BoxArtHelperTest`.
 
-- [ ] **Step 0:** `curl -sI https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Nintendo%20-%20Nintendo%20Entertainment%20System.dat`
+- [x] **Step 0:** `curl -sI https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Nintendo%20-%20Nintendo%20Entertainment%20System.dat`
   — note `Content-Length` against `MAX_LISTING`.
-- [ ] **Step 1: Failing tests** (a made-up `.dat` text with two NES games, one listed by a header-included CRC and
+- [x] **Step 1: Failing tests** (a made-up `.dat` text with two NES games, one listed by a header-included CRC and
   one by a headerless CRC): `nesGamesUseTheNesList` (the names and box URLs), `anNesGameIsFoundByItsHeaderlessCrc`,
   `anNesGameIsFoundByItsWholeCrc`, `theNesListIsFetchedOnlyWithAnNesGameInTheList`, `cachedListsOf140StillWork`
   (`names.tsv`, `names-gb.tsv`, `names-gbc.tsv` untouched).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest` passes. On the emulator with box art on: the NES list downloads
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest` passes. On the emulator with box art on: the NES list downloads
   (`files/boxart/names-nes.tsv` exists); each test NES game shows its box or is recorded as none (`boxart.json`);
   "Choose box art" works on an NES cartridge.
-- [ ] **Step 5:** Commit `app: box art for NES games`.
+- [x] **Step 5:** Commit `app: box art for NES games`.
 
 ### Task 10: The words and the version
 
