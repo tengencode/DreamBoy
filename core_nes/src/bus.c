@@ -21,6 +21,13 @@ static uint8_t pad_read(nes_t *n) {
 uint8_t nes_cpu_read(nes_t *n, uint16_t addr) {
     nes_tick_fast(n);
     uint8_t v;
+    if (addr >= 0x8000 && n->info.prg) { /* (nes_cart_read's first case, the common one: code and data in ROM) */
+        v = n->info.prg[n->prg_map[addr >> 13 & 3] + (addr & 0x1FFF)];
+        if (n->ncheats) v = nes_cheat_read(n, addr, v); /* a Game Genie sits on the bus */
+        n->open_bus = v;
+        if (n->debug_hook) n->debug_hook(n, addr, v, false);
+        return v;
+    }
     if (addr == 0x4015) { /* inside the CPU chip: the data bus keeps its last value (bit 5 shows it) */
         nes_apu_run_to(n, n->cycles);
         v = nes_apu_read(n);

@@ -617,13 +617,17 @@ numbers 19b's `Console.cheatTypes` uses), `nes_ra_peek`.
 - [x] **Step 2:** `gbabench` runs NES scenes through `machine_*`: the TV system from the ROM name, "× real time" from
   `machine_fps` (drop `GBA_FPS`; GBA and Game Boy numbers unchanged). Add two NES scenes to `tests/bench/scenes.txt`
   (`nes_demo` and one homebrew game from Task 15, fetched by then — else our demo alone until Task 15 adds the second).
-- [ ] **Step 3: The speed stand-in** (spec §5.7): `bash tools/dev.sh bench --runs 3` → every NES scene ≥ 1.5 × the
+- [x] **Step 3: The speed stand-in** (spec §5.7): `bash tools/dev.sh bench --runs 3` → every NES scene ≥ 1.5 × the
   slowest GBA scene's frames per second in the same run; GBA scenes within the 97 % floors. Record the numbers in
   PROGRESS.md. A miss: profile with what is already on the PC (ask before installing a profiler) and fix before
   going on.
   **Not met (2026-12-13):** an exact optimisation pass (every picture and sound hash unchanged) took `nes_demo` from
   540 to about 760 fps, about 1.0x the slowest GBA scene (game D) instead of 1.5x; the rest of the time is spread
   over the dot-by-dot picture chip the spec chose. Recorded in `docs/PROGRESS.md` (Next) as a decision for the user.
+  **Met (2026-12-13)** after the speed task the user chose that day (plan
+  `docs/superpowers/plans/2026-12-13-milestone-19a-nes-speed.md`: lazy picture and sound chips caught up at events,
+  batch fast paths): quiet `bench --runs 3`, slowest GBA scene game B 1152.9 fps, NES 2163.4 / 2194.4 / 2017.6 /
+  1849.9 / 2031.3 (`nes_demo`, Twin Dragons, games E / F / G) = 1.60–1.90×; every hash unchanged.
 - [x] **Step 4:** Commit `tools: the viewer and the bench play NES games at their own frame rate`.
 
 ### Task 15: The game check — homebrew and the user's games; 19a exit
@@ -654,7 +658,8 @@ numbers 19b's `Console.cheatTypes` uses), `nes_ra_peek`.
 - [x] **Step 5: Exit checks:** `bash tools/dev.sh test` (all), `games --check`, `bench --runs 3` (the 1.5× stand-in
   with games E, F, G as scenes, and the GBA floors), `python tools/public_scan.py --history` clean (the user's game
   names never entered a tracked file), `ponytail-review` of the whole branch diff, fix what it finds.
-  2026-12-13: all pass but the 1.5x speed stand-in (Task 14 Step 3).
+  2026-12-13: all pass but the 1.5x speed stand-in (Task 14 Step 3) — met the same day by the speed plan
+  (`docs/superpowers/plans/2026-12-13-milestone-19a-nes-speed.md`).
 - [x] **Step 6: Documents:** PROGRESS.md (19a done; a results table of every test-ROM group: passed / skipped /
   time-boxed and why; the speed numbers; Next = write 19b's plan), this plan's boxes, the spec's status line,
   `CLAUDE.md` key files, the parent spec §10 row 19, `docs/BUILDING.md` layout (`core_nes/`), `third_party/README.md`

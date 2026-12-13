@@ -68,6 +68,31 @@ void nes_apu_changed(nes_t *n) {
     n->apu_dirty = true;
     n->apu_fc_next = 0;
     n->apu_quiet = n->apu_lag = 0; /* (the counters were just set: nothing to take off) */
+    n->apu_inert = 0;
+}
+
+/* What a channel's timer reloads with when it runs out: pulse (t + 1) x 2 - 1 cycles, triangle t, noise its table. */
+static uint16_t reload(nes_timing_t t, const nes_apu_ch_t *c, int i) {
+    return (uint16_t)(i == 2 ? c->period : i == 3 ? noise_table[t][c->period] - 1 : c->period * 2 + 1);
+}
+
+static void noise_shift(nes_apu_ch_t *c) {
+    uint16_t fb = (c->lfsr ^ c->lfsr >> (c->noise_mode ? 6 : 1)) & 1;
+    c->lfsr = (uint16_t)(c->lfsr >> 1 | fb << 14);
+}
+
+/* k cycles of an inert channel (timers() on it k times): a pulse's sequencer steps back once per run-out, the
+ * noise's shift register shifts, a held triangle keeps its step. */
+static void advance(nes_timing_t t, nes_apu_ch_t *c, int i, uint32_t k) {
+    if (k <= c->timer) {
+        c->timer = (uint16_t)(c->timer - k);
+        return;
+    }
+    uint32_t r = reload(t, c, i), rem = k - c->timer - 1u, runs = 1 + rem / (r + 1);
+    c->timer = (uint16_t)(r - rem % (r + 1));
+    if (i < 2) c->step = (uint8_t)((c->step - runs) & 7);
+    else if (i == 3)
+        while (runs--) noise_shift(c);
 }
 
 /* Quiet cycles (nes_apu_cycle) only count: the timers down, the frame counter up. They are taken off in one go
@@ -75,7 +100,10 @@ void nes_apu_changed(nes_t *n) {
 void nes_apu_sync(const nes_t *n, nes_apu_t *a) {
     uint32_t k = n->apu_lag;
     if (!k) return;
-    for (int i = 0; i < 4; i++) a->ch[i].timer = (uint16_t)(a->ch[i].timer - k);
+    for (int i = 0; i < 4; i++) {
+        if (n->apu_inert >> i & 1) advance(n->run_timing, &a->ch[i], i, k);
+        else a->ch[i].timer = (uint16_t)(a->ch[i].timer - k);
+    }
     a->dmc_timer = (uint16_t)(a->dmc_timer - k);
     a->fc = (uint16_t)(a->fc + k);
 }
@@ -123,15 +151,12 @@ static void timers(nes_t *n, nes_apu_t *a, nes_timing_t t) {
             continue;
         }
         n->apu_dirty = true;
+        c->timer = reload(t, c, i);
         if (i == 2) { /* the triangle: t + 1 cycles; ultrasonic periods keep running, as the chip does */
-            c->timer = c->period;
             if (c->len && c->lin) c->step = (c->step + 1) & 31;
         } else if (i == 3) {
-            c->timer = (uint16_t)(noise_table[t][c->period] - 1);
-            uint16_t fb = (c->lfsr ^ c->lfsr >> (c->noise_mode ? 6 : 1)) & 1;
-            c->lfsr = (uint16_t)(c->lfsr >> 1 | fb << 14);
+            noise_shift(c);
         } else { /* a pulse: (t + 1) x 2 cycles, the sequencer counting down */
-            c->timer = (uint16_t)(c->period * 2 + 1);
             c->step = (c->step - 1) & 7;
         }
     }
@@ -294,6 +319,7 @@ static void put_sample(nes_apu_t *a, int16_t v) {
 
 static void busy_cycle(nes_t *n);
 static void sample(nes_apu_t *a, uint32_t hz);
+static void quiet_output(nes_t *n, nes_apu_t *a, uint32_t k);
 
 /* Every cycle's output: the filters, the box average, a sample when one is due. */
 static inline __attribute__((always_inline)) void output(nes_t *n, nes_apu_t *a) {
@@ -302,6 +328,32 @@ static inline __attribute__((always_inline)) void output(nes_t *n, nes_apu_t *a)
     a->box_acc += NES_AUDIO_RATE;
     uint32_t hz = nes_regions[n->run_timing].cpu_hz;
     if (a->box_acc >= hz) sample(a, hz);
+}
+
+/* k cycles of output with the mixer's value fixed: output()'s sums term for term, the filters' state kept in
+ * registers between samples (through memory, each cycle waited for its own stores). */
+static void quiet_output(nes_t *n, nes_apu_t *a, uint32_t k) {
+    const float x = n->apu_mix, k90 = a->k90, k440 = a->k440, k14k = a->k14k;
+    const uint32_t hz = nes_regions[n->run_timing].cpu_hz;
+    float hp90_in = a->hp90_in, hp90 = a->hp90, hp440_in = a->hp440_in, hp440 = a->hp440, lp = a->lp, box = a->box;
+    uint32_t box_n = a->box_n, acc = a->box_acc;
+    while (k--) {
+        hp90 = k90 * (hp90 + x - hp90_in); /* nes_apu_filter */
+        hp90_in = x;
+        hp440 = k440 * (hp440 + hp90 - hp440_in);
+        hp440_in = hp90;
+        lp += k14k * (hp440 - lp);
+        box += lp;
+        box_n++;
+        acc += NES_AUDIO_RATE;
+        if (acc >= hz) {
+            a->box = box, a->box_n = box_n, a->box_acc = acc;
+            sample(a, hz);
+            box = a->box, box_n = a->box_n, acc = a->box_acc;
+        }
+    }
+    a->hp90_in = hp90_in, a->hp90 = hp90, a->hp440_in = hp440_in, a->hp440 = hp440, a->lp = lp;
+    a->box = box, a->box_n = box_n, a->box_acc = acc;
 }
 
 /* (the common case kept small: the rest is out of line, so this one inlines into nes_tick) */
@@ -332,7 +384,7 @@ void nes_apu_run_to(nes_t *n, uint64_t cycle) {
         a->half_now = false;
         n->apu_quiet -= k;
         n->apu_lag += k;
-        while (k--) output(n, a);
+        quiet_output(n, a, k);
     }
 }
 
@@ -380,10 +432,15 @@ __attribute__((noinline)) static void busy_cycle(nes_t *n) {
         n->apu_mix = nes_apu_mix(n);
         n->apu_dirty = false;
     }
+    n->apu_inert = 0;
     if (a->fc_delay) return;
     uint32_t quiet = (uint32_t)(n->apu_fc_next - a->fc - 1u); /* a timer at t runs out in the cycle after t more */
-    for (int i = 0; i < 4; i++)
-        if (a->ch[i].timer < quiet) quiet = a->ch[i].timer;
+    for (int i = 0; i < 4; i++) {
+        const nes_apu_ch_t *c = &a->ch[i];
+        /* No output change until something written or a frame counter step (both end the run): left out. */
+        if (!c->len || (i < 2 && muted(c, i)) || (i == 2 && !c->lin)) n->apu_inert |= (uint8_t)(1 << i);
+        else if (c->timer < quiet) quiet = c->timer;
+    }
     n->apu_quiet = a->dmc_timer < quiet ? a->dmc_timer : quiet;
 }
 

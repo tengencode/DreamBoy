@@ -173,22 +173,26 @@ Step 3, ticked by this plan's last task if the target is met).
 reads first), `core_nes/src/nes_internal.h` (`uint8_t apu_inert;`), `tests/unit/test_nes_lazy.c`;
 `docs/PROGRESS.md`, `CLAUDE.md`, both plans, the spec's status line.
 
-- [ ] **Step 1: Write the guard test** `nes_apu_quiet_runs_match_every_cycle` (NTSC and PAL, 200,000 cycles: a muted
+- [x] **Step 1: Write the guard test** `nes_apu_quiet_runs_match_every_cycle` (NTSC and PAL, 200,000 cycles: a muted
   pulse at period 0, a playing pulse, a triangle held by its linear counter, the noise; lengths run out at
   different times): machine A runs normally, machine B has `apu_quiet = 0` before every cycle (every cycle a busy
   one); every 997 cycles A's sound chip, synced into a copy, equals B's byte for byte and the mixes are equal. Check
   it fails with the pulse's closed form off by one (then undo).
-- [ ] **Step 2: Implement:** (a) **inert channels** — a channel whose output cannot change until a write or a frame
+- [x] **Step 2: Implement:** (a) **inert channels** — a channel whose output cannot change until a write or a frame
   counter step (pulse or noise with length 0 or a muted pulse, triangle with length or linear counter 0) no longer
   ends a quiet run (`apu_inert`); `nes_apu_sync` advances it in closed form (timer reloads, a pulse's step back once
   per run-out, the noise's shift register shifted, a held triangle's step kept); (b) a quiet run's filters, box sum
   and sample count in registers (`quiet_output`, the same expressions term for term); (c) `nes_cpu_read` takes ROM
   reads (`$8000-$FFFF`) first, inline. Public `nes_tick` ends with `nes_sync` (tests read a silent channel's step
   after each cycle).
-- [ ] **Step 3: The full checks:** `bash tools/dev.sh unit` (0 failed, no `runtime error`), `bash tools/dev.sh test`
+- [x] **Step 3: The full checks:** `bash tools/dev.sh unit` (0 failed, no `runtime error`), `bash tools/dev.sh test`
   (all pass), `bash tools/dev.sh games --check` (all ok), `bash tools/dev.sh bench --runs 3` on a quiet PC (every
   hash ok; GBA above its 97 % floors; NES ≥ 1.5× the slowest GBA scene), `bash tools/dev.sh apk`,
   `python tools/public_scan.py --history` clean.
-- [ ] **Step 4:** If the target is met: tick 19a's plan Task 14 Step 3 and the spec's §10.1 line; else apply the stop
+- [x] **Step 4:** If the target is met: tick 19a's plan Task 14 Step 3 and the spec's §10.1 line; else apply the stop
   rule. Update the documents, check none is stale, run the final review over this plan's commits, commit
-  `nes: speed — the sound chip's silent channels, ROM reads first; the §5.7 stand-in met`.
+  `nes: speed - the sound chip's silent channels, ROM reads first; the 5.7 stand-in met`. **As built:** the final
+  review (a fresh reviewer fuzzing lazy against lockstep and against `695cfe2`) found one exactness bug from Task 2:
+  `tile_dots` read the nametable / CHR directly on a byte dot, but when `$2001` turns rendering on between a tile's
+  address dot and its byte dot the bus still holds `v` (any address) — fixed test-first in this commit
+  (`nes_lazy_matches_lockstep_rendering_switched_on`; `tile_dots` reads the bus through `fetch`, as `bg_fetch` does).

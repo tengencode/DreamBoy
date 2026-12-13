@@ -201,6 +201,8 @@ struct nes {
     uint16_t apu_fc_next;       /* the frame counter's next step after apu.fc (0: work it out again) */
     uint32_t apu_quiet;         /* cycles ahead in which only the counters count (no step, timer or change due) */
     uint32_t apu_lag;           /* quiet cycles not yet taken off the counters (nes_apu_sync) */
+    uint8_t apu_inert;          /* channels (bits 0-3) left out of apu_quiet: their output cannot change in it, so
+                                 * nes_apu_sync advances their timers in closed form */
     /* The lazy chips (nes.c): a CPU cycle only counts; the picture and sound chips catch up before the CPU touches
      * their registers or a cartridge register, at the end of a frame, and at sync_at, the first cycle in which
      * something the CPU sees without a register access may change (nes_tick_slow runs it as one whole cycle). */

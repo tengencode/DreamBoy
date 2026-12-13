@@ -122,6 +122,8 @@ TEST(nes_public_calls_leave_chips_caught_up) {
  * tile), and a program that changes $2001 (greyscale, the left-8-pixel masks) and $2000 (8x8 / 8x16, the sprite
  * table) at moving points of the frame, reads $2002, scrolls, and writes CHR-RAM and a palette entry through
  * $2006 / $2007. */
+static nes_t *picture_machine(nes_timing_t t, const uint8_t *code, size_t len);
+
 static nes_t *sprite_machine(nes_timing_t t) {
     static const uint8_t code[] = {
         0xE6, 0x10, 0xA6, 0x10, 0xCA, 0xD0, 0xFD, 0xA5, 0x10, 0x29, 0x1F, 0x09, 0x18, 0x8D, 0x01, 0x20, 0xA5, 0x10,
@@ -129,9 +131,14 @@ static nes_t *sprite_machine(nes_timing_t t) {
         0x20, 0x8D, 0x06, 0x20, 0xA5, 0x10, 0x8D, 0x07, 0x20, 0xA9, 0x3F, 0x8D, 0x06, 0x20, 0xA5, 0x10, 0x29, 0x1F,
         0x8D, 0x06, 0x20, 0xA5, 0x10, 0x8D, 0x07, 0x20, 0x4C, 0x00, 0x80,
     };
+    return picture_machine(t, code, sizeof code);
+}
+
+/* The sprite machine's CHR-RAM tiles, nametables, palette and sprites, running `code` at $8000. */
+static nes_t *picture_machine(nes_timing_t t, const uint8_t *code, size_t len) {
     size_t size;
     uint8_t *rom = nestu_rom(32, 0, 0, 0, &size);
-    memcpy(rom + 16, code, sizeof code);
+    memcpy(rom + 16, code, len);
     nes_t *n = nes_create();
     nes_set_timing(n, t);
     CHECK_EQ(nes_load_rom(n, rom, size), NES_OK);
@@ -160,6 +167,59 @@ static nes_t *sprite_machine(nes_timing_t t) {
 TEST(nes_lazy_matches_lockstep_sprites) {
     for (int t = 0; t < 2; t++) {
         nes_t *a = sprite_machine(t ? NES_PAL : NES_NTSC), *b = sprite_machine(t ? NES_PAL : NES_NTSC);
+        same_frames(a, b, 20);
+        nes_destroy(a);
+        nes_destroy(b);
+    }
+}
+
+/* The sound chip's quiet runs (a channel whose output cannot change is advanced in closed form when synced) end
+ * where running every cycle as a busy one does: a muted pulse at period 0, a playing pulse, a triangle held by its
+ * linear counter, the noise; lengths run out at different times, so channels go quiet one by one. */
+TEST(nes_apu_quiet_runs_match_every_cycle) {
+    static const uint8_t idle[] = {0x4C, 0x00, 0x80};
+    static const uint16_t regs[][2] = {
+        {0x4015, 0x0F}, {0x4000, 0xBF}, {0x4002, 0x00}, {0x4003, 0x18}, {0x4004, 0x1F}, {0x4006, 0xFD},
+        {0x4007, 0x00}, {0x4008, 0x00}, {0x400A, 0x40}, {0x400B, 0x08}, {0x400C, 0x1F}, {0x400E, 0x02},
+        {0x400F, 0x30},
+    };
+    for (int t = 0; t < 2; t++) {
+        nes_t *a = nestu_boot(idle, sizeof idle), *b = nestu_boot(idle, sizeof idle);
+        nes_t *m[2] = {a, b};
+        for (int k = 0; k < 2; k++) {
+            nes_set_timing(m[k], t ? NES_PAL : NES_NTSC);
+            nes_reset(m[k]);
+            for (size_t r = 0; r < sizeof regs / sizeof regs[0]; r++) {
+                nes_apu_write(m[k], regs[r][0], (uint8_t)regs[r][1]);
+                nes_apu_cycle(m[k]);
+            }
+        }
+        for (int i = 1; i <= 200000; i++) {
+            nes_apu_cycle(a);
+            b->apu_quiet = 0; /* every cycle a busy one */
+            nes_apu_cycle(b);
+            if (i % 997) continue;
+            nes_apu_t now = a->apu;
+            nes_apu_sync(a, &now);
+            CHECK(memcmp(&now, &b->apu, sizeof now) == 0);
+            CHECK(a->apu_mix == b->apu_mix);
+            if (memcmp(&now, &b->apu, sizeof now) != 0) break;
+        }
+        nes_destroy(a);
+        nes_destroy(b);
+    }
+}
+
+/* Rendering switched on at every dot of a tile in turn (the delay grows 15 dots a round) while v, and so the picture
+ * chip's bus, holds a CHR address: the tile's next read takes whatever the bus shows, as the chip does. */
+TEST(nes_lazy_matches_lockstep_rendering_switched_on) {
+    static const uint8_t code[] = {
+        0xA9, 0x00, 0x8D, 0x06, 0x20, 0xA9, 0x09, 0x8D, 0x06, 0x20, 0xA9, 0x00, 0x8D, 0x01, 0x20, 0xE6, 0x10, 0xA6,
+        0x10, 0xCA, 0xD0, 0xFD, 0xA9, 0x1E, 0x8D, 0x01, 0x20, 0xA0, 0x40, 0x88, 0xD0, 0xFD, 0x4C, 0x00, 0x80,
+    };
+    for (int t = 0; t < 2; t++) {
+        nes_t *a = picture_machine(t ? NES_PAL : NES_NTSC, code, sizeof code);
+        nes_t *b = picture_machine(t ? NES_PAL : NES_NTSC, code, sizeof code);
         same_frames(a, b, 20);
         nes_destroy(a);
         nes_destroy(b);

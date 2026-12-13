@@ -463,13 +463,13 @@ static inline __attribute__((always_inline)) void tile_dots(nes_t *n, unsigned d
         }
         switch (i) {
         case 1: addr_out_at(n, (uint16_t)(0x2000 | (v & 0x0FFF)), at); break;
-        case 2: p->nt = p->ciram[nametable_at(n, p->bus)]; break;
+        case 2: p->nt = fetch(n); break; /* (the bus: rendering may have come on after the address dot) */
         case 3: addr_out_at(n, (uint16_t)(0x23C0 | (v & 0x0C00) | (v >> 4 & 0x38) | (v >> 2 & 0x07)), at); break;
-        case 4: p->at = p->ciram[nametable_at(n, p->bus)] >> ((v >> 4 & 4) | (v & 2)) & 3; break;
+        case 4: p->at = fetch(n) >> ((v >> 4 & 4) | (v & 2)) & 3; break;
         case 5: addr_out_at(n, (uint16_t)((p->ctrl & CTRL_BG_1000) << 8 | p->nt << 4 | v >> 12), at); break;
-        case 6: p->pt_lo = nes_cart_chr_read(n, p->bus); break;
+        case 6: p->pt_lo = fetch(n); break;
         case 7: addr_out_at(n, (uint16_t)(p->bus + 8), at); break;
-        default: p->pt_hi = nes_cart_chr_read(n, p->bus); break;
+        default: p->pt_hi = fetch(n); break;
         }
         if (visible) {
             unsigned x = d - 1, px = 0, sp = spr ? p->spr_line[x] : 0;
