@@ -4,7 +4,7 @@
 **Status:** **Approved by the user 2026-12-10** ("Approve"), after brainstorming with them the same day; reviewed once
 by a builder-check agent, its points folded in (the game id, headerless patches, the RetroAchievements hash, the
 user's own games). With the approval the user also gave **the OK for the test-ROM and homebrew downloads** (§13 step
-1) and **the OK to publish 1.5.0** (§13 step 2). Plan: 19a `docs/superpowers/plans/2026-12-10-milestone-19a-nes-core.md` (written 2026-12-10, 15 tasks); 19b's plan after 19a.
+1) and **the OK to publish 1.5.0** (§13 step 2). Plan: 19a `docs/superpowers/plans/2026-12-10-milestone-19a-nes-core.md` (written 2026-12-10, 15 tasks; all done 2026-12-13 — §10.1 met except §5.7's PC speed stand-in: NES 0.66–0.80× the slowest GBA scene, not 1.5×, a decision for the user); 19b's plan after 19a.
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones, row 19).
 **Roadmap:** milestone 18 spec §2 (`docs/superpowers/specs/2026-12-09-milestone-18-player-kit-design.md`): 18 the
 player kit ✅ → **19 NES** → 20 Master System / Game Gear → 21 SNES → 22 the hack maker's kit → 23 link cable over Wi-Fi.

@@ -11,8 +11,10 @@ own error messages), the log and the game's own messages (mGBA's debug-print reg
 locked in the list ("-" = not locked yet); exit 1 when any differs.
 --lock plays the named game (or all) the same way and writes its SHA-256, hashes and log into the list.
 Games come from --games (source "user"), tests/roms/ (source "test") or tests/roms/homebrew/ (a download URL); a
-.zip is unpacked (its one .gba, .gb or .gbc). A save file is copied into build/check/work/ first, so the user's file is never
-written. Run it through tools/dev.sh games (which builds build/check and passes --runner and --games).
+.zip is unpacked (its one .gba, .gb, .gbc or .nes). An NES game keeps its file name in the run, so the test runner
+picks its TV system from the NES 2.0 header or the name's region tags, as the app does. A save file is copied into
+build/check/work/ first, so the user's file is never written; what the game saves during the run is left there
+(game.sav). Run it through tools/dev.sh games (which builds build/check and passes --runner and --games).
 """
 import argparse
 import array
@@ -202,11 +204,11 @@ def folder(game, games_dir):
     return HOMEBREW
 
 
-GAME_ENDINGS = (".gba", ".gb", ".gbc")
+GAME_ENDINGS = (".gba", ".gb", ".gbc", ".nes")
 
 
 def game_member(names):
-    """The one game file (.gba, .gb or .gbc) among a zip's member names."""
+    """The one game file (.gba, .gb, .gbc or .nes) among a zip's member names."""
     members = [n for n in names if n.lower().endswith(GAME_ENDINGS) and not n.startswith("__MACOSX/")]
     if len(members) != 1:
         raise ValueError(f"{len(members)} game files inside, expected 1")
@@ -214,10 +216,16 @@ def game_member(names):
 
 
 def check_keys(file_name, masks):
-    """A Game Boy or Game Boy Color game has no L, R or rotation sensor: a script using them is a mistake."""
+    """A Game Boy, Game Boy Color or NES game has no L, R or rotation sensor: a script using them is a mistake."""
     extra = (1 << KEY_BITS["R"]) | (1 << KEY_BITS["L"]) | (1 << KEY_BITS["CW"]) | (1 << KEY_BITS["CCW"])
     if not file_name.lower().endswith(".gba") and any(m & extra for m in masks):
-        raise ValueError(f"{file_name}: L, R, CW and CCW are not Game Boy buttons")
+        raise ValueError(f"{file_name}: L, R, CW and CCW are only Game Boy Advance buttons")
+
+
+def run_file_name(rom_name):
+    """The game's file name in its work folder: game.<ending>, but an NES game keeps its own (its region tags)."""
+    name = Path(rom_name).name
+    return name if name.lower().endswith(".nes") else "game" + Path(name).suffix.lower()
 
 
 def rom_bytes(game, games_dir):
@@ -249,7 +257,7 @@ def run_game(game, args, pictures):
         return None
     rom, rom_name = found
     is_gba = rom_name.lower().endswith(".gba")
-    rom_file = "game" + Path(rom_name).suffix.lower()
+    rom_file = run_file_name(rom_name)
     work = WORK / game["name"]
     if work.exists():
         shutil.rmtree(work)
@@ -267,7 +275,7 @@ def run_game(game, args, pictures):
         if not save.exists():
             raise ValueError(f"{game['name']}: the save file {save} is missing")
         shutil.copyfile(save, work / "game.sav")
-        cmd += ["--save", str(work / "game.sav")]
+    cmd += ["--save", str(work / "game.sav")]  # a game that saves leaves its save file in the work folder
     if pictures:
         cmd += ["--shots-every", str(SHOT_EVERY), "--shots-dir", str(work / "shots"), "--wav", str(work / "sound.wav")]
     stdout, stderr, code = run_text(cmd)
@@ -308,6 +316,9 @@ def contact_sheet(result, out_path):
     from PIL import Image, ImageDraw
     paths = sorted((result["work"] / "shots").glob("*.png"))
     cols, w, h, label = 10, 120, 80, 12
+    if paths:
+        with Image.open(paths[0]) as im:
+            h = round(w * im.height / im.width)  # the console's own shape (NES 256 x 224)
     rows = max(1, (len(paths) + cols - 1) // cols)
     sheet = Image.new("RGB", (cols * w, rows * (h + label)), "white")
     draw = ImageDraw.Draw(sheet)

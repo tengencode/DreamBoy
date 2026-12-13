@@ -4,7 +4,8 @@
 - jsmolka/gba-tests: pinned commit, sizes checked.
 - Tonc demos: tonc-bin.zip from coranac.com; only the demos listed in TONC_DEMOS are kept.
 - mGBA test suite: suite-latest.zip from mGBA's storage, SHA-256 pinned; suite.gba is kept.
-- Homebrew games for the game check: pinned URLs, sizes and SHA-256s (HOMEBREW), in tests/roms/homebrew/.
+- Homebrew games for the game check (GBA, Game Boy, NES): pinned URLs, sizes and SHA-256s (HOMEBREW), in
+  tests/roms/homebrew/.
 - Game Boy / Game Boy Color test ROMs (milestone 17), in tests/roms/gb/: blargg's test ROMs (a pinned commit of the
   retrio/gb-test-roms collection), the mooneye test suite's prebuilt package, dmg-acid2 and cgb-acid2 with their
   reference pictures. Every one is checked against a pinned SHA-256.
@@ -165,6 +166,35 @@ HOMEBREW.update({
     "gb240p.gb": (
         "https://github.com/pinobatch/240p-test-mini/releases/download/v0.23/gb240p.gb",
         32768, "733eb6e7ec0719752ddd5fcda4e715c2f2e20f4ac4bc971c4bd1d49272f9bb04"),
+})
+
+# Homebrew NES games for the game check and the speed scenes (milestone 19a), downloaded with the user's OK (given
+# with the milestone 19 spec, 2026-12-10); free downloads from their authors' GitHub releases, for local testing only
+# (never committed). Each was downloaded twice on 2026-12-13 and the copies matched before pinning. Boards: NROM
+# (thwaite, twin_dragons; dabg with CHR-RAM), UxROM (240pee), BNROM / mapper 34 (240pee-bnrom), MMC1 (nova), MMC3
+# (famidash). Licences: GPL-3.0 (thwaite, nova), GPL-2.0 (240pee), zlib (twin_dragons, dabg), MIT (famidash).
+HOMEBREW.update({
+    "thwaite.nes": (
+        "https://github.com/pinobatch/thwaite-nes/releases/download/v0.04/thwaite.nes",
+        24592, "a2df24d9c9f72e56c2fdc4c703becc47a5700ad0158da8208247635ebeb3779c"),
+    "twin_dragons.nes": (
+        "https://github.com/Garydos/twin-dragons-nes/releases/download/alpha-v1.0/twin_dragons.nes",
+        40976, "dc03a714636b0fd0cf2246475073baba1fcc82ba9d4ac7e55cac5ea8804f0598"),
+    "dabg.nes": (
+        "https://github.com/NovaSquirrel/DABG/releases/download/v2/dabg.nes",
+        32784, "eca79b9d0b546e96c1bc73099e239539fb9c7773ff10a431bb3a9cd6763208ca"),
+    "240pee.nes": (
+        "https://github.com/pinobatch/240p-test-mini/releases/download/v0.23/240pee.nes",
+        65552, "04f01d7372f66ea2befe325b9bd655a9fcc395a31fa46d9466286bb8f9d2e62e"),
+    "240pee-bnrom.nes": (
+        "https://github.com/pinobatch/240p-test-mini/releases/download/v0.22/240pee-bnrom.nes",
+        65552, "c8d5bafa0156685d455943a293919f62c37fccc7d1f85b0eaa868ffad14fbbbf"),
+    "nova.nes": (
+        "https://github.com/NovaSquirrel/NovaTheSquirrel/releases/download/v1.0.6a/nova.nes",
+        262160, "e4780e90b9d1587489bfb797d2ca395be21371ea9262fa9f87f99324ec6960ab"),
+    "famidash.nes": (
+        "https://github.com/tfdsoft/famidash/releases/download/Demo5/famidash.nes",
+        786448, "128910cf18ed312d9623249e32751329cd2696f5f870bbd65cd7ca50cece859d"),
 })
 
 

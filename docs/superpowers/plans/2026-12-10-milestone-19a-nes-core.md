@@ -632,33 +632,34 @@ numbers 19b's `Console.cheatTypes` uses), `nes_ra_peek`.
 `tools/fetch_test_roms.py`, `tests/bench/scenes.txt`; gitignored only: `tests/games/games.local.txt`,
 `tests/bench/scenes.local.txt`; docs.
 
-- [ ] **Step 1:** `game_check.py` accepts `.nes` (and a zip holding one; the member's name is kept so the TV system
+- [x] **Step 1:** `game_check.py` accepts `.nes` (and a zip holding one; the member's name is kept so the TV system
   comes from it); L / R / CW / CCW are an error for an NES game (as for Game Boy); a new optional list field is not
   needed — the TV system comes from the name. Tool tests first (`python tools/test_game_check.py`).
-- [ ] **Step 2: Homebrew.** Pick 5–8 free homebrew NES games (free licences, release files with stable URLs, from the
+- [x] **Step 2: Homebrew.** Pick 5–8 free homebrew NES games (free licences, release files with stable URLs, from the
   authors' GitHub pages or similar): at least one each on NROM, UxROM (or mapper 30), MMC1 and BNROM / 34 or MMC3 if
   homebrew on them is found, and one with a PAL build if one exists (if none is found, the user's games E and G cover
   PAL — record that). Pin them in `fetch_test_roms.py` (`HOMEBREW`: URL, size, SHA-256, downloaded twice) and list
   them in `tests/games/games.txt` with the standard button script. No commercial titles.
-- [ ] **Step 3: The user's games** (spec §10.1; PROGRESS.md Notes): copy game E, F and G from the private archive's
+- [x] **Step 3: The user's games** (spec §10.1; PROGRESS.md Notes): copy game E, F and G from the private archive's
   NES folder into the games folder outside the repo (`$GBA_GAMES`, default `~/Downloads`) — never into this repo. Add
   them to `tests/games/games.local.txt` only (source `user`), each with a button script that gets past the title
   screen into play; game G twice: once played to an in-game save (its `.sav` written into `build/check/work/`), once
   started from that save, copied next to the game in the games folder (`save` field) — the contact sheet must show the
   saved progress. Add speed scenes for all three to `tests/bench/scenes.local.txt` (game E and G run PAL by their
   headers / names).
-- [ ] **Step 4:** `bash tools/dev.sh games` → look at every NES contact sheet (status bars steady across the
+- [x] **Step 4:** `bash tools/dev.sh games` → look at every NES contact sheet (status bars steady across the
   pictures, no garbage lines, sprites where expected) and probe every sound file with `tools/wav_probe.py` (no
   silence or clipping; the length = frames ÷ the game's fps). Anything wrong is a core bug: fix it test-first. Then
   `games --lock` each new game; `games --check` → all pass (36 + the new ones).
-- [ ] **Step 5: Exit checks:** `bash tools/dev.sh test` (all), `games --check`, `bench --runs 3` (the 1.5× stand-in
+- [x] **Step 5: Exit checks:** `bash tools/dev.sh test` (all), `games --check`, `bench --runs 3` (the 1.5× stand-in
   with games E, F, G as scenes, and the GBA floors), `python tools/public_scan.py --history` clean (the user's game
   names never entered a tracked file), `ponytail-review` of the whole branch diff, fix what it finds.
-- [ ] **Step 6: Documents:** PROGRESS.md (19a done; a results table of every test-ROM group: passed / skipped /
+  2026-12-13: all pass but the 1.5x speed stand-in (Task 14 Step 3).
+- [x] **Step 6: Documents:** PROGRESS.md (19a done; a results table of every test-ROM group: passed / skipped /
   time-boxed and why; the speed numbers; Next = write 19b's plan), this plan's boxes, the spec's status line,
   `CLAUDE.md` key files, the parent spec §10 row 19, `docs/BUILDING.md` layout (`core_nes/`), `third_party/README.md`
   untouched. README is **not** changed yet (the app cannot play NES games until 19b).
-- [ ] **Step 7:** Commit `milestone 19a done: the NES core on the PC`. Stay on branch `milestone-19` (19b continues
+- [x] **Step 7:** Commit `milestone 19a done: the NES core on the PC`. Stay on branch `milestone-19` (19b continues
   there; it merges into `main` with 1.5.0).
 
 ## Self-review notes

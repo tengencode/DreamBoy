@@ -1,13 +1,14 @@
 # The game check's games (milestone 13; tools/game_check.py, run with tools/dev.sh games). No game data here. Your own
 # games go in games.local.txt next to this file (same format, source user; gitignored, never in the repository).
 # name | file | source | sha256 | save | keys | frames | picture | sound | notes
-#   name: a-z, 0-9 and _ only. file: the .gba, or a .zip holding one .gba. source: user (the --games folder,
-#   default ~/Downloads), test (tests/roms/), or the homebrew download URL (the file is in tests/roms/homebrew/,
-#   fetched by tools/fetch_test_roms.py). sha256: of the .gba itself; - until locked. save: a save file next to the
-#   game, copied before every run, or -. keys: comma-separated items: F:KEYS holds KEYS from frame F on (- = none);
-#   A-B/N:KEYS taps KEYS every N frames from frame A up to B (A-B/N/D:KEYS: held D frames, not 4). Buttons: A B
-#   SELECT START RIGHT LEFT UP DOWN R L, and CW / CCW (turn the rotation sensor), joined with +. frames: the
-#   run's length (60 = one second). picture, sound, notes: set by tools/dev.sh games --lock <name>; - until then.
+#   name: a-z, 0-9 and _ only. file: the game (.gba, .gb, .gbc or .nes), or a .zip holding one. source: user
+#   (the --games folder, default ~/Downloads), test (tests/roms/), or the homebrew download URL (the file is in
+#   tests/roms/homebrew/, fetched by tools/fetch_test_roms.py). sha256: of the game file itself; - until locked.
+#   save: a save file next to the game, copied before every run, or -. keys: comma-separated items: F:KEYS holds
+#   KEYS from frame F on (- = none); A-B/N:KEYS taps KEYS every N frames from frame A up to B (A-B/N/D:KEYS: held
+#   D frames, not 4). Buttons: A B SELECT START RIGHT LEFT UP DOWN R L, and CW / CCW (turn the rotation sensor),
+#   joined with +. frames: the run's length (60 = one second). picture, sound, notes: set by
+#   tools/dev.sh games --lock <name>; - until then.
 m7_demo | tonc/m7_demo.gba | test | 86644b01cd046fe267402c05d98d2a09f919ad6d407d484a12b1b20fcbc9ca82 | - | 60-1800/40:UP,80-1800/40:DOWN,300-1800/200:LEFT,400-1800/200:RIGHT | 1800 | 3d1733a7ef2e83d9 | c332341ac575f9f5 | midline-io:00000000 midline-io:00000002 midline-io:00000008 midline-palette:00000000
 # Homebrew (downloaded by tools/fetch_test_roms.py with the user's OK, 2026-10-05).
 blindjump | BlindJump.gba | https://github.com/evanbowman/blind-jump-portable/releases/download/2021.11.20.0/BlindJump.gba | 597d11e93567f14f97ba4bc44bf41691b5e0fbac8dd169e6b559bb9086a1739d | - | 200-10800/40:A,900-10800/700:START,1200-10800/97/30:LEFT,1220-10800/131/30:RIGHT,1240-10800/173/40:UP,1260-10800/211/40:DOWN,1300-10800/53:B | 10800 | 66ef057c3379b756 | 9dc7f312f1457be5 | midline-io:00000014 midline-io:00000016 midline-io:00000018 midline-io:0000001a midline-io:00000040 midline-io:00000044 midline-io:0000004c midline-palette:00000000
@@ -35,3 +36,11 @@ gb_geometrix | geometrix.gbc | https://raw.githubusercontent.com/AntonioND/geome
 gb_libbet | libbet.gb | https://github.com/pinobatch/libbet/releases/download/v0.08/libbet.gb | 3607412031c8287cf878299ce96e581e85b852dde703806343b95576fa3ff1a9 | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | 8e02e5e94ddde848 | e43a6cd8ad5ed4f5 | -
 gb_shock_lobster | Shock.Lobster.zip | https://github.com/tbsp/shock-lobster/releases/download/3/Shock.Lobster.zip | fe5d1e8ba8144431200bee34b71f3889a84c5a256442a4b1cf2a57f7e6c057f5 | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | abf25a1a67990232 | 72197b58aa8a00dd | -
 gb_240p | gb240p.gb | https://github.com/pinobatch/240p-test-mini/releases/download/v0.23/gb240p.gb | 733eb6e7ec0719752ddd5fcda4e715c2f2e20f4ac4bc971c4bd1d49272f9bb04 | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | 5e5a85769f1365fd | a9e053acc4b7e9b5 | -
+# Homebrew NES games (milestone 19a; downloaded by tools/fetch_test_roms.py with the user's OK, 2026-12-10).
+nes_thwaite | thwaite.nes | https://github.com/pinobatch/thwaite-nes/releases/download/v0.04/thwaite.nes | a2df24d9c9f72e56c2fdc4c703becc47a5700ad0158da8208247635ebeb3779c | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | be1c85e48f29c8b3 | d85c076a95db1ac1 | -
+nes_twin_dragons | twin_dragons.nes | https://github.com/Garydos/twin-dragons-nes/releases/download/alpha-v1.0/twin_dragons.nes | dc03a714636b0fd0cf2246475073baba1fcc82ba9d4ac7e55cac5ea8804f0598 | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | 9180988dba71db87 | e6d5ea6240efff15 | -
+nes_dabg | dabg.nes | https://github.com/NovaSquirrel/DABG/releases/download/v2/dabg.nes | eca79b9d0b546e96c1bc73099e239539fb9c7773ff10a431bb3a9cd6763208ca | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | 89c037e7290eeddc | 01f9e9aa9ee4ef91 | -
+nes_240p | 240pee.nes | https://github.com/pinobatch/240p-test-mini/releases/download/v0.23/240pee.nes | 04f01d7372f66ea2befe325b9bd655a9fcc395a31fa46d9466286bb8f9d2e62e | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | a98526a2c89bcfc0 | bd86e11bb823ac59 | -
+nes_240p_bnrom | 240pee-bnrom.nes | https://github.com/pinobatch/240p-test-mini/releases/download/v0.22/240pee-bnrom.nes | c8d5bafa0156685d455943a293919f62c37fccc7d1f85b0eaa868ffad14fbbbf | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | b95ad895620c0c16 | f7ef0de8e43a43c1 | -
+nes_nova | nova.nes | https://github.com/NovaSquirrel/NovaTheSquirrel/releases/download/v1.0.6a/nova.nes | e4780e90b9d1587489bfb797d2ca395be21371ea9262fa9f87f99324ec6960ab | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | 91bb4e7942f42ec2 | 92f051373c5a61e1 | -
+nes_famidash | famidash.nes | https://github.com/tfdsoft/famidash/releases/download/Demo5/famidash.nes | 128910cf18ed312d9623249e32751329cd2696f5f870bbd65cd7ca50cece859d | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | 49ebb0d2b3b54af3 | 963d2abdee030e09 | -

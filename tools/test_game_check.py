@@ -142,15 +142,23 @@ class GameFiles(unittest.TestCase):
         self.assertEqual(gc.game_member(["readme.txt", "game.GBA"]), "game.GBA")
         self.assertEqual(gc.game_member(["a/b/shock.gb", "__MACOSX/shock.gb", "notes.md"]), "a/b/shock.gb")
         self.assertEqual(gc.game_member(["city.gbc"]), "city.gbc")
-        for bad in [["a.gba", "b.gb"], ["readme.txt"], []]:
+        self.assertEqual(gc.game_member(["docs/manual.pdf", "Quest (Europe).nes"]), "Quest (Europe).nes")
+        for bad in [["a.gba", "b.gb"], ["readme.txt"], [], ["a.nes", "b.nes"]]:
             with self.assertRaises(ValueError):
                 gc.game_member(bad)
+
+    def test_an_nes_game_keeps_its_name_for_its_tv_system(self):
+        self.assertEqual(gc.run_file_name("roms/Quest (Europe).nes"), "Quest (Europe).nes")
+        self.assertEqual(gc.run_file_name("x.NES"), "x.NES")
+        self.assertEqual(gc.run_file_name("City.GBA"), "game.gba")
+        self.assertEqual(gc.run_file_name("a/b/shock.gb"), "game.gb")
 
     def test_game_boy_games_have_no_shoulder_buttons_or_rotation_sensor(self):
         gc.check_keys("x.gba", [gc.key_mask("L+R+CW"), gc.key_mask("A")])
         gc.check_keys("x.gb", [gc.key_mask("A+B+START+SELECT+UP"), 0])
+        gc.check_keys("x.nes", [gc.key_mask("A+B+START+SELECT+UP"), 0])
         for keys in ["L", "R", "CW", "CCW", "A+R"]:
-            for name in ["x.gb", "x.GBC"]:
+            for name in ["x.gb", "x.GBC", "x.nes"]:
                 with self.assertRaises(ValueError):
                     gc.check_keys(name, [0, gc.key_mask(keys)])
 
