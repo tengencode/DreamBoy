@@ -79,6 +79,12 @@ if(NOT ANDROID)
     add_test(NAME own_gb_tilt_saves
              COMMAND testrunner ${GB_TILT} --frames 60 --keys 5:START --state-at 30 --expect-hash e59526dba5898e25)
 
+    # Our own NES demo on the European TV system, through a save state half-way (spec §5.6: a state keeps its timing).
+    # Its NTSC picture and sound are in expected_frames.json.
+    add_test(NAME own_nes_demo_pal_state
+             COMMAND testrunner ${PROJECT_SOURCE_DIR}/tests/own_roms/nes_demo.nes --tv pal --state-at 100 --frames 200
+                     --expect-hash 79db89acab059c83 --expect-audio-hash a7060e83da6d1a55)
+
     # Approved frame fingerprints; each runs a ROM for N frames and compares the picture hash.
     set(FRAMES_FILE ${PROJECT_SOURCE_DIR}/tests/expected_frames.json)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${FRAMES_FILE})

@@ -21,6 +21,13 @@
       "hash": "22ec7dbb4e5301a5"
     },
     {
+      "name": "own_nes_demo",
+      "rom": "../own_roms/nes_demo.nes",
+      "frames": 200,
+      "hash": "ee384115fc1a31bf",
+      "audio": "e7d6d05bd4047261"
+    },
+    {
       "name": "gb_cgb_acid2",
       "rom": "gb/acid/cgb-acid2.gbc",
       "frames": 60,

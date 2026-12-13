@@ -282,6 +282,27 @@ void nes_apu_cycle(nes_t *n) {
     a->box_n = 0;
 }
 
+/* A save state's sound chip (its bools already checked by state.c): every value that indexes a table, shifts, or
+ * counts a loop is in range; the filters hold real numbers within what sound makes; the coefficients are this
+ * machine's own (they come from its TV system). */
+bool nes_apu_values_ok(const nes_t *n, const nes_apu_t *a) {
+    for (int i = 0; i < 4; i++) {
+        const nes_apu_ch_t *c = &a->ch[i];
+        if (c->duty > 3 || c->step > (i < 2 ? 7 : 31) || c->period > (i == 3 ? 15 : 0x7FF) || c->env_vol > 15 ||
+            c->env_decay > 15 || c->env_div > 15) {
+            return false;
+        }
+    }
+    const float filters[] = {a->hp90_in, a->hp90, a->hp440_in, a->hp440, a->lp};
+    for (size_t i = 0; i < 5; i++)
+        if (!(fabsf(filters[i]) <= 16)) return false; /* (not a number fails too) */
+    uint32_t hz = nes_regions[n->run_timing].cpu_hz;
+    return a->k90 == n->apu.k90 && a->k440 == n->apu.k440 && a->k14k == n->apu.k14k && fabsf(a->box) <= 16 * 64 &&
+           a->box_n <= hz / NES_AUDIO_RATE + 1 && a->box_acc < hz && a->dmc_level <= 127 && a->dmc_bits >= 1 &&
+           a->dmc_bits <= 8 && a->fc < fc_steps[n->run_timing][FC_END5] && a->fc_delay <= 4 &&
+           a->read < NES_AUDIO_FRAMES && a->count <= NES_AUDIO_FRAMES;
+}
+
 size_t nes_audio_read(nes_t *n, int16_t *out, size_t max_frames) {
     nes_apu_t *a = &n->apu;
     size_t count = a->count < max_frames ? a->count : max_frames;

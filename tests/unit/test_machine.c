@@ -326,3 +326,22 @@ TEST(machine_nes_no_extras) {
     machine_run_frame(m);
     machine_destroy(m);
 }
+
+/* The machine layer passes an NES game's save file on (Task 12 of milestone 19a). */
+TEST(machine_nes_save) {
+    size_t size;
+    uint8_t *rom = nestu_rom(32, 8, 0, 0x02, &size); /* battery */
+    machine_t *m = machine_create(MACHINE_NES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    CHECK_EQ(machine_save_size(m), 0x2000);
+    static uint8_t save[0x2000];
+    save[0] = 0x5A;
+    CHECK_EQ(machine_save_read(m, save, sizeof save), MACHINE_OK);
+    CHECK_EQ(nes_debug_peek(machine_nes(m), 0x6000), 0x5A);
+    CHECK_EQ(machine_save_dirty(m), 0);
+    save[0] = 0;
+    CHECK_EQ(machine_save_write(m, save, sizeof save), sizeof save);
+    CHECK_EQ(save[0], 0x5A);
+    machine_destroy(m);
+}

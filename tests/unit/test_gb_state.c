@@ -8,6 +8,9 @@
 #include "machine.h"
 #include "test.h"
 
+/* From nestestutil.h, whose internal header cannot share a file with the Game Boy one (both name a cart_info_t). */
+uint8_t *nestu_rom(size_t prg_kib, size_t chr_kib, int mapper, uint8_t flags6, size_t *size);
+
 /* A program that keeps the whole machine busy: it scrolls, plays a note, counts in cartridge RAM and work RAM. */
 static const uint8_t BUSY[] = {
     0x3E, 0x0A, 0xEA, 0x00, 0x00, /* LD A,0x0A; LD (0x0000),A: cartridge RAM on */
@@ -271,6 +274,27 @@ TEST(machine_state_kind_mismatch) {
     machine_run_frame(gb);
     machine_run_frame(gb);
     CHECK_EQ(machine_rewind_step_back(gb), 1);
+    /* An NES machine refuses the other two consoles' states, and they refuse its. */
+    size_t nes_len;
+    uint8_t *nes_rom = nestu_rom(32, 8, 0, 0, &nes_len);
+    machine_t *nes = machine_create(MACHINE_NES);
+    CHECK_EQ(machine_load_rom(nes, nes_rom, nes_len), MACHINE_OK);
+    free(nes_rom);
+    size_t nes_size = machine_state_size(nes);
+    CHECK(nes_size > 0);
+    uint8_t *c = malloc(nes_size);
+    CHECK_EQ(machine_state_save(nes, c, nes_size), nes_size);
+    CHECK_EQ(machine_state_load(nes, a, gb_size), MACHINE_ERR_STATE);
+    CHECK_EQ(machine_state_load(nes, b, gba_size), MACHINE_ERR_STATE);
+    CHECK_EQ(machine_state_load(gb, c, nes_size), MACHINE_ERR_STATE);
+    CHECK_EQ(machine_state_load(gba, c, nes_size), MACHINE_ERR_STATE);
+    CHECK_EQ(machine_state_load(nes, c, nes_size), MACHINE_OK);
+    CHECK_EQ(machine_rewind_configure(nes, 1024 * 1024, 1), MACHINE_OK);
+    machine_run_frame(nes);
+    machine_run_frame(nes);
+    CHECK_EQ(machine_rewind_step_back(nes), 1);
+    machine_destroy(nes);
+    free(c);
     free(a);
     free(b);
     machine_destroy(gb);

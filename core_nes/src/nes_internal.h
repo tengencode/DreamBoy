@@ -56,6 +56,8 @@ typedef struct {
     bool jammed;     /* a KIL opcode ran: only the reset button lets go */
 } nes_cpu_t;
 
+enum { EVAL_Y, EVAL_COPY, EVAL_FULL, EVAL_FULL_COPY, EVAL_DONE }; /* the sprite evaluation's steps (ppu.c) */
+
 /* The picture chip (NESdev wiki: "PPU registers", "PPU scrolling", "PPU frame timing", "NMI"). */
 typedef struct {
     uint16_t v, t;        /* the current and the temporary VRAM address (15 bits) */
@@ -79,7 +81,7 @@ typedef struct {
     uint16_t bus;         /* the address on the chip's bus (the cartridge sees it: MMC3 counts A12 rises) */
     uint8_t oam2[32];     /* secondary OAM: the sprites the evaluation found for the next line */
     uint8_t oam2_i;       /* the next byte of secondary OAM the evaluation writes */
-    uint8_t eval, copy;   /* the evaluation's step (EVAL_* in ppu.c) and the sprite bytes it has left to copy */
+    uint8_t eval, copy;   /* the evaluation's step (EVAL_*) and the sprite bytes it has left to copy */
     uint8_t oam_bus;      /* the last byte read from OAM or secondary OAM: $2004 reads it while the chip renders */
     bool spr0_next;       /* the evaluation's first sprite was on the line: slot 0 is sprite 0 */
     uint8_t spr_count;    /* sprites in secondary OAM at the line's dot 257 (0 on the pre-render line) */
@@ -180,6 +182,11 @@ struct nes {
     uint8_t pad_shift;     /* the controller's shift register (bit 0 next; 1s shift in) */
     bool pad_strobe;       /* bit 0 of the last $4016 write: the controller reloads while it is set */
     uint16_t frame[NES_WIDTH * NES_HEIGHT]; /* the picture: NES lines 8-231, BGR555 */
+    /* In no save state: */
+    bool save_dirty;            /* the game wrote its PRG-RAM since nes_save_dirty last asked */
+    struct rewind_ring *rewind; /* rewind history (core_common), NULL while off */
+    size_t rewind_budget;       /* as last configured: a new ROM changes the state's size */
+    int rewind_interval;
     void (*debug_hook)(nes_t *n, uint16_t addr, uint8_t v, bool write); /* tests: sees every bus access */
 };
 
@@ -209,6 +216,7 @@ void nes_apu_half(nes_t *n);              /* length counters and sweeps */
 uint8_t nes_apu_level(const nes_t *n, int ch); /* a channel's output now, 0-15 */
 float nes_apu_mix(const nes_t *n);           /* the mixer's output now, 0-1 */
 float nes_apu_filter(nes_apu_t *a, float x);   /* the output filters, one CPU cycle */
+bool nes_apu_values_ok(const nes_t *n, const nes_apu_t *a); /* a save state's sound chip: safe to run */
 void nes_apu_dmc_fill(nes_t *n, uint8_t v);    /* the DMA's fetch of the sample byte at apu.dmc_addr */
 
 nes_err_t nes_cart_load(nes_t *n, const uint8_t *rom, size_t size);
@@ -225,5 +233,7 @@ void nes_mapper_ppu_addr(nes_t *n, uint16_t addr); /* an address on the picture 
 bool nes_mmc6(const nes_t *n);                      /* mapper 4, NES 2.0 submapper 1: the MMC6's own RAM */
 uint8_t nes_mmc6_read(const nes_t *n, uint16_t addr, uint8_t open_bus); /* $6000-$7FFF */
 void nes_mmc6_write(nes_t *n, uint16_t addr, uint8_t v);
+
+void nes_rewind_after_frame(nes_t *n); /* state.c: after every frame, a snapshot when one is due */
 
 #endif

@@ -552,7 +552,7 @@ this task: every NTSC test and hash stays the same).
 versioned chunks as `core_gb/src/state.c` does (one chunk per component struct; PRG-RAM, CHR-RAM, the extra
 nametable RAM as their own chunks sized from the cartridge; never the ROM; never cheats).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `nes_save_battery_only` (no battery → size 0), `nes_save_round_trip`, `nes_save_dirty` (a write to $6000–$7FFF
     sets it; MMC1 / MMC3 RAM disabled → no write, no flag), `nes_save_read_any_length` (Review Focus 3: 0, 1,
     RAM − 1, RAM + 1, 3 × RAM under the sanitizer: what fits is copied, the rest 0).
@@ -565,15 +565,15 @@ nametable RAM as their own chunks sized from the cartridge; never the ROM; never
     length, the sample buffer positions, the frame-counter step all set to 0xFFFF… → refused or masked, then 10 frames
     clean under the sanitizer;
   - `nes_rewind_steps_back` (as `test_gb_state.c` does).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: Our own ROM.** `tools/build_nes_test_roms.py` (6502 bytes with labels, as `build_gb_test_roms.py`
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: Our own ROM.** `tools/build_nes_test_roms.py` (6502 bytes with labels, as `build_gb_test_roms.py`
   does for the Game Boy): `nes_demo.nes` — NROM-128, 8 KiB CHR-ROM with a stripe tile and a block tile, battery;
   a background that scrolls one pixel a frame with a split (sprite 0 hit at line 32, then the scroll changes), one
   sprite moving, a pulse tone changing every second and a triangle bass, a counter in $6000 counting the seconds.
   Run it, look at the screenshot, inspect the sound with `tools/wav_probe.py` (pitch of the tone as computed from its
   period), lock `own_nes_demo` in `expected_frames.json` (picture and audio) and the PAL state test. `bash tools/dev.sh
   test` → the new `frame_` / `state_` / `rewind_own_nes_demo` pass; every old one unchanged.
-- [ ] **Step 6:** Commit `nes: the save file, save states and rewind; our own test ROM`.
+- [x] **Step 6:** Commit `nes: the save file, save states and rewind; our own test ROM`.
 
 ### Task 13: Cheats and the RetroAchievements memory view
 

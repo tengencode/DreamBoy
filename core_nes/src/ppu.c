@@ -15,7 +15,6 @@ enum { MASK_GREY = 0x01, MASK_BG_LEFT = 0x02, MASK_SPR_LEFT = 0x04, MASK_BG = 0x
        MASK_RENDER = 0x18, MASK_EMPHASIS = 0xE0 };
 enum { STATUS_OVERFLOW = 0x20, STATUS_HIT = 0x40, STATUS_VBL = 0x80 };
 enum { SPR_BEHIND = 0x20, SPR_ZERO = 0x40 }; /* spr_line's flags beside the palette index */
-enum { EVAL_Y, EVAL_COPY, EVAL_FULL, EVAL_FULL_COPY, EVAL_DONE };
 
 /* --- The address space ------------------------------------------------------------------------------------------ */
 

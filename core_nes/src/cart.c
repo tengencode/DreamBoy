@@ -128,9 +128,39 @@ uint8_t nes_cart_read(const nes_t *n, uint16_t addr, uint8_t open_bus) {
 }
 
 void nes_cart_write(nes_t *n, uint16_t addr, uint8_t v) {
-    if (addr >= 0x6000 && addr < 0x8000 && nes_mmc6(n)) nes_mmc6_write(n, addr, v);
-    else if (addr >= 0x6000 && addr < 0x8000 && n->prg_ram && n->ram_on && !n->ram_ro) n->prg_ram[n->ram_map + (addr & 0x1FFF)] = v;
+    if (addr >= 0x6000 && addr < 0x8000 && nes_mmc6(n)) {
+        nes_mmc6_write(n, addr, v);
+    } else if (addr >= 0x6000 && addr < 0x8000 && n->prg_ram && n->ram_on && !n->ram_ro) {
+        n->prg_ram[n->ram_map + (addr & 0x1FFF)] = v;
+        n->save_dirty = true;
+    }
     nes_mapper_write(n, addr, v);
+}
+
+/* The save file: the whole PRG-RAM buffer of a battery cartridge (the MMC6's 1 KiB is its first KiB). */
+size_t nes_save_size(const nes_t *n) {
+    return n->info.battery && n->prg_ram ? n->prg_ram_len : 0;
+}
+
+size_t nes_save_write(const nes_t *n, uint8_t *buf, size_t cap) {
+    size_t size = nes_save_size(n);
+    if (!size || !buf || cap < size) return 0;
+    memcpy(buf, n->prg_ram, size);
+    return size;
+}
+
+void nes_save_read(nes_t *n, const uint8_t *data, size_t size) {
+    size_t ram = nes_save_size(n);
+    if (!ram) return;
+    size_t fits = !data ? 0 : size < ram ? size : ram;
+    if (fits) memcpy(n->prg_ram, data, fits);
+    memset(n->prg_ram + fits, 0, ram - fits);
+}
+
+int nes_save_dirty(nes_t *n) {
+    int dirty = n->save_dirty && nes_save_size(n);
+    n->save_dirty = false;
+    return dirty;
 }
 
 uint8_t nes_cart_chr_read(const nes_t *n, uint16_t addr) {

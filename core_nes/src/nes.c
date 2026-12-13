@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "nes_internal.h"
+#include "rewind_ring.h"
 
 const nes_region_t nes_regions[2] = {
     [NES_NTSC] = {NES_NTSC_CPU_HZ, 59561, 262, 15},
@@ -17,6 +18,7 @@ nes_t *nes_create(void) {
 void nes_destroy(nes_t *n) {
     if (!n) return;
     nes_cart_free(n);
+    rewind_ring_free(n->rewind);
     free(n);
 }
 
@@ -24,6 +26,7 @@ nes_err_t nes_load_rom(nes_t *n, const uint8_t *rom, size_t size) {
     nes_err_t err = nes_cart_load(n, rom, size);
     if (err != NES_OK) return err;
     nes_reset(n);
+    nes_rewind_configure(n, n->rewind_budget, n->rewind_interval); /* the state's size may be another now */
     return NES_OK;
 }
 
@@ -39,6 +42,7 @@ void nes_reset(nes_t *n) {
     nes_apu_reset(n, true);
     memset(&n->cpu, 0, sizeof n->cpu);
     n->cpu.p = NES_FLAG_U; /* S = 0: the reset sequence takes it to $FD */
+    rewind_ring_clear(n->rewind);
     nes_cpu_reset(n);
 }
 
@@ -46,6 +50,7 @@ void nes_run_frame(nes_t *n) {
     if (!n->info.prg) return;
     n->ppu.frame_ready = false;
     while (!n->ppu.frame_ready) nes_cpu_step(n);
+    nes_rewind_after_frame(n);
 }
 
 /* One CPU cycle before its bus access. The CPU looks at the NMI line after the cycle's first dot (that is where

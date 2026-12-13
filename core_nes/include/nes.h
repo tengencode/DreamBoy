@@ -60,6 +60,22 @@ const uint16_t *nes_framebuffer(const nes_t *n); /* 256x224 BGR555 */
 size_t nes_audio_read(nes_t *n, int16_t *out, size_t max_frames); /* stereo frames read */
 uint32_t nes_rom_crc32(const nes_t *n); /* of the whole file, header included (spec §5.5) */
 
+/* The save file: all the PRG-RAM ($6000-$7FFF) of a cartridge with a battery. */
+size_t nes_save_size(const nes_t *n); /* 0: no battery (or no PRG-RAM) */
+size_t nes_save_write(const nes_t *n, uint8_t *buf, size_t cap); /* bytes written; 0 if cap is too small */
+/* Puts a save file back (after nes_load_rom). Any length is taken: what fits is copied, the rest is 0. */
+void nes_save_read(nes_t *n, const uint8_t *data, size_t size);
+int nes_save_dirty(nes_t *n); /* 1 if the game wrote its saved RAM since the last call (then clears it) */
+
+/* Save states: the whole machine but the ROM; they load only into the same ROM on the same TV system. Loading a
+ * state, a reset or a new ROM forgets the rewind history. */
+size_t nes_state_size(const nes_t *n);
+size_t nes_state_save(const nes_t *n, void *buf, size_t cap); /* bytes written; 0 if cap is too small */
+nes_err_t nes_state_load(nes_t *n, const void *buf, size_t len); /* NES_ERR_STATE: refused, the machine unchanged */
+/* Rewind: a snapshot every interval_frames frames, kept in budget_bytes (0: off). */
+nes_err_t nes_rewind_configure(nes_t *n, size_t budget_bytes, int interval_frames);
+int nes_rewind_step_back(nes_t *n); /* 1: stepped back one snapshot; 0: nothing to go back to */
+
 #ifdef __cplusplus
 }
 #endif

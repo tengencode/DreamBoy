@@ -206,7 +206,10 @@ uint8_t nes_mmc6_read(const nes_t *n, uint16_t addr, uint8_t open_bus) {
 
 void nes_mmc6_write(nes_t *n, uint16_t addr, uint8_t v) {
     unsigned i = addr & 0x3FF, need = i & 0x200 ? 0xC0 : 0x30;
-    if (addr >= 0x7000 && n->prg_ram && (n->mapper.reg[2] & need) == need) n->prg_ram[i] = v;
+    if (addr >= 0x7000 && n->prg_ram && (n->mapper.reg[2] & need) == need) {
+        n->prg_ram[i] = v;
+        n->save_dirty = true;
+    }
 }
 
 void nes_mapper_write(nes_t *n, uint16_t addr, uint8_t v) {
