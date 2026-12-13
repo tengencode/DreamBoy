@@ -74,6 +74,7 @@ void nes_sync_enter(nes_t *n) {
     n->ppu_at = n->apu_at = n->cycles;
     n->ppu_clock = nes_dots_through(n, n->cycles);
     n->sync_at = 0;
+    n->ppu_rgb_stale = true; /* (the caller may have set the palette or $2001 itself) */
 }
 
 void nes_sync(nes_t *n) {

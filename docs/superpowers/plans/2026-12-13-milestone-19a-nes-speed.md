@@ -147,13 +147,13 @@ Step 3, ticked by this plan's last task if the target is met).
 **Interfaces:**
 - Consumes: `nes_ppu_run_to`, `ppu_clock`, `nes_cycle_of_dot` (Task 1).
 
-- [ ] **Step 1: Write the guard test:** `nes_lazy_matches_lockstep_sprites` (NTSC and PAL, 20 frames: CHR-RAM
+- [x] **Step 1: Write the guard test:** `nes_lazy_matches_lockstep_sprites` (NTSC and PAL, 20 frames: CHR-RAM
   tiles, 64 sprites over every line with flips, priorities and palettes, sprite 0 over an opaque tile, a program
   that changes `$2001` (greyscale, the left-8-pixel masks) and `$2000` (8×8 / 8×16, the sprite table) at moving
   points, reads `$2002`, scrolls, and writes CHR-RAM and a palette entry through `$2006` / `$2007`). It passes on
   Task 1's code (batches dot by dot); it guards the fast paths — check it fails with the palette's stale mark
   removed (then undo).
-- [ ] **Step 2: Implement** in `nes_ppu_run_to`'s batch: (a) lines 240 to pre-render − 1 skipped in one step (no
+- [x] **Step 2: Implement** in `nes_ppu_run_to`'s batch: (a) lines 240 to pre-render − 1 skipped in one step (no
   dot there does anything in a batch: their events are horizons); (b) a whole tile of a visible line (dots 8k + 1 to
   8k + 8, rendering on): the 8 background pixels from the shift registers at once (bits 15 − x to 8 − x after the
   first dot's shift and reload, spread into bytes by a multiply), each palette entry's final colour cached per
@@ -163,9 +163,9 @@ Step 3, ticked by this plan's last task if the target is met).
   work dot by dot without the per-dot dispatch (`tile_dots`); (d) dots 257–336 (sprite slots and the next line's
   first tiles) in one call; (e) a visible line with rendering off: the backdrop in one fill; (f) anything else one
   dot as before.
-- [ ] **Step 3: Run** the unit tests, the NES CTest groups and the bench; keep only the parts that pay (tried and
+- [x] **Step 3: Run** the unit tests, the NES CTest groups and the bench; keep only the parts that pay (tried and
   dropped: the 8 sprite-evaluation dots after the tile's pixels instead of beside them — slower).
-- [ ] **Step 4: Commit** `nes: the picture chip runs whole tiles and skips VBlank lines in a batch`.
+- [x] **Step 4: Commit** `nes: the picture chip runs whole tiles and skips VBlank lines in a batch`.
 
 ### Task 3: The rest of the profile, the checks, the documents
 

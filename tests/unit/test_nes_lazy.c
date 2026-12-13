@@ -117,3 +117,51 @@ TEST(nes_public_calls_leave_chips_caught_up) {
     CHECK_EQ(n->apu_at, n->cycles);
     nes_destroy(n);
 }
+
+/* CHR-RAM tiles, a nametable, 64 sprites over every line (flips, priorities, palettes; sprite 0 over an opaque
+ * tile), and a program that changes $2001 (greyscale, the left-8-pixel masks) and $2000 (8x8 / 8x16, the sprite
+ * table) at moving points of the frame, reads $2002, scrolls, and writes CHR-RAM and a palette entry through
+ * $2006 / $2007. */
+static nes_t *sprite_machine(nes_timing_t t) {
+    static const uint8_t code[] = {
+        0xE6, 0x10, 0xA6, 0x10, 0xCA, 0xD0, 0xFD, 0xA5, 0x10, 0x29, 0x1F, 0x09, 0x18, 0x8D, 0x01, 0x20, 0xA5, 0x10,
+        0x29, 0x28, 0x8D, 0x00, 0x20, 0xAD, 0x02, 0x20, 0x8D, 0x05, 0x20, 0x8D, 0x05, 0x20, 0xA9, 0x00, 0x8D, 0x06,
+        0x20, 0x8D, 0x06, 0x20, 0xA5, 0x10, 0x8D, 0x07, 0x20, 0xA9, 0x3F, 0x8D, 0x06, 0x20, 0xA5, 0x10, 0x29, 0x1F,
+        0x8D, 0x06, 0x20, 0xA5, 0x10, 0x8D, 0x07, 0x20, 0x4C, 0x00, 0x80,
+    };
+    size_t size;
+    uint8_t *rom = nestu_rom(32, 0, 0, 0, &size);
+    memcpy(rom + 16, code, sizeof code);
+    nes_t *n = nes_create();
+    nes_set_timing(n, t);
+    CHECK_EQ(nes_load_rom(n, rom, size), NES_OK);
+    free(rom);
+    static const char *tiles[5][8] = {
+        {"33333333", "33333333", "33333333", "33333333", "33333333", "33333333", "33333333", "33333333"},
+        {"01230123", "12301230", "23012301", "30123012", "01230123", "12301230", "23012301", "30123012"},
+        {"00011000", "00122100", "01233210", "12333321", "12333321", "01233210", "00122100", "00011000"},
+        {"10000001", "02000020", "00300300", "00033000", "00033000", "00300300", "02000020", "10000001"},
+        {"11110000", "11110000", "22220000", "22220000", "00003333", "00003333", "00001111", "00001111"},
+    };
+    for (int table = 0; table < 2; table++)
+        for (int i = 0; i < 5; i++) nestu_tile(n, table, i, tiles[i]);
+    for (int i = 0; i < 0x800; i++) n->ppu.ciram[i] = (uint8_t)(i * 7 % 5);
+    for (int i = 0; i < 32; i++) n->ppu.palette[i] = (uint8_t)(i * 7 & 0x3F);
+    for (int s = 0; s < 64; s++) {
+        n->ppu.oam[s * 4] = (uint8_t)(s * 37 % 232);
+        n->ppu.oam[s * 4 + 1] = (uint8_t)(s % 5);
+        n->ppu.oam[s * 4 + 2] = (uint8_t)(s * 0x23 & 0xE3);
+        n->ppu.oam[s * 4 + 3] = (uint8_t)(s * 53);
+    }
+    n->ppu.oam[0] = 20, n->ppu.oam[1] = 0, n->ppu.oam[3] = 40; /* sprite 0 over tile 0, opaque everywhere */
+    return n;
+}
+
+TEST(nes_lazy_matches_lockstep_sprites) {
+    for (int t = 0; t < 2; t++) {
+        nes_t *a = sprite_machine(t ? NES_PAL : NES_NTSC), *b = sprite_machine(t ? NES_PAL : NES_NTSC);
+        same_frames(a, b, 20);
+        nes_destroy(a);
+        nes_destroy(b);
+    }
+}

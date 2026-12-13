@@ -208,6 +208,8 @@ struct nes {
     uint64_t ppu_at, apu_at;    /* the CPU cycles the picture and the sound chip have run through */
     uint64_t ppu_clock;         /* the picture dot last run, counted from power-on (its cycle: nes_cycle_of_dot) */
     bool lockstep;              /* tests: run both chips every cycle (what the lazy machine must equal) */
+    uint16_t ppu_rgb[32];       /* each palette entry as drawn now (greyscale, emphasis): ppu.c's whole tiles */
+    bool ppu_rgb_stale;         /* the palette or $2001 changed since ppu_rgb was made */
     nes_code_t cheats[NES_MAX_CHEATS]; /* the switched-on codes (the frontend's: a new ROM drops them) */
     size_t ncheats;
     void (*debug_hook)(nes_t *n, uint16_t addr, uint8_t v, bool write); /* tests: sees every bus access */

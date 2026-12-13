@@ -40,7 +40,7 @@ static void mem_write(nes_t *n, uint16_t addr, uint8_t v) {
     addr &= 0x3FFF;
     if (addr < 0x2000) nes_cart_chr_write(n, addr, v);
     else if (addr < 0x3F00) n->ppu.ciram[nametable_at(n, addr)] = v;
-    else n->ppu.palette[palette_at(addr)] = v & 0x3F;
+    else n->ppu.palette[palette_at(addr)] = v & 0x3F, n->ppu_rgb_stale = true;
 }
 
 /* --- Scroll counters (v = yyy NN YYYYY XXXXX: fine Y, nametable, coarse Y, coarse X) -------------------------- */
@@ -165,7 +165,7 @@ void nes_ppu_write(nes_t *n, uint16_t addr, uint8_t v) {
         p->t = (uint16_t)((p->t & ~0x0C00) | (v & 3) << 10);
         update_nmi(n);
         break;
-    case 1: p->mask = v; break;
+    case 1: p->mask = v, n->ppu_rgb_stale = true; break;
     case 3: p->oam_addr = v; break;
     case 4:
         if (fetching(n)) { /* the write is lost; OAMADDR's sprite number moves on */
@@ -205,9 +205,13 @@ void nes_ppu_write(nes_t *n, uint16_t addr, uint8_t v) {
 
 /* The rendering's reads take two dots: the address goes out on the chip's bus on the first (the cartridge sees it
  * there: MMC3 counts A12 rises), the byte comes on the second. */
-static void addr_out(nes_t *n, uint16_t addr) {
+static void addr_out_at(nes_t *n, uint16_t addr, uint64_t clock) { /* clock: the dot's number (ppu_clock) */
     n->ppu.bus = addr;
-    if (n->info.mapper == 4) nes_mapper_ppu_addr(n, addr, nes_cycle_of_dot(n, n->ppu_clock));
+    if (n->info.mapper == 4) nes_mapper_ppu_addr(n, addr, nes_cycle_of_dot(n, clock));
+}
+
+static void addr_out(nes_t *n, uint16_t addr) {
+    addr_out_at(n, addr, n->ppu_clock);
 }
 
 static uint8_t fetch(const nes_t *n) {
@@ -256,9 +260,8 @@ static bool oam_step(nes_ppu_t *p, unsigned by) {
 /* Dots 1-256 of a visible line: secondary OAM cleared to $FF (1-64), then the next line's first 8 sprites in OAM
  * order copied into it (65-256: OAM read on odd dots, acted on at even ones). After 8 are found, the Y checks walk
  * n and m together - the hardware's bug: the overflow flag misses some 9th sprites and comes from other bytes. */
-static void sprite_eval(nes_t *n) {
+static inline __attribute__((always_inline)) void sprite_eval(nes_t *n, unsigned d) {
     nes_ppu_t *p = &n->ppu;
-    unsigned d = p->dot;
     if (d <= 64) {
         if (!(d & 1)) p->oam2[(d >> 1) - 1] = 0xFF;
         if (d == 64) p->oam2_i = 0, p->eval = EVAL_Y;
@@ -312,9 +315,9 @@ static void sprite_eval(nes_t *n) {
  * Empty slots fetch tile $FF (the cartridge sees those addresses too). Each sprite's opaque pixels go into spr_line
  * where no earlier slot has one: an earlier sprite wins the pixel even when it is behind the background, which then
  * hides the later one too (the priority quirk). */
-static void sprite_fetch(nes_t *n) {
+static inline __attribute__((always_inline)) void sprite_fetch(nes_t *n, unsigned d) {
     nes_ppu_t *p = &n->ppu;
-    unsigned d = p->dot, slot = (d - 257) >> 3, k = (d - 257) & 7;
+    unsigned slot = (d - 257) >> 3, k = (d - 257) & 7;
     const uint8_t *s = &p->oam2[slot * 4];
     p->oam_addr = 0;
     if (d == 257) p->spr_count = p->line < 240 ? p->oam2_i >> 2 : 0; /* the pre-render line: none for line 0 */
@@ -381,7 +384,7 @@ static void fetch_dot(nes_t *n, unsigned d, bool visible) {
         bg_fetch(n, d);
         if (visible) {
             draw(n, d - 1u);
-            sprite_eval(n);
+            sprite_eval(n, d);
         }
         if (!(d & 7)) step_x(p);
         if (d == 256) step_y(p);
@@ -390,7 +393,7 @@ static void fetch_dot(nes_t *n, unsigned d, bool visible) {
             bg_fetch(n, d);
             memset(p->spr_line, 0, sizeof p->spr_line);
         }
-        sprite_fetch(n);
+        sprite_fetch(n, d);
         if (d == 257) p->v = (uint16_t)((p->v & ~0x041F) | (p->t & 0x041F));
         if (!visible && d >= 280 && d <= 304) p->v = (uint16_t)((p->v & ~0x7BE0) | (p->t & 0x7BE0));
     } else {
@@ -437,12 +440,209 @@ void nes_ppu_dot(nes_t *n) {
     }
 }
 
-/* A batch never holds an event dot (nes.c's horizon), so nothing in it reaches the CPU. */
+/* Dots d0 to d0 + count - 1 (1-256, within one tile 8k + 1 to 8k + 8) of a line that fetches, with rendering on:
+ * fetch_dot's work (bg_fetch, on a visible line draw and sprite_eval, the scroll steps) with what no dot in a batch
+ * can change (the mask, fine X, the picture row) read once and the shift registers kept in locals. The fetched bytes
+ * reach the shift registers only at the next tile's reload. */
+static inline __attribute__((always_inline)) void tile_dots(nes_t *n, unsigned d0, unsigned count, bool visible) {
+    nes_ppu_t *p = &n->ppu;
+    unsigned mask = p->mask, fine = 15u - p->x, grey = mask & MASK_GREY ? 0x30 : 0x3F;
+    bool left = d0 <= 8;
+    bool bg = (mask & MASK_BG) && (!left || (mask & MASK_BG_LEFT));
+    bool spr = (mask & MASK_SPR) && (!left || (mask & MASK_SPR_LEFT)) && p->spr_count; /* (none: spr_line is 0) */
+    const uint16_t *colours = &nes_palette[(mask & MASK_EMPHASIS) << 1];
+    uint16_t *row = p->line >= 8 && p->line < 8 + NES_HEIGHT ? &n->frame[(p->line - 8) * NES_WIDTH] : NULL;
+    uint16_t lo = p->bg_lo, hi = p->bg_hi, alo = p->at_lo, ahi = p->at_hi;
+    uint64_t clock = n->ppu_clock;
+    for (unsigned j = 0; j < count; j++) {
+        unsigned d = d0 + j, i = ((d - 1) & 7) + 1, v = p->v;
+        uint64_t at = clock + j + 1;
+        if (d != 1) {
+            lo <<= 1, hi <<= 1, alo <<= 1, ahi <<= 1;
+            if (i == 1) lo |= p->pt_lo, hi |= p->pt_hi, alo |= p->at & 1 ? 0xFF : 0, ahi |= p->at & 2 ? 0xFF : 0;
+        }
+        switch (i) {
+        case 1: addr_out_at(n, (uint16_t)(0x2000 | (v & 0x0FFF)), at); break;
+        case 2: p->nt = p->ciram[nametable_at(n, p->bus)]; break;
+        case 3: addr_out_at(n, (uint16_t)(0x23C0 | (v & 0x0C00) | (v >> 4 & 0x38) | (v >> 2 & 0x07)), at); break;
+        case 4: p->at = p->ciram[nametable_at(n, p->bus)] >> ((v >> 4 & 4) | (v & 2)) & 3; break;
+        case 5: addr_out_at(n, (uint16_t)((p->ctrl & CTRL_BG_1000) << 8 | p->nt << 4 | v >> 12), at); break;
+        case 6: p->pt_lo = nes_cart_chr_read(n, p->bus); break;
+        case 7: addr_out_at(n, (uint16_t)(p->bus + 8), at); break;
+        default: p->pt_hi = nes_cart_chr_read(n, p->bus); break;
+        }
+        if (visible) {
+            unsigned x = d - 1, px = 0, sp = spr ? p->spr_line[x] : 0;
+            if (bg) {
+                px = (lo >> fine & 1) | (hi >> fine & 1) << 1;
+                if (px) px |= ((alo >> fine & 1) | (ahi >> fine & 1) << 1) << 2;
+            }
+            if ((sp & SPR_ZERO) && px && x != 255) p->status |= STATUS_HIT;
+            unsigned colour = p->palette[sp && (!px || !(sp & SPR_BEHIND)) ? sp & 0x1F : px] & grey;
+            if (row) row[x] = colours[colour];
+            sprite_eval(n, d);
+        }
+        if (i == 8) step_x(p);
+        if (d == 256) step_y(p);
+    }
+    p->bg_lo = lo, p->bg_hi = hi, p->at_lo = alo, p->at_hi = ahi;
+    n->ppu_clock = clock + count;
+    p->dot = (uint16_t)(d0 + count);
+}
+
+/* Byte j of the result is bit 7 - j of b (0 or 1): a tile's 8 pixels, left first. */
+static inline uint64_t spread(unsigned b) {
+    uint64_t x = (b * 0x0101010101010101ull) & 0x0102040810204080ull;
+    return (x + 0x7F7F7F7F7F7F7F7Full) >> 7 & 0x0101010101010101ull;
+}
+
+/* Dots 8k + 1 to 8k + 8 of a visible line with rendering on: tile_dots' work, the pixels worked out together. A
+ * pixel shows bit 15 - x of a shift register after its dot's shift: over the tile those are bits 15 - x to 8 - x of
+ * the registers after the first dot's shift and reload. The fetches and the evaluation share nothing with them. */
+static void tile(nes_t *n, unsigned k) {
+    nes_ppu_t *p = &n->ppu;
+    unsigned base = k << 3, mask = p->mask, sh = 8u - p->x;
+    uint16_t lo = p->bg_lo, hi = p->bg_hi, alo = p->at_lo, ahi = p->at_hi;
+    if (k) {
+        lo = (uint16_t)(lo << 1 | p->pt_lo), hi = (uint16_t)(hi << 1 | p->pt_hi);
+        alo = (uint16_t)(alo << 1 | (p->at & 1 ? 0xFF : 0)), ahi = (uint16_t)(ahi << 1 | (p->at & 2 ? 0xFF : 0));
+    }
+    uint64_t pix = 0;
+    if ((mask & MASK_BG) && (k || (mask & MASK_BG_LEFT))) {
+        pix = spread(lo >> sh & 0xFF) | spread(hi >> sh & 0xFF) << 1;
+        uint64_t on = (pix | pix >> 1) & 0x0101010101010101ull; /* the backdrop (0) takes no palette bits */
+        pix |= (spread(alo >> sh & 0xFF) << 2 | spread(ahi >> sh & 0xFF) << 3) & on * 0x0C;
+    }
+    p->bg_lo = (uint16_t)(lo << 7), p->bg_hi = (uint16_t)(hi << 7);
+    p->at_lo = (uint16_t)(alo << 7), p->at_hi = (uint16_t)(ahi << 7);
+    const uint16_t *rgb = n->ppu_rgb;
+    uint16_t *row = p->line >= 8 && p->line < 8 + NES_HEIGHT ? &n->frame[(p->line - 8) * NES_WIDTH + base] : NULL;
+    if ((mask & MASK_SPR) && (k || (mask & MASK_SPR_LEFT)) && p->spr_count) {
+        const uint8_t *spr = &p->spr_line[base];
+        for (unsigned j = 0; j < 8; j++) {
+            unsigned px = pix >> 8 * j & 0xFF, sp = spr[j];
+            if ((sp & SPR_ZERO) && px && base + j != 255) p->status |= STATUS_HIT;
+            if (row) row[j] = rgb[sp && (!px || !(sp & SPR_BEHIND)) ? sp & 0x1F : px];
+        }
+    } else if (row) {
+        for (unsigned j = 0; j < 8; j++) row[j] = rgb[pix >> 8 * j & 0xFF];
+    }
+    uint64_t clock = n->ppu_clock;
+    unsigned v = p->v;
+    addr_out_at(n, (uint16_t)(0x2000 | (v & 0x0FFF)), clock + 1);
+    p->nt = p->ciram[nametable_at(n, p->bus)];
+    addr_out_at(n, (uint16_t)(0x23C0 | (v & 0x0C00) | (v >> 4 & 0x38) | (v >> 2 & 0x07)), clock + 3);
+    p->at = p->ciram[nametable_at(n, p->bus)] >> ((v >> 4 & 4) | (v & 2)) & 3;
+    addr_out_at(n, (uint16_t)((p->ctrl & CTRL_BG_1000) << 8 | p->nt << 4 | v >> 12), clock + 5);
+    p->pt_lo = nes_cart_chr_read(n, p->bus);
+    addr_out_at(n, (uint16_t)(p->bus + 8), clock + 7);
+    p->pt_hi = nes_cart_chr_read(n, p->bus);
+    n->ppu_clock = clock + 8;
+    for (unsigned d = base + 1; d <= base + 8; d++) sprite_eval(n, d);
+    step_x(p);
+    if (k == 31) step_y(p);
+    p->dot = (uint16_t)(base + 9);
+}
+
+static void tile_part(nes_t *n, unsigned d0, unsigned count, bool visible) {
+    if (visible) tile_dots(n, d0, count, true);
+    else tile_dots(n, d0, count, false);
+}
+
+/* Dots d0 to d0 + count - 1 (257-336) of a line that fetches, with rendering on: fetch_dot's work for the sprite
+ * slots and the next line's first two tiles, without a dispatch per dot. */
+static inline __attribute__((always_inline)) void tail_dots(nes_t *n, unsigned d0, unsigned count, bool visible) {
+    nes_ppu_t *p = &n->ppu;
+    for (unsigned d = d0; d < d0 + count; d++) {
+        n->ppu_clock++;
+        if (d <= 320) {
+            if (d == 257) {
+                bg_fetch(n, d);
+                memset(p->spr_line, 0, sizeof p->spr_line);
+            }
+            sprite_fetch(n, d);
+            if (d == 257) p->v = (uint16_t)((p->v & ~0x041F) | (p->t & 0x041F));
+            if (!visible && d >= 280 && d <= 304) p->v = (uint16_t)((p->v & ~0x7BE0) | (p->t & 0x7BE0));
+        } else {
+            bg_fetch(n, d);
+            if (d == 328 || d == 336) step_x(p);
+        }
+    }
+    p->dot = (uint16_t)(d0 + count);
+}
+
+static void line_tail(nes_t *n, bool visible) { /* all of 257-336: unrolled a slot at a time */
+    for (unsigned slot = 0; slot < 8; slot++) {
+        if (visible) tail_dots(n, 257 + slot * 8, 8, true);
+        else tail_dots(n, 257 + slot * 8, 8, false);
+    }
+    tail_dots(n, 321, 16, visible);
+}
+
+static void tail_part(nes_t *n, unsigned d0, unsigned count, bool visible) {
+    if (visible) tail_dots(n, d0, count, true);
+    else tail_dots(n, d0, count, false);
+}
+
+/* Dots d0 to d0 + count - 1 (1-256) of a visible line with rendering off: draw's backdrop, the same every dot. */
+static void blank(nes_t *n, unsigned d0, unsigned count) {
+    nes_ppu_t *p = &n->ppu;
+    n->ppu_clock += count;
+    p->dot = (uint16_t)(d0 + count);
+    if (p->line < 8 || p->line >= 8 + NES_HEIGHT) return;
+    unsigned colour = p->palette[(p->v & 0x3F00) == 0x3F00 ? palette_at(p->v) : 0];
+    if (p->mask & MASK_GREY) colour &= 0x30;
+    uint16_t c = nes_palette[(p->mask & MASK_EMPHASIS) << 1 | colour], *row = &n->frame[(p->line - 8) * NES_WIDTH];
+    for (unsigned x = d0 - 1; x < d0 - 1 + count; x++) row[x] = c;
+}
+
+/* A batch never holds an event dot (nes.c's horizon), so nothing in it reaches the CPU: the lines after the picture
+ * (240 to the pre-render line) do nothing and are skipped whole, and the rest runs in spans of dots that do the same
+ * work: a tile, the sprite slots and the next line's first tiles, a backdrop. */
 void nes_ppu_run_to(nes_t *n, uint64_t cycle) {
     if (cycle <= n->ppu_at) return;
     uint64_t dots = nes_dots_through(n, cycle) - nes_dots_through(n, n->ppu_at);
     n->ppu_at = cycle;
-    while (dots--) nes_ppu_dot(n);
+    nes_ppu_t *p = &n->ppu;
+    unsigned pre = nes_regions[n->run_timing].lines - 1u;
+    if (n->ppu_rgb_stale) { /* draw()'s last steps for each palette entry */
+        unsigned grey = p->mask & MASK_GREY ? 0x30 : 0x3F;
+        for (int i = 0; i < 32; i++) n->ppu_rgb[i] = nes_palette[(p->mask & MASK_EMPHASIS) << 1 | (p->palette[i] & grey)];
+        n->ppu_rgb_stale = false;
+    }
+    while (dots) {
+        unsigned d = p->dot, line = p->line, count;
+        bool fetches = line < 240 || line == pre;
+        if (line >= 240 && line < pre) {
+            unsigned left = 341u - d;
+            if (dots < left) {
+                p->dot = (uint16_t)(d + dots);
+                n->ppu_clock += dots;
+                return;
+            }
+            dots -= left;
+            n->ppu_clock += left;
+            p->dot = 0;
+            p->line++;
+            continue;
+        }
+        if (fetches && d >= 1 && d <= 256 && rendering(n)) {
+            count = 8 - ((d - 1) & 7);
+            if (count == 8 && dots >= 8 && line < 240) tile(n, d >> 3);
+            else tile_part(n, d, count = count < dots ? count : (unsigned)dots, line < 240);
+        } else if (fetches && d >= 257 && d <= 336 && rendering(n)) {
+            count = 337 - d;
+            if (count == 80 && dots >= 80) line_tail(n, line < 240);
+            else tail_part(n, d, count = count < dots ? count : (unsigned)dots, line < 240);
+        } else if (line < 240 && d >= 1 && d <= 256) {
+            count = 257 - d < dots ? 257 - d : (unsigned)dots;
+            blank(n, d, count);
+        } else {
+            nes_ppu_dot(n);
+            count = 1;
+        }
+        dots -= count;
+    }
 }
 
 void nes_ppu_reset(nes_t *n, bool power) {
