@@ -29,7 +29,9 @@ uint8_t nes_debug_peek(const nes_t *n, uint16_t addr) {
 }
 
 void nes_debug_step(nes_t *n) {
+    nes_sync_enter(n);
     nes_cpu_step(n);
+    nes_sync(n);
 }
 
 uint64_t nes_debug_cycles(const nes_t *n) {
@@ -40,7 +42,9 @@ void nes_debug_press_reset(nes_t *n) {
     n->dma_pending = false;
     nes_ppu_reset(n, false);
     nes_apu_reset(n, false);
+    nes_sync_enter(n);
     nes_cpu_reset(n);
+    nes_sync(n);
 }
 
 void nes_debug_ppu_pos(const nes_t *n, int *line, int *dot) {

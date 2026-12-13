@@ -209,6 +209,7 @@ static nes_err_t state_load(nes_t *n, const void *buf, size_t len) {
     }
     nes_mapper_update(n); /* where the banks are is worked out from the registers, never taken from the file */
     nes_apu_changed(n);
+    nes_sync_enter(n);
     return NES_OK;
 }
 

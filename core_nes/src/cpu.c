@@ -1,5 +1,5 @@
 /* The 6502 (the NES's 2A03 / 2A07: no decimal mode). A plain interpreter in which every cycle is a bus access:
- * nes_bus_read / nes_bus_write tick the machine first, so each instruction takes exactly its cycles, with the dummy
+ * nes_cpu_read / nes_cpu_write tick the machine first, so each instruction takes exactly its cycles, with the dummy
  * reads and writes the real chip makes (NESdev wiki: "6502 cycle times", "CPU interrupts", "CPU unofficial
  * opcodes").
  *
@@ -16,11 +16,11 @@ static void dma(nes_t *n, uint16_t addr);
 /* A read cycle: where a waiting sample fetch halts the CPU (writes cannot be halted). */
 static uint8_t rd(nes_t *n, uint16_t addr) {
     if (n->apu.dmc_dma && n->cycles + 1 >= n->apu.dmc_halt_at) dma(n, addr);
-    return nes_bus_read(n, addr);
+    return nes_cpu_read(n, addr);
 }
 
 static void wr(nes_t *n, uint16_t addr, uint8_t v) {
-    nes_bus_write(n, addr, v);
+    nes_cpu_write(n, addr, v);
 }
 
 static uint8_t fetch(nes_t *n) {
@@ -346,21 +346,21 @@ static void dma(nes_t *n, uint16_t addr) {
         if (!oam && dmc < 0) return;
         bool get = !((n->cycles + 1) & 1);
         if (dmc >= 2 && get) {
-            nes_apu_dmc_fill(n, nes_bus_read(n, a->dmc_addr));
+            nes_apu_dmc_fill(n, nes_cpu_read(n, a->dmc_addr));
             dmc = -1;
             continue;
         }
         if (oam && started && get && !have) {
-            v = nes_bus_read(n, (uint16_t)(n->dma_page << 8 | i));
+            v = nes_cpu_read(n, (uint16_t)(n->dma_page << 8 | i));
             have = true;
         } else if (oam && have && !get) {
-            nes_bus_write(n, 0x2004, v);
+            nes_cpu_write(n, 0x2004, v);
             have = false;
             oam = ++i < 256;
         } else if (idle++ && (addr == 0x4016 || addr == 0x4017)) {
-            nes_tick(n); /* the controllers see back-to-back reads as one (NES-001): no more clocks */
+            nes_tick_fast(n); /* the controllers see back-to-back reads as one (NES-001): no more clocks */
         } else {
-            nes_bus_read(n, addr);
+            nes_cpu_read(n, addr);
         }
         started = true;
         if (dmc >= 0) dmc++;
@@ -372,7 +372,7 @@ static void dma(nes_t *n, uint16_t addr) {
 void nes_cpu_step(nes_t *n) {
     nes_cpu_t *c = &n->cpu;
     if (c->jammed) {
-        nes_tick(n);
+        nes_tick_fast(n);
         return;
     }
     if (c->take_int) interrupt(n, INT_HW);

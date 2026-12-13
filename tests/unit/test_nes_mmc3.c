@@ -123,7 +123,7 @@ TEST(nes_mmc6_ram) {
 }
 
 static void a12(nes_t *n, bool high) {
-    nes_mapper_ppu_addr(n, high ? 0x1000 : 0x0FFF);
+    nes_mapper_ppu_addr(n, high ? 0x1000 : 0x0FFF, n->cycles);
 }
 
 /* A12 low for 3 CPU cycles, then a rise: one clock. */

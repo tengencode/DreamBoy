@@ -85,6 +85,10 @@ static void sync(nes_t *n) {
     n->apu_quiet = n->apu_lag = 0;
 }
 
+void nes_apu_settle(nes_t *n) {
+    sync(n);
+}
+
 /* --- The channels ---------------------------------------------------------------------------------------------- */
 
 static int sweep_target(const nes_apu_ch_t *c, int ch) {
@@ -192,6 +196,8 @@ static void dmc_restart(nes_apu_t *a) {
 
 void nes_apu_dmc_fill(nes_t *n, uint8_t v) {
     nes_apu_t *a = &n->apu;
+    nes_apu_run_to(n, n->cycles); /* (the DMA's own cycles ran with the old buffer) */
+    n->sync_at = n->cycles + 1;    /* the next refill may ask again: look for it */
     a->dmc_dma = false;
     a->dmc_buf = v;
     a->dmc_full = true;
@@ -289,6 +295,15 @@ static void put_sample(nes_apu_t *a, int16_t v) {
 static void busy_cycle(nes_t *n);
 static void sample(nes_apu_t *a, uint32_t hz);
 
+/* Every cycle's output: the filters, the box average, a sample when one is due. */
+static inline __attribute__((always_inline)) void output(nes_t *n, nes_apu_t *a) {
+    a->box += nes_apu_filter(a, n->apu_mix);
+    a->box_n++;
+    a->box_acc += NES_AUDIO_RATE;
+    uint32_t hz = nes_regions[n->run_timing].cpu_hz;
+    if (a->box_acc >= hz) sample(a, hz);
+}
+
 /* (the common case kept small: the rest is out of line, so this one inlines into nes_tick) */
 void nes_apu_cycle(nes_t *n) {
     nes_apu_t *a = &n->apu;
@@ -299,11 +314,41 @@ void nes_apu_cycle(nes_t *n) {
     } else {
         busy_cycle(n);
     }
-    a->box += nes_apu_filter(a, n->apu_mix);
-    a->box_n++;
-    a->box_acc += NES_AUDIO_RATE;
-    uint32_t hz = nes_regions[n->run_timing].cpu_hz;
-    if (a->box_acc >= hz) sample(a, hz);
+    output(n, a);
+}
+
+/* A batch holds no cycle the CPU could see (nes_apu_horizon): busy cycles one by one, quiet runs in one loop. */
+void nes_apu_run_to(nes_t *n, uint64_t cycle) {
+    nes_apu_t *a = &n->apu;
+    while (n->apu_at < cycle) {
+        if (!n->apu_quiet) {
+            n->apu_at++;
+            nes_apu_cycle(n);
+            continue;
+        }
+        uint64_t left = cycle - n->apu_at;
+        uint32_t k = left < n->apu_quiet ? (uint32_t)left : n->apu_quiet;
+        n->apu_at += k;
+        a->half_now = false;
+        n->apu_quiet -= k;
+        n->apu_lag += k;
+        while (k--) output(n, a);
+    }
+}
+
+/* The first cycle after apu_at in which the CPU could see the sound chip without a register access: a frame
+ * counter step (its IRQ), a $4017 write landing, or, while a sample plays, the output unit taking the next byte (the
+ * memory reader's DMA request). The channels' timers change nothing the CPU sees. */
+uint64_t nes_apu_horizon(const nes_t *n) {
+    const nes_apu_t *a = &n->apu;
+    if (a->fc_delay || !n->apu_fc_next) return n->apu_at + 1;
+    uint64_t h = n->apu_at + (uint16_t)(n->apu_fc_next - (uint16_t)(a->fc + n->apu_lag));
+    if (a->dmc_left && !a->dmc_dma) {
+        uint16_t timer = (uint16_t)(a->dmc_timer - n->apu_lag);
+        uint64_t refill = n->apu_at + timer + 1u + (a->dmc_bits - 1u) * dmc_rates[n->run_timing][a->dmc[0] & 15];
+        if (refill < h) h = refill;
+    }
+    return h;
 }
 
 __attribute__((noinline)) static void sample(nes_apu_t *a, uint32_t hz) {

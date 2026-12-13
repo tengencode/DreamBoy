@@ -1,0 +1,119 @@
+/* The lazy picture and sound chips (nes.c's catch-up): a machine that catches its chips up in batches between
+ * events must end every frame byte for byte where one running everything each CPU cycle (lockstep) does. */
+#include <stdlib.h>
+#include <string.h>
+
+#include "nes_debug.h"
+#include "nestestutil.h"
+#include "test.h"
+
+TEST(nes_dots_and_cycles) {
+    static const uint8_t idle[] = {0x4C, 0x00, 0x80};
+    nes_t *n = nestu_boot(idle, sizeof idle);
+    CHECK_EQ(nes_dots_through(n, 4), 12);
+    CHECK_EQ(nes_cycle_of_dot(n, 12), 4);
+    CHECK_EQ(nes_cycle_of_dot(n, 13), 5);
+    for (uint64_t d = 1; d <= 400; d++) {
+        uint64_t c = nes_cycle_of_dot(n, d);
+        CHECK(nes_dots_through(n, c - 1) < d && d <= nes_dots_through(n, c));
+    }
+    nes_set_timing(n, NES_PAL);
+    nes_reset(n);
+    CHECK_EQ(nes_dots_through(n, 5), 16);
+    CHECK_EQ(nes_dots_through(n, 6), 19);
+    CHECK_EQ(nes_cycle_of_dot(n, 16), 5);
+    CHECK_EQ(nes_cycle_of_dot(n, 17), 6);
+    for (uint64_t d = 1; d <= 400; d++) {
+        uint64_t c = nes_cycle_of_dot(n, d);
+        CHECK(nes_dots_through(n, c - 1) < d && d <= nes_dots_through(n, c));
+    }
+    nes_destroy(n);
+}
+
+/* Runs a (lazy) and b (lockstep) frame by frame; their states must match after every frame. */
+static void same_frames(nes_t *a, nes_t *b, int frames) {
+    b->lockstep = true;
+    size_t size = nes_state_size(a);
+    uint8_t *sa = malloc(size), *sb = malloc(size);
+    for (int f = 0; f < frames; f++) {
+        nes_run_frame(a);
+        nes_run_frame(b);
+        CHECK_EQ(a->cycles, b->cycles);
+        CHECK_EQ(nes_state_save(a, sa, size), size);
+        CHECK_EQ(nes_state_save(b, sb, size), size);
+        CHECK(memcmp(sa, sb, size) == 0);
+        if (memcmp(sa, sb, size) != 0) break;
+    }
+    free(sa);
+    free(sb);
+}
+
+/* Rendering on and off, scroll and address writes, $2007, $2002 and $4015 reads, a pulse note, $4017, the looping
+ * sample channel's DMA and the sprite DMA, with a delay that grows by one loop each time round. */
+static const uint8_t busy_program[] = {
+    0xA9, 0x1E, 0x8D, 0x01, 0x20, 0xA9, 0x80, 0x8D, 0x00, 0x20, 0xA9, 0x4F, 0x8D, 0x10, 0x40, 0xA9, 0x1F, 0x8D,
+    0x15, 0x40,                                     /* $8014: */
+    0xAD, 0x02, 0x20, 0xA9, 0x03, 0x8D, 0x05, 0x20, 0x8D, 0x05, 0x20, 0xA9, 0x21, 0x8D, 0x06, 0x20, 0xA9, 0x00,
+    0x8D, 0x06, 0x20, 0xA9, 0x55, 0x8D, 0x07, 0x20, 0xAD, 0x15, 0x40, 0xA9, 0xBF, 0x8D, 0x00, 0x40, 0xA9, 0x08,
+    0x8D, 0x03, 0x40, 0xA5, 0x10, 0x8D, 0x17, 0x40, 0xE6, 0x10, 0xA6, 0x10, 0x9D, 0x00, 0x02,
+    0xCA, 0xD0, 0xFD,                               /* DEX, BNE */
+    0xA9, 0x02, 0x8D, 0x14, 0x40, 0xA5, 0x10, 0x29, 0x18, 0x09, 0x06, 0x8D, 0x01, 0x20, 0x4C, 0x14, 0x80,
+};
+
+TEST(nes_lazy_matches_lockstep) {
+    for (int t = 0; t < 2; t++) {
+        nes_t *a = nestu_boot(busy_program, sizeof busy_program), *b = nestu_boot(busy_program, sizeof busy_program);
+        nes_set_timing(a, t ? NES_PAL : NES_NTSC);
+        nes_set_timing(b, t ? NES_PAL : NES_NTSC);
+        nes_reset(a);
+        nes_reset(b);
+        same_frames(a, b, 20);
+        nes_destroy(a);
+        nes_destroy(b);
+    }
+}
+
+/* MMC3: rendering with sprites at $1000 (A12 rises clock the line counter), the IRQ on, a latch that changes every
+ * time round, $2002 reads; the IRQ handler acknowledges it. */
+static nes_t *mmc3_machine(void) {
+    static const uint8_t code[] = {
+        0xA9, 0x1E, 0x8D, 0x01, 0x20, 0xA9, 0x88, 0x8D, 0x00, 0x20, 0xA9, 0x14, 0x8D, 0x00, 0xC0, 0x8D, 0x01, 0xC0,
+        0x8D, 0x01, 0xE0, 0x58,                       /* $E016: */
+        0xE6, 0x10, 0xA6, 0x10, 0xCA, 0xD0, 0xFD, 0xA5, 0x10, 0x29, 0x1F, 0x09, 0x08, 0x8D, 0x00, 0xC0, 0xAD, 0x02,
+        0x20, 0x4C, 0x16, 0xE0,
+    };
+    static const uint8_t irq[] = {0x8D, 0x00, 0xE0, 0x8D, 0x01, 0xE0, 0x40};
+    size_t size;
+    uint8_t *rom = nestu_rom(32, 8, 4, 0, &size), *last = rom + 16 + 0x6000;
+    memcpy(last, code, sizeof code);
+    memcpy(last + 0x100, irq, sizeof irq);
+    last[0x200] = 0x40;                               /* NMI: RTI at $E200 */
+    last[0x1FFA] = 0x00, last[0x1FFB] = 0xE2;
+    last[0x1FFC] = 0x00, last[0x1FFD] = 0xE0;
+    last[0x1FFE] = 0x00, last[0x1FFF] = 0xE1;
+    nes_t *n = nes_create();
+    CHECK_EQ(nes_load_rom(n, rom, size), NES_OK);
+    free(rom);
+    return n;
+}
+
+TEST(nes_lazy_matches_lockstep_mmc3) {
+    nes_t *a = mmc3_machine(), *b = mmc3_machine();
+    same_frames(a, b, 20);
+    CHECK(a->mapper.counter != 0 || a->mapper.latch != 0); /* the counter ran */
+    nes_destroy(a);
+    nes_destroy(b);
+}
+
+TEST(nes_public_calls_leave_chips_caught_up) {
+    nes_t *n = nestu_boot(busy_program, sizeof busy_program);
+    for (int i = 0; i < 50; i++) {
+        nes_debug_step(n);
+        CHECK_EQ(n->ppu_at, n->cycles);
+        CHECK_EQ(n->apu_at, n->cycles);
+    }
+    nes_run_frame(n);
+    CHECK_EQ(n->ppu_at, n->cycles);
+    CHECK_EQ(n->apu_at, n->cycles);
+    nes_destroy(n);
+}

@@ -95,7 +95,7 @@ static uint8_t drive(nes_t *n, uint8_t v, uint8_t driven) {
 /* The chip's address bus shows v while it is not fetching (the cartridge sees it: $2006 / $2007 can clock MMC3). */
 static void bus_v(nes_t *n) {
     n->ppu.bus = n->ppu.v & 0x3FFF;
-    nes_mapper_ppu_addr(n, n->ppu.bus);
+    nes_mapper_ppu_addr(n, n->ppu.bus, n->cycles);
 }
 
 /* --- Registers -------------------------------------------------------------------------------------------------- */
@@ -207,7 +207,7 @@ void nes_ppu_write(nes_t *n, uint16_t addr, uint8_t v) {
  * there: MMC3 counts A12 rises), the byte comes on the second. */
 static void addr_out(nes_t *n, uint16_t addr) {
     n->ppu.bus = addr;
-    nes_mapper_ppu_addr(n, addr);
+    if (n->info.mapper == 4) nes_mapper_ppu_addr(n, addr, nes_cycle_of_dot(n, n->ppu_clock));
 }
 
 static uint8_t fetch(const nes_t *n) {
@@ -401,6 +401,7 @@ static void fetch_dot(nes_t *n, unsigned d, bool visible) {
 
 void nes_ppu_dot(nes_t *n) {
     nes_ppu_t *p = &n->ppu;
+    n->ppu_clock++;
     unsigned d = p->dot, line = p->line, pre = nes_regions[n->run_timing].lines - 1u;
     if (line < 240 || line == pre) {
         if (rendering(n)) {
@@ -434,6 +435,14 @@ void nes_ppu_dot(nes_t *n) {
         p->line = 0;
         p->odd = !p->odd;
     }
+}
+
+/* A batch never holds an event dot (nes.c's horizon), so nothing in it reaches the CPU. */
+void nes_ppu_run_to(nes_t *n, uint64_t cycle) {
+    if (cycle <= n->ppu_at) return;
+    uint64_t dots = nes_dots_through(n, cycle) - nes_dots_through(n, n->ppu_at);
+    n->ppu_at = cycle;
+    while (dots--) nes_ppu_dot(n);
 }
 
 void nes_ppu_reset(nes_t *n, bool power) {

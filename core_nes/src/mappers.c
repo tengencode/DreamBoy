@@ -181,17 +181,17 @@ static void mmc3_write(nes_t *n, uint16_t addr, uint8_t v) {
 }
 
 /* The line counter's clock: a PPU A12 rise after A12 stayed low for 3 CPU cycles (M2's falling edges). */
-void nes_mapper_ppu_addr(nes_t *n, uint16_t addr) {
+void nes_mapper_ppu_addr(nes_t *n, uint16_t addr, uint64_t cycle) {
     nes_mapper_t *m = &n->mapper;
     if (n->info.mapper != 4) return;
     bool high = addr & 0x1000;
-    if (high && !m->a12 && n->cycles - m->a12_low_at >= 3) {
+    if (high && !m->a12 && cycle - m->a12_low_at >= 3) {
         if (m->counter == 0 || m->reload) m->counter = m->latch;
         else m->counter--;
         m->reload = false;
         if (m->counter == 0 && m->irq_on) nes_cpu_set_irq(n, NES_IRQ_MAPPER, 1);
     }
-    if (!high && m->a12) m->a12_low_at = n->cycles;
+    if (!high && m->a12) m->a12_low_at = cycle;
     m->a12 = high;
 }
 

@@ -201,14 +201,41 @@ struct nes {
     uint16_t apu_fc_next;       /* the frame counter's next step after apu.fc (0: work it out again) */
     uint32_t apu_quiet;         /* cycles ahead in which only the counters count (no step, timer or change due) */
     uint32_t apu_lag;           /* quiet cycles not yet taken off the counters (nes_apu_sync) */
+    /* The lazy chips (nes.c): a CPU cycle only counts; the picture and sound chips catch up before the CPU touches
+     * their registers or a cartridge register, at the end of a frame, and at sync_at, the first cycle in which
+     * something the CPU sees without a register access may change (nes_tick_slow runs it as one whole cycle). */
+    uint64_t sync_at;           /* 0: the next cycle */
+    uint64_t ppu_at, apu_at;    /* the CPU cycles the picture and the sound chip have run through */
+    uint64_t ppu_clock;         /* the picture dot last run, counted from power-on (its cycle: nes_cycle_of_dot) */
+    bool lockstep;              /* tests: run both chips every cycle (what the lazy machine must equal) */
     nes_code_t cheats[NES_MAX_CHEATS]; /* the switched-on codes (the frontend's: a new ROM drops them) */
     size_t ncheats;
     void (*debug_hook)(nes_t *n, uint16_t addr, uint8_t v, bool write); /* tests: sees every bus access */
 };
 
-void nes_tick(nes_t *n); /* one CPU cycle: called before every bus access */
-uint8_t nes_bus_read(nes_t *n, uint16_t addr);
+void nes_tick(nes_t *n); /* one whole CPU cycle, everything caught up (tests; the CPU uses nes_tick_fast) */
+uint8_t nes_bus_read(nes_t *n, uint16_t addr);           /* a CPU access with everything caught up (tests) */
 void nes_bus_write(nes_t *n, uint16_t addr, uint8_t v);
+uint8_t nes_cpu_read(nes_t *n, uint16_t addr);           /* the CPU's own accesses: the chips catch up lazily */
+void nes_cpu_write(nes_t *n, uint16_t addr, uint8_t v);
+void nes_tick_slow(nes_t *n);
+void nes_sync(nes_t *n);       /* both chips caught up to n->cycles */
+void nes_sync_enter(nes_t *n); /* a public call starts: everything is caught up, the next cycle finds sync_at */
+uint64_t nes_dots_through(const nes_t *n, uint64_t cycle); /* picture dots in CPU cycles 1..cycle */
+uint64_t nes_cycle_of_dot(const nes_t *n, uint64_t dot);   /* the CPU cycle whose dots include dot (1-based) */
+
+/* One CPU cycle before its bus access. Until sync_at it only counts and does the CPU's look at the NMI line and its
+ * interrupt poll: the line and the IRQ sources change only at register accesses or in sync_at's cycles. */
+static inline void nes_tick_fast(nes_t *n) {
+    nes_cpu_t *c = &n->cpu;
+    if (++n->cycles >= n->sync_at) {
+        nes_tick_slow(n);
+        return;
+    }
+    if (c->nmi_line && !c->nmi_seen) c->nmi_edge = true;
+    c->nmi_seen = c->nmi_line;
+    c->poll = c->nmi_edge || (c->irq && !(c->p & NES_FLAG_I));
+}
 uint8_t nes_bus_peek(const nes_t *n, uint16_t addr); /* no time passes, no side effects */
 
 void nes_cpu_reset(nes_t *n); /* the reset sequence (power-on and the reset button): 7 cycles */
@@ -217,7 +244,8 @@ void nes_cpu_set_nmi(nes_t *n, int level);
 void nes_cpu_set_irq(nes_t *n, int source_bit, int level); /* source_bit: one NES_IRQ_* */
 
 void nes_ppu_reset(nes_t *n, bool power); /* power-on: all zero; the reset button: the registers the wiki lists */
-void nes_ppu_dot(nes_t *n);                /* one dot; nes_tick calls it 3 times a CPU cycle */
+void nes_ppu_dot(nes_t *n);                /* one dot (the next ppu_clock); nes_tick runs 3 a CPU cycle */
+void nes_ppu_run_to(nes_t *n, uint64_t cycle); /* the picture chip caught up through that CPU cycle */
 uint8_t nes_ppu_read(nes_t *n, uint16_t addr);  /* $2000-$3FFF, mirrored every 8 */
 void nes_ppu_write(nes_t *n, uint16_t addr, uint8_t v);
 uint8_t nes_ppu_peek(const nes_t *n, uint16_t addr); /* the picture chip's own space, no side effects */
@@ -225,6 +253,9 @@ uint8_t nes_ppu_peek(const nes_t *n, uint16_t addr); /* the picture chip's own s
 void nes_apu_init(nes_t *n);              /* nes_create: the mixer's tables */
 void nes_apu_reset(nes_t *n, bool power); /* power-on: all quiet; the reset button: silenced; both restart $4017 */
 void nes_apu_cycle(nes_t *n);             /* one CPU cycle; nes_tick calls it */
+void nes_apu_run_to(nes_t *n, uint64_t cycle); /* the sound chip caught up through that CPU cycle */
+uint64_t nes_apu_horizon(const nes_t *n);      /* its next cycle the CPU could see (after apu_at) */
+void nes_apu_settle(nes_t *n);                 /* the quiet cycles taken off the counters (a public call ends) */
 uint8_t nes_apu_read(nes_t *n);           /* $4015 */
 void nes_apu_write(nes_t *n, uint16_t addr, uint8_t v); /* $4000-$4013, $4015, $4017 */
 void nes_apu_quarter(nes_t *n);           /* the frame counter's clocks: envelopes and the linear counter */
@@ -247,7 +278,8 @@ void nes_cart_chr_write(nes_t *n, uint16_t addr, uint8_t v); /* CHR-RAM only */
 void nes_mapper_reset(nes_t *n);  /* power-on registers, then nes_mapper_update */
 void nes_mapper_update(nes_t *n); /* banks, PRG-RAM window, mirroring from the registers (also after a state load) */
 void nes_mapper_write(nes_t *n, uint16_t addr, uint8_t v); /* CPU writes to $4020-$FFFF */
-void nes_mapper_ppu_addr(nes_t *n, uint16_t addr); /* an address on the picture chip's bus (MMC3 watches A12) */
+void nes_mapper_ppu_addr(nes_t *n, uint16_t addr, uint64_t cycle); /* an address on the picture chip's bus in that
+                                                                     * CPU cycle (MMC3 watches A12) */
 bool nes_mmc6(const nes_t *n);                      /* mapper 4, NES 2.0 submapper 1: the MMC6's own RAM */
 uint8_t nes_mmc6_read(const nes_t *n, uint16_t addr, uint8_t open_bus); /* $6000-$7FFF */
 void nes_mmc6_write(nes_t *n, uint16_t addr, uint8_t v);
