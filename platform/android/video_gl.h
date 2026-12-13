@@ -14,7 +14,7 @@
 #define VIDEO_FILTER_GRID 1      /* the first row and column of each cell darker: the LCD's grid */
 #define VIDEO_FILTER_SCANLINES 2 /* the lower half of each cell darker: a TV's lines */
 
-/* Draws BGR555 frames (up to 240x160) with OpenGL ES 3.0: one integer texture, one quad, a shader that
+/* Draws BGR555 frames (up to 256x224) with OpenGL ES 3.0: one integer texture, one quad, a shader that
  * unpacks the 15-bit colour (sharp: the nearest texel; smooth: the 4 nearest mixed). Every call needs the
  * same current GLES 3 context. */
 typedef struct {

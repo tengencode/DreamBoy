@@ -152,7 +152,7 @@ fun raSummary(ra: RaUi, hardcore: Boolean): String = when (ra.signIn) {
 fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, keysChanged: Int, biosName: String,
                    onPage: (SettingsPage) -> Unit, onBack: () -> Unit, onChange: (Settings) -> Unit,
                    onPickKey: (bit: Int, device: Int) -> Unit, onResetKeys: () -> Unit, onChooseBios: () -> Unit,
-                   onBuiltInBios: () -> Unit, onEditLayout: (sideways: Boolean, gameBoy: Boolean) -> Unit = { _, _ -> },
+                   onBuiltInBios: () -> Unit, onEditLayout: (sideways: Boolean, family: String) -> Unit = { _, _ -> },
                    importedSkins: List<ImportedSkin> = emptyList(), onImportSkin: () -> Unit = {},
                    onRemoveSkin: (Int) -> Unit = {}, backup: BackupStatus = BackupStatus(), onBackUp: () -> Unit = {},
                    onRestore: () -> Unit = {}, onUndoRestore: () -> Unit = {}, onAutoBackup: (Boolean) -> Unit = {},
@@ -168,9 +168,10 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
     fun chosen(family: String) = importedSkins.firstOrNull { it.number == s.skinImportFor(family) && it.family == family }
     val chosenGba = chosen(Console.GBA.family)
     val chosenGb = chosen(Console.GB.family)
+    val chosenNes = chosen(Console.NES.family)
     val builtIn = Skins.at(s.skin).name
-    val skinName = if (chosenGba == null && chosenGb == null) builtIn
-        else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn}"
+    val skinName = if (chosenGba == null && chosenGb == null && chosenNes == null) builtIn
+        else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn} · NES: ${chosenNes?.name ?: builtIn}"
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) { // the sign-in fields stay above the keyboard
             ScreenHeader(page.title, onBack = onBack, subtitle = if (page == SettingsPage.LICENCE) Licences.SHIPPED[licence].part else null)
@@ -246,27 +247,34 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         }
                         Group {
                         val own = "This skin sets its own layout"
-                        val edit = "Move and size every button and the game picture"
-                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit upright layout", if (chosenGba?.upright == true) own else edit,
-                            enabled = chosenGba?.upright != true) { onEditLayout(false, false) }
-                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit sideways layout", if (chosenGba?.sideways == true) own else edit,
-                            enabled = chosenGba?.sideways != true) { onEditLayout(true, false) }
+                        // Each family's rows say whose they are (19b: with three families, unnamed rows read as "all games").
+                        val gba = "For GBA games"
+                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit GBA upright layout", if (chosenGba?.upright == true) own else gba,
+                            enabled = chosenGba?.upright != true) { onEditLayout(false, "gba") }
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit GBA sideways layout", if (chosenGba?.sideways == true) own else gba,
+                            enabled = chosenGba?.sideways != true) { onEditLayout(true, "gba") }
                         // Game Boy and Game Boy Color games: another picture shape and no L and R, so their own layouts,
                         // and their own imported skin (17c).
                         val gb = "For Game Boy and Game Boy Color games"
                         NavRow(Icons.Filled.StayCurrentPortrait, "Edit Game Boy upright layout", if (chosenGb?.upright == true) own else gb,
-                            enabled = chosenGb?.upright != true) { onEditLayout(false, true) }
+                            enabled = chosenGb?.upright != true) { onEditLayout(false, "gb") }
                         NavRow(Icons.Filled.StayCurrentLandscape, "Edit Game Boy sideways layout", if (chosenGb?.sideways == true) own else gb,
-                            enabled = chosenGb?.sideways != true, last = true) { onEditLayout(true, true) }
+                            enabled = chosenGb?.sideways != true) { onEditLayout(true, "gb") }
+                        // NES games (19b): their 8:7 picture and no L and R, so their own layouts too.
+                        val nes = "For NES games"
+                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit NES upright layout", if (chosenNes?.upright == true) own else nes,
+                            enabled = chosenNes?.upright != true) { onEditLayout(false, "nes") }
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit NES sideways layout", if (chosenNes?.sideways == true) own else nes,
+                            enabled = chosenNes?.sideways != true, last = true) { onEditLayout(true, "nes") }
                         }
                     }
                     SettingsPage.SKIN -> {
                         // The built-in skin is in use wherever a family has no imported one.
-                        SkinGrid(if (chosenGba != null && chosenGb != null) -1 else s.skin, importedSkins,
-                            setOfNotNull(chosenGba?.number, chosenGb?.number), onPick = { onChange(s.withBuiltIn(it)) },
+                        SkinGrid(if (chosenGba != null && chosenGb != null && chosenNes != null) -1 else s.skin, importedSkins,
+                            setOfNotNull(chosenGba?.number, chosenGb?.number, chosenNes?.number), onPick = { onChange(s.withBuiltIn(it)) },
                             onPickImported = { n, family -> onChange(s.withImported(family, n)) }, onImport = onImportSkin,
                             onRemove = onRemoveSkin)
-                        Help("Import skins made for the Delta emulator (.deltaskin files) for Game Boy, Game Boy Color or GBA. " +
+                        Help("Import skins made for the Delta emulator (.deltaskin files) for NES, Game Boy, Game Boy Color or GBA. " +
                             "Each console keeps its own imported skin; a built-in skin is for every console. " +
                             "Press and hold an imported skin to remove it.")
                     }
@@ -470,7 +478,7 @@ private fun ImportedTile(skin: ImportedSkin, chosen: Boolean, onClick: () -> Uni
                 }
                 // Whose games it is for: the console mark printed on label stock, as the cartridge labels print it
                 // (print, so the same in both themes; GB also means Game Boy Color).
-                Text(if (skin.family == Console.GBA.family) Console.GBA.mark else Console.GB.mark,
+                Text(Console.ofFamily(skin.family).mark,
                     style = MaterialTheme.typography.labelMedium, color = Color(Palette.LIGHT.ink),
                     modifier = Modifier.align(Alignment.TopStart).padding(4.dp)
                         .background(Color(Palette.LABEL_STOCK), RoundedCornerShape(3.dp))
@@ -675,8 +683,27 @@ fun LookDialog(look: Int, strips: List<IntArray>, first: String?, onPick: (Int) 
  */
 @Composable
 fun GameSettingsDialog(name: String, game: GameSettings.Game, detected: Pair<Int, Boolean>?, onChange: (GameSettings.Game) -> Unit,
-                       onDone: () -> Unit, grey: Boolean = false, lookStrips: List<IntArray> = emptyList()) {
-    if (grey) {
+                       onDone: () -> Unit, console: Console = Console.GBA, lookStrips: List<IntArray> = emptyList(),
+                       detectedTv: Int? = null) {
+    if (console == Console.NES) { // 19b: an NES game's one setting, its TV system
+        val tvs = listOf(GameSettings.AUTO, GameSettings.TV_NTSC, GameSettings.TV_PAL)
+        AlertDialog(
+            onDismissRequest = onDone,
+            title = { Text("Game settings") },
+            text = {
+                Column {
+                    Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+                    Text("TV system", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(bottom = 8.dp))
+                    Choices(tvs.map(GameSettings::tvName), tvs.indexOf(game.tv).coerceAtLeast(0),
+                        onPick = { onChange(game.copy(tv = tvs[it])) })
+                    Help(GameSettings.tvHelp(detectedTv))
+                }
+            },
+            confirmButton = { TextButton(onClick = onDone) { Text("Done") } },
+        )
+        return
+    }
+    if (console == Console.GB) {
         var picking by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = onDone,

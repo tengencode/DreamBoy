@@ -6,7 +6,12 @@
 #include "gba.h"
 #include "gbtestutil.h"
 #include "machine.h"
+#include "nes.h"
+#include "nes_debug.h"
 #include "test.h"
+
+/* From nestestutil.h, whose internal header cannot share a file with the Game Boy one (both name a cart_info_t). */
+uint8_t *nestu_rom(size_t prg_kib, size_t chr_kib, int mapper, uint8_t flags6, size_t *size);
 
 /* A 0x200-byte ROM with a valid Game Boy Advance header and "b ." at its start. */
 static uint8_t *gba_rom(void) {
@@ -223,5 +228,146 @@ TEST(machine_tilt_reaches_each_core) { /* 17c part 2 */
     gba_set_cart_hardware(machine_gba(m), GBA_HW_TILT);
     CHECK_EQ(machine_has_tilt(m), 1);
     machine_set_tilt(m, 1000, -1000);
+    machine_destroy(m);
+}
+
+/* Milestone 19: the NES. */
+
+TEST(machine_kind_numbers_unchanged) { /* the app keeps these numbers (settings, game list) */
+    CHECK_EQ(MACHINE_NONE, 0);
+    CHECK_EQ(MACHINE_GBA, 1);
+    CHECK_EQ(MACHINE_GB, 2);
+    CHECK_EQ(MACHINE_GBC, 3);
+    CHECK_EQ(MACHINE_NES, 4);
+}
+
+TEST(machine_detect_nes) {
+    size_t size;
+    uint8_t *rom = nestu_rom(16, 8, 0, 0, &size);
+    CHECK_EQ(machine_detect(rom, size, "x.gba"), MACHINE_NES); /* the magic wins over the name */
+    CHECK_EQ(machine_detect(rom, size, NULL), MACHINE_NES);
+    CHECK_EQ(machine_detect(rom, 3, NULL), MACHINE_NONE); /* too short for the magic, no name */
+    rom[3] = 0x1B;                                        /* no magic: the name decides */
+    CHECK_EQ(machine_detect(rom, size, "x.NES"), MACHINE_NES);
+    CHECK_EQ(machine_detect(rom, size, "x.bin"), MACHINE_NONE);
+    free(rom);
+    rom = gbtu_rom(0x8000, 0, 0, 0); /* a Game Boy header under an NES name: the content */
+    CHECK_EQ(machine_detect(rom, 0x8000, "x.nes"), MACHINE_GB);
+    memcpy(rom, "NES\x1A", 4); /* a Game Boy ROM whose first code bytes spell the magic stays a Game Boy ROM */
+    CHECK_EQ(machine_detect(rom, 0x8000, NULL), MACHINE_GB);
+    free(rom);
+    rom = gba_rom();
+    CHECK_EQ(machine_detect(rom, 0x200, "x.nes"), MACHINE_GBA);
+    free(rom);
+}
+
+TEST(machine_nes_runs) {
+    size_t size;
+    uint8_t *rom = nestu_rom(32, 8, 0, 0, &size);
+    machine_t *m = machine_create(MACHINE_NES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    CHECK_EQ(machine_kind(m), MACHINE_NES);
+    CHECK_EQ(machine_width(m), 256);
+    CHECK_EQ(machine_height(m), 224);
+    CHECK(machine_nes(m) != NULL);
+    CHECK(machine_gb(m) == NULL);
+    CHECK(machine_gba(m) == NULL);
+    machine_run_frame(m); /* power-on to line 240: a short first frame */
+    uint64_t before = nes_debug_cycles(machine_nes(m));
+    machine_run_frame(m);
+    CHECK(nes_debug_cycles(machine_nes(m)) - before >= 29780 - 7); /* a frame, give or take an instruction */
+    CHECK(machine_framebuffer(m) != NULL);
+    CHECK(!strcmp(machine_title(m), ""));
+    CHECK_EQ(machine_crc32(m), nes_rom_crc32(machine_nes(m)));
+    rom[6] = 0xF0; /* mapper 15: not one of ours */
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_ERR_UNSUPPORTED);
+    CHECK_EQ(machine_load_rom(m, rom, 10), MACHINE_ERR_ROM);
+    machine_destroy(m);
+    free(rom);
+    m = machine_create(MACHINE_GB);
+    CHECK(machine_nes(m) == NULL);
+    machine_destroy(m);
+}
+
+static bool near(double a, double b) {
+    return a > b - 0.0001 && a < b + 0.0001;
+}
+
+TEST(machine_fps_each_console) {
+    machine_t *m = machine_create(MACHINE_GBA);
+    CHECK(near(machine_fps(m), 59.7275));
+    machine_destroy(m);
+    m = machine_create(MACHINE_GB);
+    CHECK(near(machine_fps(m), 59.7275));
+    machine_destroy(m);
+    size_t size;
+    uint8_t *rom = nestu_rom(32, 8, 0, 0, &size);
+    m = machine_create(MACHINE_NES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    CHECK(near(machine_fps(m), 60.0988));
+    nes_set_timing(machine_nes(m), NES_PAL);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    CHECK(near(machine_fps(m), 50.0070));
+    machine_destroy(m);
+    free(rom);
+}
+
+TEST(machine_nes_no_extras) {
+    size_t size;
+    uint8_t *rom = nestu_rom(32, 8, 0, 0, &size);
+    machine_t *m = machine_create(MACHINE_NES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    CHECK_EQ(machine_has_rumble(m), 0);
+    CHECK_EQ(machine_rumble_active(m), 0);
+    CHECK_EQ(machine_has_tilt(m), 0);
+    machine_set_tilt(m, 32767, -32767);
+    machine_set_look(m, 1);
+    machine_set_rtc(m, 1700000000, 3600);
+    machine_set_keys(m, 0xFFFF);
+    machine_run_frame(m);
+    machine_destroy(m);
+}
+
+/* The machine layer passes an NES game's save file on (Task 12 of milestone 19a). */
+TEST(machine_nes_save) {
+    size_t size;
+    uint8_t *rom = nestu_rom(32, 8, 0, 0x02, &size); /* battery */
+    machine_t *m = machine_create(MACHINE_NES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    CHECK_EQ(machine_save_size(m), 0x2000);
+    static uint8_t save[0x2000];
+    save[0] = 0x5A;
+    CHECK_EQ(machine_save_read(m, save, sizeof save), MACHINE_OK);
+    CHECK_EQ(nes_debug_peek(machine_nes(m), 0x6000), 0x5A);
+    CHECK_EQ(machine_save_dirty(m), 0);
+    save[0] = 0;
+    CHECK_EQ(machine_save_write(m, save, sizeof save), sizeof save);
+    CHECK_EQ(save[0], 0x5A);
+    machine_destroy(m);
+}
+
+/* The machine layer passes NES cheats on with the core's own type numbers (Task 13 of milestone 19a). */
+TEST(machine_nes_cheats) {
+    int bad = -1;
+    CHECK_EQ(machine_cheat_check(MACHINE_NES, "ZILPGX", 0, &bad), (int)NES_CHEAT_GAME_GENIE);
+    CHECK_EQ(bad, 0);
+    CHECK_EQ(machine_cheat_check(MACHINE_NES, "0010:42", 0, &bad), (int)NES_CHEAT_RAW);
+    CHECK_EQ(bad, 0);
+    machine_cheat_check(MACHINE_NES, "01AA23C1", 0, &bad); /* a Game Boy code */
+    CHECK_EQ(bad, 1);
+    size_t size;
+    uint8_t *rom = nestu_rom(32, 8, 0, 0, &size);
+    machine_t *m = machine_create(MACHINE_NES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    const char *good = "0010:42", *bad_text = "01AA23C1";
+    int type = NES_CHEAT_RAW;
+    CHECK_EQ(machine_cheats_set(m, &good, &type, 1), MACHINE_OK);
+    machine_run_frame(m);
+    CHECK_EQ(nes_debug_peek(machine_nes(m), 0x10), 0x42);
+    CHECK_EQ(machine_cheats_set(m, &bad_text, &type, 1), MACHINE_ERR_CHEAT);
+    CHECK_EQ(machine_cheats_set(m, NULL, NULL, 0), MACHINE_OK);
     machine_destroy(m);
 }

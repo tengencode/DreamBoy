@@ -53,7 +53,11 @@ class States(filesDir: File, gameId: String) {
         }
 
         /** A frame's width and height from its pixel count: a Game Boy's 160 x 144, else a GBA's 240 x 160. */
-        fun sizeOf(pixels: Int): Pair<Int, Int> = if (pixels == 160 * 144) 160 to 144 else 240 to 160
+        fun sizeOf(pixels: Int): Pair<Int, Int> = when (pixels) {
+            160 * 144 -> 160 to 144
+            256 * 224 -> 256 to 224
+            else -> 240 to 160
+        }
 
         fun bitmapOf(bgr555: ShortArray): Bitmap {
             val (w, h) = sizeOf(bgr555.size)

@@ -56,4 +56,57 @@ class GameSettingsTest {
         store.put("aaaa0001.look", 99) // from a newer version: not a look here
         assertEquals(Looks.SAME, GameSettings(store).of("aaaa0001").look)
     }
+
+    @Test
+    fun tvRoundTripsAndAutoIsNotStored() { // 19b: an NES game's TV system
+        val store = MemoryStore()
+        val gs = GameSettings(store)
+        gs.set("aaaa0003", GameSettings.Game(tv = GameSettings.TV_PAL))
+        assertEquals(1, store.get("aaaa0003.tv"))
+        assertEquals(GameSettings.TV_PAL, GameSettings(store).of("aaaa0003").tv)
+        gs.set("aaaa0003", GameSettings.Game(tv = GameSettings.TV_NTSC))
+        assertEquals(GameSettings.TV_NTSC, GameSettings(store).of("aaaa0003").tv)
+        gs.set("aaaa0003", GameSettings.Game())
+        assertEquals(null, store.get("aaaa0003.tv"))
+        assertEquals(true, GameSettings.Game(tv = GameSettings.TV_PAL).detects) // (detects is the save type and clock)
+    }
+
+    /** Review focus 1: a store written by 1.4.0 has no TV system: every game is Auto. */
+    @Test
+    fun aStoreFrom140HasNoTvSetting() {
+        val store = MemoryStore()
+        assertEquals(GameSettings.AUTO, GameSettings(store).of("aaaa0003").tv)
+        store.put("aaaa0003.tv", 7) // not a TV system
+        assertEquals(GameSettings.AUTO, GameSettings(store).of("aaaa0003").tv)
+    }
+
+    @Test
+    fun detectedTvIsRemembered() {
+        val store = MemoryStore()
+        val gs = GameSettings(store)
+        assertEquals(null, gs.detectedTv("aaaa0003"))
+        gs.rememberTv("aaaa0003", GameSettings.TV_PAL)
+        assertEquals(GameSettings.TV_PAL, GameSettings(store).detectedTv("aaaa0003"))
+        gs.rememberTv("aaaa0003", -1) // not an NES game's answer: nothing changes
+        assertEquals(GameSettings.TV_PAL, gs.detectedTv("aaaa0003"))
+        store.put("aaaa0003.detected_tv", 5)
+        assertEquals(null, gs.detectedTv("aaaa0003"))
+    }
+
+    @Test
+    fun tvNames() {
+        // short, so three fit side by side in the dialog at a large font size (the longer ones were cut off, Task 11)
+        assertEquals(listOf("Auto", "60 Hz", "50 Hz"),
+            listOf(GameSettings.AUTO, GameSettings.TV_NTSC, GameSettings.TV_PAL).map(GameSettings::tvName))
+    }
+
+    @Test
+    fun theTvHelpSaysWhatEachMeansAndWhatAutoChose() {
+        val rest = "Used the next time this game opens. Save states made with the other setting don't load."
+        assertEquals("60 Hz for US and Japanese games, 50 Hz for European ones. $rest", GameSettings.tvHelp(null))
+        assertEquals("60 Hz for US and Japanese games, 50 Hz for European ones. Auto chose 50 Hz the last time. $rest",
+            GameSettings.tvHelp(GameSettings.TV_PAL))
+        assertEquals("60 Hz for US and Japanese games, 50 Hz for European ones. Auto chose 60 Hz the last time. $rest",
+            GameSettings.tvHelp(GameSettings.TV_NTSC))
+    }
 }

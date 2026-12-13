@@ -14,6 +14,7 @@ endif()
 add_subdirectory(core_common) # the rewind ring both cores share
 add_subdirectory(core)
 add_subdirectory(core_gb) # the Game Boy / Game Boy Color core (milestone 17)
+add_subdirectory(core_nes) # the NES core (milestone 19)
 add_subdirectory(machine) # one layer over both cores
 
 # The speed benchmark: on the PC with the other tools, for Android on its own (tools/dev.sh phone-bench).
@@ -33,6 +34,8 @@ if(NOT ANDROID)
     if(Python3_FOUND)
         add_test(NAME game_check_tools COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/test_game_check.py)
         add_test(NAME public_scan_tools COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/test_public_scan.py)
+        # core_nes/src/palette.c is what tools/gen_nes_palette.py writes, byte for byte.
+        add_test(NAME nes_palette_table COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_nes_palette.py --check)
     endif()
     add_subdirectory(tools/common)
     add_subdirectory(tools/testrunner)
@@ -75,6 +78,17 @@ if(NOT ANDROID)
                      --expect-hash 60c8ffd4e91d3ba5)
     add_test(NAME own_gb_tilt_saves
              COMMAND testrunner ${GB_TILT} --frames 60 --keys 5:START --state-at 30 --expect-hash e59526dba5898e25)
+
+    # Our own NES demo on the European TV system, through a save state half-way (spec §5.6: a state keeps its timing).
+    # Its NTSC picture and sound are in expected_frames.json.
+    add_test(NAME own_nes_demo_pal_state
+             COMMAND testrunner ${PROJECT_SOURCE_DIR}/tests/own_roms/nes_demo.nes --tv pal --state-at 100 --frames 200
+                     --expect-hash 79db89acab059c83 --expect-audio-hash a7060e83da6d1a55)
+    # A raw cheat holds the demo's seconds counter at $6000 (19a Task 13): the tone it picks changes, the picture not.
+    add_test(NAME own_nes_demo_cheat
+             COMMAND testrunner ${PROJECT_SOURCE_DIR}/tests/own_roms/nes_demo.nes --frames 200
+                     --cheat ${PROJECT_SOURCE_DIR}/tests/own_roms/nes_demo_cheat.txt
+                     --expect-hash ee384115fc1a31bf --expect-audio-hash 93583e08da126ab9)
 
     # Approved frame fingerprints; each runs a ROM for N frames and compares the picture hash.
     set(FRAMES_FILE ${PROJECT_SOURCE_DIR}/tests/expected_frames.json)
@@ -151,6 +165,46 @@ if(NOT ANDROID)
             add_test(NAME gb_${g_name}
                      COMMAND testrunner "${PROJECT_SOURCE_DIR}/tests/roms/gb/${g_rom}" ${g_args} --frames ${g_frames})
             set_tests_properties(gb_${g_name} PROPERTIES SKIP_RETURN_CODE 77)
+        endforeach()
+    endif()
+
+    # NES test ROMs (tests/roms/nes/, fetched by tools/fetch_test_roms.py): tests/nes_tests.json lists each ROM and how
+    # it reports - "log" (nestest's CPU log, "log": its file), "memtext" (blargg's text at $6000; "expect", default
+    # "Passed") or "hash" (the picture after "frames"); "tv" (auto / ntsc / pal) is optional.
+    set(NES_TESTS_FILE ${PROJECT_SOURCE_DIR}/tests/nes_tests.json)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${NES_TESTS_FILE})
+    file(READ ${NES_TESTS_FILE} NES_TESTS_JSON)
+    string(JSON nes_count LENGTH "${NES_TESTS_JSON}" tests)
+    if(nes_count GREATER 0)
+        math(EXPR last_nes "${nes_count} - 1")
+        set(NES_DIR ${PROJECT_SOURCE_DIR}/tests/roms/nes)
+        foreach(i RANGE ${last_nes})
+            string(JSON n_name GET "${NES_TESTS_JSON}" tests ${i} name)
+            string(JSON n_rom GET "${NES_TESTS_JSON}" tests ${i} rom)
+            string(JSON n_mode GET "${NES_TESTS_JSON}" tests ${i} mode)
+            string(JSON n_frames ERROR_VARIABLE no_frames GET "${NES_TESTS_JSON}" tests ${i} frames)
+            if(no_frames)
+                set(n_frames 2400)
+            endif()
+            if(n_mode STREQUAL "log")
+                string(JSON n_log GET "${NES_TESTS_JSON}" tests ${i} log)
+                set(n_args --nes-log "${NES_DIR}/${n_log}")
+            elseif(n_mode STREQUAL "memtext")
+                string(JSON n_expect ERROR_VARIABLE no_expect GET "${NES_TESTS_JSON}" tests ${i} expect)
+                if(no_expect)
+                    set(n_expect Passed)
+                endif()
+                set(n_args --nes-memtext ${n_expect} --frames ${n_frames})
+            else()
+                string(JSON n_hash GET "${NES_TESTS_JSON}" tests ${i} hash)
+                set(n_args --frames ${n_frames} --expect-hash ${n_hash})
+            endif()
+            string(JSON n_tv ERROR_VARIABLE no_tv GET "${NES_TESTS_JSON}" tests ${i} tv)
+            if(NOT no_tv)
+                list(APPEND n_args --tv ${n_tv})
+            endif()
+            add_test(NAME nes_${n_name} COMMAND testrunner "${NES_DIR}/${n_rom}" ${n_args})
+            set_tests_properties(nes_${n_name} PROPERTIES SKIP_RETURN_CODE 77)
         endforeach()
     endif()
 

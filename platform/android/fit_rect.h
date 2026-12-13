@@ -13,6 +13,10 @@ typedef struct {
  * each side; all zero for an empty surface). */
 fit_rect_t fit_rect(int width, int height, int frame_w, int frame_h);
 
+/* A frame's width and height from its pixel count: 240x160 (GBA), 160x144 (Game Boy) or 256x224 (NES); false for any
+ * other count. */
+bool frame_shape(int pixels, int *w, int *h);
+
 /* How the picture fills the surface (Settings → Picture → Size). */
 typedef enum {
     FIT_ASPECT = 0,  /* fit_rect: the largest rectangle of the frame's shape */

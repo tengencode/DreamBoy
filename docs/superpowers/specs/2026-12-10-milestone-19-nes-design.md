@@ -4,7 +4,7 @@
 **Status:** **Approved by the user 2026-12-10** ("Approve"), after brainstorming with them the same day; reviewed once
 by a builder-check agent, its points folded in (the game id, headerless patches, the RetroAchievements hash, the
 user's own games). With the approval the user also gave **the OK for the test-ROM and homebrew downloads** (§13 step
-1) and **the OK to publish 1.5.0** (§13 step 2). Plan: 19a `docs/superpowers/plans/2026-12-10-milestone-19a-nes-core.md` (written 2026-12-10, 15 tasks); 19b's plan after 19a.
+1) and **the OK to publish 1.5.0** (§13 step 2). Plan: 19a `docs/superpowers/plans/2026-12-10-milestone-19a-nes-core.md` (written 2026-12-10, 15 tasks; all done 2026-12-13 — §10.1 met; §5.7's PC speed stand-in, first missed (NES 0.66–0.80× the slowest GBA scene), met the same day by the speed plan the user chose, `docs/superpowers/plans/2026-12-13-milestone-19a-nes-speed.md`: NES 1.60–1.90×, every result unchanged; the core's design §5 is kept — the picture and sound chips still work dot by dot and cycle by cycle, now caught up in batches between the events the CPU can see); 19b's plan `docs/superpowers/plans/2026-12-13-milestone-19b-nes-app.md` written 2026-12-13 (13 tasks, one plan — no split).
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones, row 19).
 **Roadmap:** milestone 18 spec §2 (`docs/superpowers/specs/2026-12-09-milestone-18-player-kit-design.md`): 18 the
 player kit ✅ → **19 NES** → 20 Master System / Game Gear → 21 SNES → 22 the hack maker's kit → 23 link cable over Wi-Fi.
@@ -123,6 +123,15 @@ polling on the last cycle, the branch and CLI / SEI / PLP delays, the NMI hijack
 cycles), the sound chip one CPU cycle and the cartridge's IRQ counters — the scheme `core_gb` uses with machine
 cycles. Sprite DMA ($4014) takes its 513 / 514 cycles; the sound chip's sample DMA steals its cycles. No event
 scheduler.
+**Since the speed task (2026-12-13, the user's decision "Speed task first", when §5.7's stand-in was missed):** the
+picture and sound chips are lazy. A CPU cycle only counts and does the CPU's NMI look and interrupt poll; the chips
+run the same dots and cycles in the same order, in batches: before the CPU touches their registers or a cartridge
+register, at the end of every public call, and at the next cycle in which the CPU could see a change without a
+register access (the frame's end, VBlank set and clear, the MMC3's next possible IRQ, the sound chip's frame counter
+steps, a waiting $4017 write, a playing sample's next byte), which runs whole as before. Inside a batch they take
+fast paths (whole tiles, VBlank lines skipped, silent sound channels advanced in closed form). Every result equals
+stepping every cycle (tests compare a lazy machine with a lockstep one); still no event scheduler. Plan:
+`docs/superpowers/plans/2026-12-13-milestone-19a-nes-speed.md`.
 
 ### 5.3 Picture chip (PPU)
 **Dot by dot:** the background fetches (nametable, attribute, two pattern bytes per tile, 8-dot pipeline), the
@@ -282,7 +291,8 @@ the whole file's CRC (the builder checks which one the list uses; looking up bot
 2. A line renderer with workarounds (the Game Boy core's picture approach) — simpler and faster; mid-line effects and
    MMC3 timing only approximated, so shaking status bars in popular games.
 3. A lazy picture chip that catches up only when the game looks — as fast as 2 and as exact as 1, but it must predict
-   NMI, IRQ and sprite-0 timing; much more complex, not worth it at the NES's cost.
+   NMI, IRQ and sprite-0 timing; much more complex, not worth it at the NES's cost. (Taken later on top of 1, not instead
+   of it, when 1 alone missed §5.7's speed: see §5.2's 2026-12-13 note.)
 
 **Game coverage** (the user's pick, 2026-12-10): A common chips, NTSC only; **B common chips + PAL (chosen)**; C B +
 the Japanese sound chips.

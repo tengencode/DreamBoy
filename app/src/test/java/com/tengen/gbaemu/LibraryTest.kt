@@ -63,6 +63,14 @@ class LibraryTest {
     }
 
     @Test
+    fun nesFilesAreListedAndNamed() {
+        assertTrue(Library.isGameFile("x.NES") && Library.isGameFile("y.nes"))
+        assertFalse(Library.isGameFile(".nes"))
+        assertEquals("Some Game", Library.nameOf("Some Game.nes"))
+        assertEquals("Demo (Europe)", Library.nameOf("Demo (Europe).NES"))
+    }
+
+    @Test
     fun patchFilesAreListedAndNamed() {
         assertTrue(Library.isGameFile("x.UPS") && Library.isGameFile("y.ips") && Library.isGameFile("z.Bps"))
         assertFalse(Library.isGameFile(".ips"))

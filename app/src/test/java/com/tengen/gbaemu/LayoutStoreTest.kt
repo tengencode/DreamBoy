@@ -76,4 +76,29 @@ class LayoutStoreTest {
         assertTrue(json.contains("\"turbo_a\"") && json.contains("\"turbo_b\""))
         assertEquals(l, LayoutStore.fromJson(json))
     }
+
+    /** Review focus 1: a layout file as 1.4.0 writes it (GBA and Game Boy edits) reads and writes back unchanged. */
+    @Test
+    fun aLayoutFileFrom140ReadsAndWritesUnchanged() {
+        val v140 = "{\n  \"upright\": [\n    {\"id\": \"a\", \"x\": 2500, \"y\": 9000, \"scale\": 15000}\n  ],\n" +
+            "  \"sideways\": [],\n  \"gb_upright\": [],\n  \"gb_sideways\": [\n    {\"id\": \"b\", \"x\": 5000, \"y\": 5000, \"scale\": 10000}\n  ]\n}\n"
+        val read = LayoutStore.fromJson(v140)
+        assertTrue(read.of(false, "nes").isEmpty() && read.of(true, "nes").isEmpty())
+        assertEquals(v140, LayoutStore.toJson(read))
+    }
+
+    @Test
+    fun nesLayoutsAreTheirOwn() {
+        val base = LayoutStore.Layouts(upright = mapOf(LayoutItem.A to Place(0.25f, 0.9f, 1.5f)),
+            gbSideways = mapOf(LayoutItem.B to Place(0.5f, 0.5f, 1f)))
+        val nes = base.with(false, mapOf(LayoutItem.START to Place(0.75f, 0.85f, 1.25f)), "nes")
+        assertEquals(base.of(false), nes.of(false)) // GBA unchanged
+        assertEquals(base.of(true, "gb"), nes.of(true, "gb")) // Game Boy unchanged
+        assertEquals(mapOf(LayoutItem.START to Place(0.75f, 0.85f, 1.25f)), nes.of(false, "nes"))
+        assertTrue(nes.of(true, "nes").isEmpty())
+        val json = LayoutStore.toJson(nes)
+        assertTrue(json, "\"nes_upright\"" in json && "\"nes_sideways\"" in json)
+        assertEquals(nes, LayoutStore.fromJson(json))
+        assertFalse("\"nes_upright\"" in LayoutStore.toJson(base)) // written only once edited
+    }
 }

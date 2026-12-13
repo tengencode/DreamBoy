@@ -18,7 +18,7 @@ object NativeBridge {
 
     /**
      * As [loadRom], saying which console the game is for (CONSOLE_*, as the app worked out from the file's bytes
-     * and name); any other value: told from the ROM's own header. ERR_UNSUPPORTED: a Game Boy cartridge chip the
+     * and name); any other value: told from the ROM's own header. ERR_UNSUPPORTED: a Game Boy or NES cartridge chip the
      * emulator does not have.
      */
     external fun loadGame(rom: ByteBuffer, savePath: String?, console: Int): Int
@@ -26,13 +26,24 @@ object NativeBridge {
     /** The loaded game's console (CONSOLE_*), or -1 without a game. */
     external fun console(): Int
 
-    /** The loaded game's picture: 240 x 160, or 160 x 144 for a Game Boy game (240 x 160 without a game). */
+    /** The loaded game's picture: 240 x 160, 160 x 144 for a Game Boy game, 256 x 224 for an NES one (240 x 160 without a game). */
     external fun frameWidth(): Int
     external fun frameHeight(): Int
 
     const val CONSOLE_GBA = 0
     const val CONSOLE_GB = 1
     const val CONSOLE_GBC = 2
+    const val CONSOLE_NES = 3
+
+    /** The loaded game's frame rate (59.7275… for GBA and Game Boy and without a game; NES 60.0988… or 50.0070…). */
+    external fun fps(): Double
+
+    /** The running NES game's TV system (0 = 60 Hz NTSC, 1 = 50 Hz PAL); -1 for other games or none. */
+    external fun tvSystem(): Int
+
+    /** The next loaded game's name (the list entry's), which the NES TV system's Auto reads; null: none. */
+    external fun setGameName(name: String?)
+
     const val ERR_UNSUPPORTED = 100
 
     fun loadRom(rom: ByteBuffer): Int = loadRom(rom, null)
@@ -43,8 +54,11 @@ object NativeBridge {
     /** Bytes for the next games' rewind snapshots (0 = rewind off). */
     external fun setRewindBudget(bytes: Long)
 
-    /** The next loadRom only: a forced save type (a gba_save_type_t) and clock (0 none, 1 one); -1 = detect. */
-    external fun setGameOverrides(saveType: Int, clock: Int)
+    /**
+     * The next loadRom only: a forced save type (a gba_save_type_t), clock (0 none, 1 one) and an NES game's TV system
+     * (0 = 60 Hz, 1 = 50 Hz); -1 = detect.
+     */
+    external fun setGameOverrides(saveType: Int, clock: Int, tv: Int)
 
     /** Sound on/off and AAudio's buffer in bursts (2, 4, 8): at once, and for the next games. */
     external fun setSound(on: Boolean, bursts: Int)
@@ -181,8 +195,9 @@ object NativeBridge {
     external fun raLoginMessage(): ByteArray
     /** [name, token], or null when signed out. */
     external fun raUser(): Array<ByteArray>?
-    /** The ROM given to [loadRom]: its MD5 identifies the game. */
-    external fun raLoadGame(rom: ByteBuffer)
+    /** The ROM given to [loadRom] and its console (CONSOLE_*): their hash identifies the game (an NES file's MD5 leaves its
+     * 16-byte header out, as rcheevos does). */
+    external fun raLoadGame(rom: ByteBuffer, console: Int)
     external fun raUnloadGame()
     /** While waiting for [raLoadGame]: lets the load finish. */
     external fun raPoll()

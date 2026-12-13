@@ -2,12 +2,12 @@ package com.tengen.gbaemu
 
 /**
  * Each game's own settings (Game settings… in its hold menu), by game id in an [IntStore] (the "game_settings"
- * preferences): a GBA game's save type and clock, [AUTO] = what the app detects, and a grey Game Boy game's look
- * ([Looks.SAME] = the one in Settings). Also what was detected the last time the game ran without overrides, to show
- * beside Auto.
+ * preferences): a GBA game's save type and clock, [AUTO] = what the app detects, a grey Game Boy game's look
+ * ([Looks.SAME] = the one in Settings) and an NES game's TV system (19b). Also what was detected the last time the game
+ * ran without overrides, to show beside Auto.
  */
 class GameSettings(private val store: IntStore) {
-    data class Game(val saveType: Int = AUTO, val clock: Int = AUTO, val look: Int = Looks.SAME) {
+    data class Game(val saveType: Int = AUTO, val clock: Int = AUTO, val look: Int = Looks.SAME, val tv: Int = AUTO) {
         /** Nothing is forced on the cartridge: what the app detects is what runs. */
         val detects: Boolean get() = saveType == AUTO && clock == AUTO
     }
@@ -16,12 +16,14 @@ class GameSettings(private val store: IntStore) {
         store.get("$id.save")?.takeIf { it in SAVE_CHOICES } ?: AUTO,
         store.get("$id.clock")?.takeIf { it == CLOCK_OFF || it == CLOCK_ON } ?: AUTO,
         store.get("$id.look")?.takeIf(Looks::valid) ?: Looks.SAME,
+        store.get("$id.tv")?.takeIf(::validTv) ?: AUTO,
     )
 
     fun set(id: String, game: Game) {
         store.put("$id.save", game.saveType.takeIf { it != AUTO })
         store.put("$id.clock", game.clock.takeIf { it != AUTO })
         store.put("$id.look", game.look.takeIf(Looks::valid))
+        store.put("$id.tv", game.tv.takeIf(::validTv))
     }
 
     /** The detected save type and whether a clock was found, or null if the game has not run yet. */
@@ -36,8 +38,39 @@ class GameSettings(private val store: IntStore) {
         store.put("$id.detected_clock", if (hardware and NativeBridge.HW_RTC != 0) 1 else 0)
     }
 
+    /** After an NES game opened with its TV system on Auto: what Auto chose (NativeBridge.tvSystem; other values are
+     * not kept). */
+    fun rememberTv(id: String, tv: Int) {
+        if (validTv(tv)) store.put("$id.detected_tv", tv)
+    }
+
+    /** What Auto chose the last time the game opened on Auto, or null. */
+    fun detectedTv(id: String): Int? = store.get("$id.detected_tv")?.takeIf(::validTv)
+
     companion object {
         const val AUTO = -1
+        const val TV_NTSC = 0 // the numbers of nes_timing_t (core_nes/include/nes.h)
+        const val TV_PAL = 1
+
+        private fun validTv(tv: Int) = tv == TV_NTSC || tv == TV_PAL
+
+        /** A TV system's word in Game settings: short, as three sit side by side. */
+        fun tvName(tv: Int): String = when (tv) {
+            TV_NTSC -> "60 Hz"
+            TV_PAL -> "50 Hz"
+            else -> "Auto"
+        }
+
+        /** The TV system's help: what each means, and what Auto chose the last time when that is known ([detected]). */
+        fun tvHelp(detected: Int?): String {
+            val chose = when (detected) {
+                TV_NTSC -> " Auto chose 60 Hz the last time."
+                TV_PAL -> " Auto chose 50 Hz the last time."
+                else -> ""
+            }
+            return "60 Hz for US and Japanese games, 50 Hz for European ones.$chose Used the next time this game opens. " +
+                "Save states made with the other setting don't load."
+        }
         const val SAVE_NONE = 0 // the numbers of gba_save_type_t (core/include/gba.h)
         const val SAVE_UNKNOWN = 1
         const val SAVE_SRAM = 2

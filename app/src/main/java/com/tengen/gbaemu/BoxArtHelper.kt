@@ -6,8 +6,8 @@ import java.net.URLEncoder
 /**
  * Box art and cheat files from libretro (10b). [run] works through the game list one game at a time until [stop]:
  * libretro's game list first (one per console, each kept 30 days: `names.tsv` for GBA, `names-gb.tsv`,
- * `names-gbc.tsv`), then each game that needs a lookup ([BoxArt]): its
- * fingerprint and header code → its name → its box, shrunk and saved. Pure — downloading, reading a game and shrinking
+ * `names-gbc.tsv`, `names-nes.tsv`), then each game that needs a lookup ([BoxArt]): its
+ * fingerprint and header code (an NES game: its fingerprint without the header) → its name → its box, shrunk and saved. Pure — downloading, reading a game and shrinking
  * a picture are passed in — so it is tested on the PC; MainActivity runs it on a background thread.
  */
 class BoxArtHelper(
@@ -51,7 +51,7 @@ class BoxArtHelper(
         val other = when (console) {
             Console.GB -> Console.GBC
             Console.GBC -> Console.GB
-            Console.GBA -> return null
+            Console.GBA, Console.NES -> return null
         }
         return list(other)?.names?.find(id, "")?.let { it to other }
     }
@@ -78,6 +78,8 @@ class BoxArtHelper(
                     if (!boxArt.needsLookup(id, own.time)) continue
                 }
                 found = find(console, id, if (console == Console.GBA) GameNames.code(rom) else "")
+                    // NES lists may give the CRC of the file without its 16-byte header (19b)
+                    ?: GameId.bare(rom)?.let { find(console, it, "") }
             }
             if (found == null) {
                 boxArt.none(id, "", now())
@@ -164,8 +166,9 @@ class BoxArtHelper(
 
         /** libretro's name for each console's lists and pictures, and the file each list is kept in (the GBA's as in 1.0). */
         private val SYSTEMS = mapOf(Console.GBA to SYSTEM, Console.GB to "Nintendo%20-%20Game%20Boy",
-            Console.GBC to "Nintendo%20-%20Game%20Boy%20Color")
-        private val NAMES_FILE = mapOf(Console.GBA to "names.tsv", Console.GB to "names-gb.tsv", Console.GBC to "names-gbc.tsv")
+            Console.GBC to "Nintendo%20-%20Game%20Boy%20Color", Console.NES to "Nintendo%20-%20Nintendo%20Entertainment%20System")
+        private val NAMES_FILE = mapOf(Console.GBA to "names.tsv", Console.GB to "names-gb.tsv", Console.GBC to "names-gbc.tsv",
+            Console.NES to "names-nes.tsv")
 
         fun namesUrl(console: Console) =
             "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/${SYSTEMS.getValue(console)}.dat"
@@ -176,7 +179,7 @@ class BoxArtHelper(
 
         /** libretro's cheat files for each console (17c), and the file each list of them is kept in (the GBA's as before). */
         private val CHEAT_FILES = mapOf(Console.GBA to "cheat-files.txt", Console.GB to "cheat-files-gb.txt",
-            Console.GBC to "cheat-files-gbc.txt")
+            Console.GBC to "cheat-files-gbc.txt", Console.NES to "cheat-files-nes.txt")
 
         fun cheatListUrl(console: Console) =
             "https://api.github.com/repos/libretro/libretro-database/contents/cht/${SYSTEMS.getValue(console)}"

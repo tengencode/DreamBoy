@@ -22,51 +22,80 @@ fun patchRefusedText(reason: Patch.Reason): String = when (reason) {
 enum class Console(val native: Int, val frameWidth: Int, val frameHeight: Int, val hasShoulders: Boolean, val mark: String) {
     GBA(0, 240, 160, true, "GBA"),
     GB(1, 160, 144, false, "GB"),
-    GBC(2, 160, 144, false, "GBC");
+    GBC(2, 160, 144, false, "GBC"),
+    NES(3, 256, 224, false, "NES");
 
     /** RetroAchievements' number for the console (rcheevos' rc_consoles.h). */
     val raId: Int get() = when (this) {
         GBA -> 5
         GB -> 4
         GBC -> 6
+        NES -> 7
     }
 
-    /** The cheat types' names by number (17c): each core has its own (gba_cheat_type_t, gb_cheat_type_t); 0 is Auto. */
-    val cheatTypes: List<String> get() = if (this == GBA) CHEAT_TYPES else GB_CHEAT_TYPES
+    /** The cheat types' names by number (17c): each core has its own (gba_cheat_type_t, gb_cheat_type_t,
+     * nes_cheat_type_t); 0 is Auto. */
+    val cheatTypes: List<String> get() = when (this) {
+        GBA -> CHEAT_TYPES
+        GB, GBC -> GB_CHEAT_TYPES
+        NES -> NES_CHEAT_TYPES
+    }
 
     /** The kinds of cheat codes the console's games take, as the empty cheat list names them. */
-    val cheatKinds: String get() = if (this == GBA) "Action Replay, GameShark or CodeBreaker" else "Game Genie or GameShark"
+    val cheatKinds: String get() = when (this) {
+        GBA -> "Action Replay, GameShark or CodeBreaker"
+        GB, GBC -> "Game Genie or GameShark"
+        NES -> "Game Genie or raw" // "No cheats yet. Add Game Genie or raw codes."
+    }
 
-    /** Game Boy and Game Boy Color games share their buttons and layouts: one family; GBA is the other. */
-    val family: String get() = if (this == GBA) "gba" else "gb"
+    /** Game Boy and Game Boy Color games share their buttons and layouts: one family; GBA and NES are the others. */
+    val family: String get() = when (this) {
+        GBA -> "gba"
+        GB, GBC -> "gb"
+        NES -> "nes"
+    }
 
     companion object {
+        /** Every family's name, in the order the settings show them. */
+        val FAMILIES = listOf("gba", "gb", "nes")
+
+        /** A family's console (its first: GB for "gb"); GBA for a name not in [FAMILIES]. */
+        fun ofFamily(family: String): Console = entries.firstOrNull { it.family == family } ?: GBA
+
         fun ofNative(n: Int): Console? = entries.firstOrNull { it.native == n }
 
-        /** By the file name's ending alone (`.gba`, `.gb`, `.gbc`, any case); null for anything else. */
+        /** By the file name's ending alone (`.gba`, `.gb`, `.gbc`, `.nes`, any case); null for anything else. */
         fun ofName(fileName: String): Console? = when {
             fileName.endsWith(".gba", ignoreCase = true) -> GBA
             fileName.endsWith(".gbc", ignoreCase = true) -> GBC
             fileName.endsWith(".gb", ignoreCase = true) -> GB
+            fileName.endsWith(".nes", ignoreCase = true) -> NES
             else -> null
         }
 
         /**
-         * The same rule as the C side's machine_detect. By content first: a Game Boy Advance header (its fixed byte
-         * and checksum), else a Game Boy header (its checksum, and a size byte that fits the file; bit 7 of byte
-         * 0x143 = Game Boy Color). Only when neither fits, by [fileName]'s ending — and then the colour bit still
-         * tells a Game Boy game from a Game Boy Color one. Null: not a game of these consoles as far as can be told.
+         * The same rule as the C side's machine_detect. By content first: the NES file's "NES\x1A" at its start
+         * (unless a Game Boy header fits: a Game Boy ROM's first code bytes may spell it), else a Game Boy Advance
+         * header (its fixed byte and checksum), else a Game Boy header (its checksum, and a size byte that fits the
+         * file; bit 7 of byte 0x143 = Game Boy Color). Only when none fits, by [fileName]'s ending — and then the
+         * colour bit still tells a Game Boy game from a Game Boy Color one. Null: not a game of these consoles as far
+         * as can be told.
          */
         fun of(rom: ByteArray, fileName: String?): Console? {
+            if (nesMagic(rom) && !gbHeader(rom)) return NES
             if (gbaHeader(rom)) return GBA
             val color = rom.size > 0x143 && rom[0x143].toInt() and 0x80 != 0
             if (gbHeader(rom)) return if (color) GBC else GB
             return when (fileName?.let(::ofName)) {
                 GBA -> GBA
                 GB, GBC -> if (color) GBC else GB
+                NES -> NES
                 null -> null
             }
         }
+
+        fun nesMagic(rom: ByteArray): Boolean =
+            rom.size >= 4 && rom[0] == 0x4E.toByte() && rom[1] == 0x45.toByte() && rom[2] == 0x53.toByte() && rom[3] == 0x1A.toByte()
 
         private fun gbaHeader(rom: ByteArray): Boolean {
             if (rom.size < 0xC0 || rom[0xB2] != 0x96.toByte()) return false

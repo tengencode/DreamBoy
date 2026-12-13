@@ -5,7 +5,8 @@
 #   tools/dev.sh unit [filter]    build, then run unit tests whose name contains filter
 #   tools/dev.sh test             build, then run every CTest test
 #   tools/dev.sh run <args>       build, then run tools/testrunner with args
-#   tools/dev.sh view <args>      build the optimised build/release, then run its gbaview (Windows): a .gba, .gb or .gbc game
+#   tools/dev.sh view <args>      build the optimised build/release, then run its gbaview (Windows): a .gba, .gb, .gbc or
+#                                 .nes game (--tv ntsc|pal forces an NES game's TV system)
 #   tools/dev.sh release          configure (if needed) and build build/release (Release, no sanitizers)
 #   tools/dev.sh bench <args>     build/release, then gbabench (speed scenes, tests/bench/scenes.txt + scenes.local.txt) with the
 #                                 games from $GBA_GAMES (default ~/Downloads); e.g. bench --check, bench --only m7_demo
@@ -148,7 +149,7 @@ phone_copy() {
 # Everything gbabench needs on the phone: itself (always), the scene list, and every game a scene names.
 phone_bench_push() {
     phone_bench_build || return 1 # a failed build must not run the old program
-    adb -s "$PHONE" shell mkdir -p "$PHONE_DIR/roms/tonc" "$PHONE_DIR/roms/homebrew"
+    adb -s "$PHONE" shell mkdir -p "$PHONE_DIR/roms/tonc" "$PHONE_DIR/roms/homebrew" "$PHONE_DIR/roms/own_roms"
     adb -s "$PHONE" push "$(cygpath -w "$PHONE_BUILD/tools/bench/gbabench")" "$PHONE_DIR/gbabench" >/dev/null 2>&1
     adb -s "$PHONE" shell chmod 755 "$PHONE_DIR/gbabench"
     join_scenes
@@ -159,6 +160,7 @@ phone_bench_push() {
         for f in "$rom" "$save"; do
             [ -z "$f" ] || [ "$f" = "-" ] && continue
             case "$f" in tonc/*|homebrew/*) phone_copy "$ROOT/tests/roms/$f" "$PHONE_DIR/roms/$f" ;;
+                own_roms/*) phone_copy "$ROOT/tests/$f" "$PHONE_DIR/roms/$f" ;;
                 *) phone_copy "$GAMES/$f" "$PHONE_DIR/roms/$f" ;; esac
         done
     done < <(grep -v '^#' "$SCENES" | grep '|')
@@ -185,11 +187,11 @@ case "$cmd" in
     release) build_release ;;
     apk) gradle_run :app:assembleDebug ;;
     apk-release) gradle_run :app:assembleRelease ;;
-    jvmtest) gradle_run :app:testDebugUnitTest ;;
+    jvmtest) gradle_run :app:testDebugUnitTest "$@" ;; # e.g. --tests "*ConsoleTest"
     emu) emu_up ;;
     install) emu_up && gradle_run :app:installDebug ;;
     launch) emu_up && adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$APP_ID/com.tengen.gbaemu.MainActivity" ;; # as the app icon does (the class keeps its old package)
-    androidtest) emu_up && gradle_run :app:connectedDebugAndroidTest ;;
+    androidtest) emu_up && gradle_run :app:connectedDebugAndroidTest "$@" ;; # e.g. -Pandroid.testInstrumentationRunnerArguments.class=com.tengen.gbaemu.NesDeviceTest
     push) emu_up && adb push "$(cygpath -w "$1")" /sdcard/Download/ ;; # adb is a Windows program: give it a Windows path
     phone-install)
         s=$(phone_serial) && echo "installing the app on $(phone_name "$s")" && gradle_run :app:assembleDebug &&

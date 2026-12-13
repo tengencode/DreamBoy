@@ -200,4 +200,100 @@ class BoxArtHelperTest {
         assertEquals("cheat0_desc = \"y\"", helper(dir, net).cheatFile(gbc, Console.GBC))
         assertNull(helper(dir, net).cheatFile(gbc, Console.GB))
     }
+
+    @Test
+    fun theNesCheatFolderUrl() { // 19b: libretro's NES folders
+        val nes = "Nintendo%20-%20Nintendo%20Entertainment%20System"
+        assertEquals("https://api.github.com/repos/libretro/libretro-database/contents/cht/$nes", BoxArtHelper.cheatListUrl(Console.NES))
+        assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/cht/$nes/", BoxArtHelper.cheatUrl(Console.NES))
+        assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/$nes.dat",
+            BoxArtHelper.namesUrl(Console.NES))
+        val dir = tmp()
+        val file = "Sky Quest (USA) (Game Genie).cht"
+        val net = FakeNet(mutableMapOf(BoxArtHelper.cheatListUrl(Console.NES) to Net.Got("""[{"name": "$file", "type": "file"}]""".toByteArray())))
+        assertEquals(listOf("Game Genie" to file), helper(dir, net).cheatFiles("Sky Quest (USA)", Console.NES))
+        assertTrue(File(dir, "cheat-files-nes.txt").isFile) // kept in its own file
+    }
+
+    // 19b: NES games use libretro's NES list; its entries may give the CRC of the whole file or of the file without its
+    // 16-byte header (the No-Intro form), so both are tried.
+    private val nesHeader = byteArrayOf(0x4E, 0x45, 0x53, 0x1A, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    private val headerless = nesHeader + ByteArray(0x8000) { (it * 5).toByte() } // listed by its headerless CRC
+    private val wholeListed = nesHeader + ByteArray(0x8000) { (it * 9).toByte() } // listed by its whole-file CRC
+    private val nesDat = """
+        clrmamepro (
+        	name "Nintendo - Nintendo Entertainment System"
+        )
+
+        game (
+        	name "Sky Quest (USA)"
+        	rom ( name "Sky Quest (USA).nes" size 32784 crc ${GameId.bare(headerless)!!.uppercase()} )
+        )
+
+        game (
+        	name "Moon Run (Europe)"
+        	rom ( name "Moon Run (Europe).nes" size 32784 crc ${GameId.of(wholeListed).uppercase()} )
+        )
+    """.trimIndent()
+    private fun nesNet() = FakeNet(mutableMapOf(BoxArtHelper.namesUrl(Console.NES) to Net.Got(nesDat.toByteArray()),
+        BoxArtHelper.boxUrl(Console.NES) + "Sky%20Quest%20%28USA%29.png" to Net.Got(byteArrayOf(7)),
+        BoxArtHelper.boxUrl(Console.NES) + "Moon%20Run%20%28Europe%29.png" to Net.Got(byteArrayOf(8))))
+    private fun nes(key: String, id: String = "") = game(key, id).copy(console = Console.NES)
+
+    @Test
+    fun nesGamesUseTheNesList() {
+        assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/" +
+            "Nintendo%20-%20Nintendo%20Entertainment%20System.dat", BoxArtHelper.namesUrl(Console.NES))
+        assertEquals("https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%20Entertainment%20System/Named_Boxarts/",
+            BoxArtHelper.boxUrl(Console.NES))
+        val dir = tmp()
+        val net = nesNet()
+        helper(dir, net, roms = mapOf("m" to wholeListed)).run(listOf(nes("m")), onId = { _, _ -> }, onPicture = {})
+        assertTrue(File(dir, "names-nes.tsv").isFile)
+        assertTrue(net.asked.none { it == BoxArtHelper.NAMES_URL }) // not the GBA list
+    }
+
+    @Test
+    fun anNesGameIsFoundByItsHeaderlessCrc() {
+        val dir = tmp()
+        val art = BoxArt(dir)
+        val id = GameId.of(headerless)
+        helper(dir, nesNet(), art, roms = mapOf("s" to headerless)).run(listOf(nes("s", id)), onId = { _, _ -> }, onPicture = {})
+        assertEquals("Sky Quest (USA)", art.entry(id)!!.name) // kept under the game's own (whole-file) id
+        assertEquals(listOf<Byte>(7), art.picture(id)!!.readBytes().toList())
+    }
+
+    @Test
+    fun anNesGameIsFoundByItsWholeCrc() {
+        val dir = tmp()
+        val art = BoxArt(dir)
+        val id = GameId.of(wholeListed)
+        helper(dir, nesNet(), art).run(listOf(nes("m", id)), onId = { _, _ -> }, onPicture = {})
+        assertEquals("Moon Run (Europe)", art.entry(id)!!.name)
+        assertEquals(emptyList<String>(), read) // found by the known id: the game is not read
+    }
+
+    @Test
+    fun theNesListIsFetchedOnlyWithAnNesGameInTheList() {
+        val net = withList().also { it.replies.putAll(nesNet().replies) }
+        helper(tmp(), net).run(listOf(game("e", "1f1c08fb"), game("g", "aaaa0001").copy(console = Console.GB)),
+            onId = { _, _ -> }, onPicture = {})
+        assertTrue(net.asked.none { it == BoxArtHelper.namesUrl(Console.NES) })
+    }
+
+    @Test
+    fun cachedListsOf140StillWork() {
+        val dir = tmp().also { it.mkdirs() }
+        File(dir, "names.tsv").writeText("#time\t$clock\n1f1c08fb\tBPEE\t$sample\n")
+        File(dir, "names-gb.tsv").writeText("#time\t$clock\naaaa0001\t\tShock Hunt (World)\n")
+        File(dir, "names-gbc.tsv").writeText("#time\t$clock\nbbbb0002\t\tTiny City (World)\n")
+        val before = listOf("names.tsv", "names-gb.tsv", "names-gbc.tsv").map { File(dir, it).readText() }
+        val net = FakeNet(mutableMapOf())
+        val h = helper(dir, net)
+        assertEquals(sample, h.names(Console.GBA)?.find("1f1c08fb", ""))
+        assertEquals("Shock Hunt (World)", h.names(Console.GB)?.find("aaaa0001", ""))
+        assertEquals("Tiny City (World)", h.names(Console.GBC)?.find("bbbb0002", ""))
+        assertEquals(emptyList<String>(), net.asked) // nothing downloaded again
+        assertEquals(before, listOf("names.tsv", "names-gb.tsv", "names-gbc.tsv").map { File(dir, it).readText() })
+    }
 }

@@ -3,6 +3,7 @@
 #include <android/log.h>
 
 #include "fit_rect.h"
+#include "triple_buffer.h"
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "gbaemu", __VA_ARGS__)
 
@@ -116,7 +117,7 @@ bool video_gl_init(video_gl_t *v) {
 
     glGenTextures(1, &v->texture);
     glBindTexture(GL_TEXTURE_2D, v->texture);
-    glTexStorage2D(GL_TEXTURE_2D, 1, GL_R16UI, 240, 160);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_R16UI, TB_WIDTH, TB_HEIGHT); /* the biggest frame; smaller ones use its corner */
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); /* integer textures need NEAREST */
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glGenVertexArrays(1, &v->vao);
@@ -124,7 +125,7 @@ bool video_gl_init(video_gl_t *v) {
 }
 
 void video_gl_upload(video_gl_t *v, const uint16_t *pixels, int frame_w, int frame_h) {
-    if (frame_w < 1 || frame_w > 240 || frame_h < 1 || frame_h > 160) return;
+    if (frame_w < 1 || frame_w > TB_WIDTH || frame_h < 1 || frame_h > TB_HEIGHT) return;
     v->frame_w = frame_w;
     v->frame_h = frame_h;
     glBindTexture(GL_TEXTURE_2D, v->texture);

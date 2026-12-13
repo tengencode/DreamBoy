@@ -113,4 +113,30 @@ class PatchMatchTest {
         val a = game("A")
         assertEquals(listOf(a, b), PatchMatch.choices(listOf(b, other, a, hack)))
     }
+
+    // 19b: a UPS / BPS made for a headerless NES ROM names the CRC of the game without its 16-byte header.
+    private fun nesGame(name: String, id: String = "") =
+        GameEntry("docs/$name.nes", "content://tree/$name.nes", name, id, console = Console.NES)
+
+    @Test
+    fun aHeaderlessUpsFindsItsNesOriginal() {
+        val games = listOf(game("a", "11111111"), nesGame("n"), patch("hack", PatchKind.UPS))
+        val filled = PatchMatch.fill(games, { if (it.name == "n") "aaaaaaaa" else null }, { "bbbbbbbb" },
+            bareIdOf = { if (it.name == "n") "bbbbbbbb" else null })
+        assertEquals("aaaaaaaa", filled[2].original) // the game's whole-file id
+        assertEquals(PatchMatch.State.Ready(filled[1]), PatchMatch.state(filled[2], filled))
+    }
+
+    @Test
+    fun bareIdsAreReadOnlyForNesGamesAndOnlyWhenUnmatched() {
+        val asked = mutableListOf<String>()
+        val games = listOf(game("a", "11111111"), GameEntry("docs/g.gb", "content://tree/g.gb", "g", "22222222", console = Console.GB),
+            nesGame("n", "33333333"), patch("hack", PatchKind.BPS, "cccccccc"))
+        PatchMatch.fill(games, { null }, { null }, bareIdOf = { asked += it.name; null })
+        assertEquals(listOf("n"), asked) // only the NES game
+        asked.clear()
+        val matched = listOf(nesGame("n", "33333333"), patch("hack", PatchKind.UPS, "33333333"))
+        assertEquals(matched, PatchMatch.fill(matched, { error("read") }, { error("source") }, bareIdOf = { asked += it.name; null }))
+        assertEquals(emptyList<String>(), asked) // every patch matches: nothing read
+    }
 }

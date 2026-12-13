@@ -190,9 +190,9 @@ field); test helper `uint8_t *nestu_rom(size_t prg_kib, size_t chr_kib, int mapp
 (a zeroed iNES file: header right, each 8 KiB PRG / 1 KiB CHR bank's first byte = its bank number, reset vector
 $8000; caller frees).
 
-- [ ] **Step 0:** `git checkout main && git pull --ff-only` (nothing to pull is fine) and
+- [x] **Step 0:** `git checkout main && git pull --ff-only` (nothing to pull is fine) and
   `git checkout -b milestone-19`.
-- [ ] **Step 1: Failing tests** (`test_nes_cart_header.c`)
+- [x] **Step 1: Failing tests** (`test_nes_cart_header.c`)
   - `nes_load_nrom`: `nestu_rom(32, 8, 0, 0, &len)` → `NES_OK`; `nestu_rom(16, 8, 0, 1, &len)` (vertical) → `NES_OK`.
   - `nes_load_rejects`: size 0, 15, 16 (header only), a wrong magic, PRG count 0 → `NES_ERR_ROM`; mapper 5, 9, 24,
     69, 85 → `NES_ERR_UNSUPPORTED_CART`; each of 0, 1, 2, 3, 4, 7, 11, 30, 34, 66, 71 → `NES_OK`.
@@ -210,7 +210,7 @@ $8000; caller frees).
     sanitizer error either way. Files over 16 MiB → `NES_ERR_ROM`.
   - `nes_crc_is_whole_file`: `nes_rom_crc32` equals a bitwise CRC-32 of all the file's bytes, header included.
   - `nes_nrom_map`: NROM-128 mirrors $8000–$BFFF at $C000; NROM-256 flat; PRG-RAM at $6000–$7FFF reads back.
-- [ ] **Step 2: Failing tests** (`test_nes_timing.c`)
+- [x] **Step 2: Failing tests** (`test_nes_timing.c`)
   - `nes_timing_nes2`: NES 2.0 byte 12 = 0 → NTSC, 1 → PAL, 2 (multi-region) → NTSC, 3 (Dendy) → NTSC; the
     header wins over the name.
   - `nes_timing_from_name` (Review Focus 5) — the pinned list, case-insensitive, only inside `(…)` or `[…]`, groups
@@ -219,13 +219,13 @@ $8000; caller frees).
     `(Fr, De)` style language-only groups ignored; NTSC for `(USA)`, `(Japan)`, `(World)`, `(U)`, `(J)`, `(JU)`,
     `(UE)`, `(USA, Europe)`, `Europe Quest (USA)`, `Game [!]`, no tags, `NULL`.
   - `nes_fps_values`: NTSC `nes_fps` within 0.0001 of 1789773 / 29780.5; PAL of 1662607 / 33247.5.
-- [ ] **Step 3:** `bash tools/dev.sh unit nes_` → fails to build (no `nes.h`).
-- [ ] **Step 4: Implement.** PRG and CHR kept as given (not padded); every bank access masks with a mask built from
+- [x] **Step 3:** `bash tools/dev.sh unit nes_` → fails to build (no `nes.h`).
+- [x] **Step 4: Implement.** PRG and CHR kept as given (not padded); every bank access masks with a mask built from
   the next power of two and wraps with `%` where the size is not a power of two. The region table in
   `nes_internal.h` (`cpu_hz`, `cycles_per_frame_x2`, `lines`, `dots_per_cycle_x5` = 15 / 16, …) has both rows from
   now on; later tasks only read it. Power-on memory: all zero (decided here; stable tests).
-- [ ] **Step 5:** `bash tools/dev.sh unit nes_` → pass; `bash tools/dev.sh unit` → the old tests still pass.
-- [ ] **Step 6:** Commit `nes: the core's skeleton, the cartridge header and the TV system`.
+- [x] **Step 5:** `bash tools/dev.sh unit nes_` → pass; `bash tools/dev.sh unit` → the old tests still pass.
+- [x] **Step 6:** Commit `nes: the core's skeleton, the cartridge header and the TV system`.
 
 ### Task 2: The CPU
 
@@ -243,7 +243,7 @@ $1FFF, the cartridge ($4020–$FFFF through `cart.c`), open bus = the last value
 `nes_t *nestu_boot(const uint8_t *code, size_t n)` (NROM-256 with `code` at $8000, reset vector $8000, NMI vector
 $9000 and IRQ vector $9100 pointing at `RTI`, powered on).
 
-- [ ] **Step 1: Failing tests** — each runs opcodes with `nestu_boot` + `nes_debug_step`, checking registers and
+- [x] **Step 1: Failing tests** — each runs opcodes with `nestu_boot` + `nes_debug_step`, checking registers and
   `nes_debug_cycles`:
   - `nes_cpu_power_on`: after power-on PC = reset vector, S = $FD, P reads $24 (I set, bit 5 set; B is no real
     flag), 7 cycles.
@@ -264,12 +264,12 @@ $9000 and IRQ vector $9100 pointing at `RTI`, powered on).
     cycle; an NMI during BRK's first cycles takes BRK's pushes with the NMI vector (hijack).
   - `nes_cpu_jam_frame_returns` (Review Focus 4): opcode $02 (KIL) → the CPU stops for good, `nes_run_frame` still
     returns three times with cycles advanced by the frames' cycles (29,780 or 29,781 each).
-- [ ] **Step 2:** run → fail.
-- [ ] **Step 3: Implement** a `switch` interpreter over the opcode (ponytail: no table generator), the addressing
+- [x] **Step 2:** run → fail.
+- [x] **Step 3: Implement** a `switch` interpreter over the opcode (ponytail: no table generator), the addressing
   modes as small inline helpers so each access ticks exactly once, as the NESdev wiki's "6502 cycle times" tables
   list.
-- [ ] **Step 4:** `bash tools/dev.sh unit nes_` → pass.
-- [ ] **Step 5:** Commit `nes: the 6502 CPU`.
+- [x] **Step 4:** `bash tools/dev.sh unit nes_` → pass.
+- [x] **Step 5:** Commit `nes: the 6502 CPU`.
 
 ### Task 3: The machine layer, the test runner, nestest
 
@@ -296,23 +296,23 @@ NES only:
 {"name":"…","rom":"…","mode":"hash","hash":"…","frames":…, "tv":"pal"}]}` → CTest `nes_<name>`, skip code 77 when
 the ROM is missing.
 
-- [ ] **Step 1: Failing unit tests** (`test_machine.c`): `machine_detect_nes` (the magic under a `.gba` name → NES; a
+- [x] **Step 1: Failing unit tests** (`test_machine.c`): `machine_detect_nes` (the magic under a `.gba` name → NES; a
   file without the magic named `x.NES` → NES; a GB / GBA header file named `x.nes` → its content's console);
   `machine_nes_runs` (a `nestu_rom`: 256×224, a frame runs, title `""`, `machine_nes` non-NULL and `machine_gb` NULL);
   `machine_fps_each_console` (GBA and Game Boy 59.7275 ± 0.0001; NES NTSC 60.0988, PAL 50.0070 ± 0.0001 after
   `nes_set_timing` + load); `machine_nes_no_extras` (rumble / tilt 0, set_look / set_rtc harmless);
   `machine_kind_numbers_unchanged` (`MACHINE_GBA == 1`, `MACHINE_GB == 2`, `MACHINE_GBC == 3`, `MACHINE_NES == 4`).
-- [ ] **Step 2–3:** fail; implement (still a `switch`-style forward: a third pointer in `struct machine`).
-- [ ] **Step 4: Port the tools.** `bash tools/dev.sh test` → every existing CTest test passes unchanged.
+- [x] **Step 2–3:** fail; implement (still a `switch`-style forward: a third pointer in `struct machine`).
+- [x] **Step 4: Port the tools.** `bash tools/dev.sh test` → every existing CTest test passes unchanged.
   `bash tools/dev.sh apk` → the app still builds (it links `machine`).
-- [ ] **Step 5: Fetch.** Add to `tools/fetch_test_roms.py` (into `tests/roms/nes/`): the NES test-ROM collection
+- [x] **Step 5: Fetch.** Add to `tools/fetch_test_roms.py` (into `tests/roms/nes/`): the NES test-ROM collection
   `christopherpow/nes-test-roms` at a pinned commit (it holds blargg's ROMs and `other/nestest.nes`; check `nestest.log`
   is there with CYC and PPU columns, else take nestest and its log from the NESdev wiki's "Emulator tests" page link),
   pinned like `BLARGG_SHA256` (the sorted "path sha256" lines of the ROMs used). Run it.
-- [ ] **Step 6:** nestest in `nes_tests.json`; `bash tools/dev.sh test -R nes_` → nestest passes every line
+- [x] **Step 6:** nestest in `nes_tests.json`; `bash tools/dev.sh test -R nes_` → nestest passes every line
   (official and unofficial opcodes; the PPU columns may be skipped until Task 4 — say so in PROGRESS.md). Every
   mismatch is a CPU bug: fix it test-first with superpowers:systematic-debugging.
-- [ ] **Step 7:** Commit `machine: the NES joins the machine layer; nestest passes`.
+- [x] **Step 7:** Commit `machine: the NES joins the machine layer; nestest passes`.
 
 ### Task 4: The picture chip — registers, timing, VBlank and NMI
 
@@ -326,7 +326,7 @@ Task 11), registers $2000–$2007 mirrored to $3FFF, $4014 OAM DMA, `nes_debug_p
 $3F10/$14/$18/$1C mirrors. **`nes_run_frame` from now on:** runs until the first instruction boundary at or after the
 PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, after the keys are set).
 
-- [ ] **Step 1: Failing register tests:** `$2000` sets `t` bits 10–11 and the NMI enable (enabling it during VBlank
+- [x] **Step 1: Failing register tests:** `$2000` sets `t` bits 10–11 and the NMI enable (enabling it during VBlank
   with the flag set fires an NMI at once); `$2001`; `$2002` read clears the VBlank flag and `w`, low 5 bits = open
   bus; `$2003` / `$2004` (reads during rendering return what the chip is fetching; writes outside rendering increment);
   `$2005` / `$2006` the `t` / `x` / `w` rules exactly as the NESdev wiki's "PPU scrolling" page lists them; `$2007`
@@ -334,21 +334,23 @@ PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, 
   open bus: the latch keeps the last value written to any register and decays to 0 after about 600 ms of not being
   refreshed (per bit — `ppu_open_bus` checks it); palette values are 6 bits, the top 2 from open bus; $4014 copies 256
   bytes from page XX to OAM starting at OAMADDR in 513 cycles, 514 when started on an odd CPU cycle.
-- [ ] **Step 2: Failing timing tests:** 341 dots × 262 lines; VBlank flag set at line 241 dot 1 and cleared at line
+- [x] **Step 2: Failing timing tests:** 341 dots × 262 lines; VBlank flag set at line 241 dot 1 and cleared at line
   261 dot 1 with sprite 0 hit and overflow; NMI edge timing; reading $2002 one dot before the flag is set reads clear
   and suppresses the NMI, on the dot or one after reads set and suppresses it (the `ppu_vbl_nmi` races); the odd-frame
   skipped dot (dot 339 → 0 of line 0 on odd frames with rendering on; never with rendering off);
   `nes_ppu_rendering_off_frames` (Review Focus 4): $2001 = 0 for 100 frames, then on — every `nes_run_frame` returns,
   frames counted one each, the dots over 60 frames = 60 × 89,342 (off) and 60 × 89,341.5 ± 8 (on); `nes_run_frame`
   ends at line 240.
-- [ ] **Step 3–4:** fail; implement (the copy points of `v` from `t` — dot 257 horizontal, dots 280–304 of the
+- [x] **Step 3–4:** fail; implement (the copy points of `v` from `t` — dot 257 horizontal, dots 280–304 of the
   pre-render line vertical — and the coarse X / Y increments are written here, used by drawing in Task 5); pass.
-- [ ] **Step 5: ROM tests.** Add to `nes_tests.json` and make pass: `ppu_vbl_nmi` (all 10 singles; memtext),
+- [x] **Step 5: ROM tests.** Add to `nes_tests.json` and make pass: `ppu_vbl_nmi` (all 10 singles; memtext),
   `instr_test-v5` singles (all 16; memtext), `instr_timing` (both; memtext), `cpu_dummy_writes` if the collection
   has it. Then, **time-boxed** (stop after two debugging rounds bring nothing; record each result in PROGRESS.md):
   `cpu_dummy_reads`, `ppu_open_bus`. A ROM that needs the sound chip (the APU frame counter) moves to Task 7's list —
-  say so in PROGRESS.md.
-- [ ] **Step 6:** Commit `nes: the picture chip's registers, timing, VBlank and NMI`.
+  say so in PROGRESS.md. *Result (2026-12-11):* all 10 `ppu_vbl_nmi`, all 16 `instr_test-v5` singles, both
+  `cpu_dummy_writes` ROMs and `ppu_open_bus` pass (CTest); `instr_timing` needs the APU length counter → Task 7;
+  `cpu_dummy_reads` reports on screen only → read by eye once Task 5 draws.
+- [x] **Step 6:** Commit `nes: the picture chip's registers, timing, VBlank and NMI`.
 
 ### Task 5: The picture — background and the palette
 
@@ -360,18 +362,18 @@ PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, 
 **Interfaces — produces:** `extern const uint16_t nes_palette[512]` (index = emphasis bits << 6 | colour);
 `nes_framebuffer`.
 
-- [ ] **Step 1: Failing drawing tests** (pixel-exact scenes with CHR-RAM): the 8-dot fetch pipeline (nametable,
+- [x] **Step 1: Failing drawing tests** (pixel-exact scenes with CHR-RAM): the 8-dot fetch pipeline (nametable,
   attribute, low and high pattern bytes; the two 16-bit shift registers; the first two tiles of a line fetched at dots
   321–336 of the line before) so a scene with fine X = 0..7 shifts exactly; attribute quadrants; horizontal and
   vertical mirroring across the nametable seam; a mid-frame `$2005` / `$2006` write (written by the test between
   `nes_debug_step`s at a known line) changes the scroll from the next line — the split-screen case; the left-column
   mask ($2001 bit 1); background off → the backdrop colour ($3F00), or the colour at `v` when `v` points into the
   palette while rendering is off; greyscale (`& 0x30`); the cut: picture row 0 is NES line 8, row 223 is line 231.
-- [ ] **Step 2: Failing palette tests:** `nes_palette_fixed_points`: $0F, $1D, $2D-at-emphasis-0 (blacks / the darkest
+- [x] **Step 2: Failing palette tests:** `nes_palette_fixed_points`: $0F, $1D, $2D-at-emphasis-0 (blacks / the darkest
   grey) → `0x0000` or within 1 step of it; $20 and $30 → white within 1 step (`0x7FFF`); $16 has R > G and R > B;
   $12 has B > R; $1A has G > R and G > B; emphasis bit 7 (blue) on $30 lowers R and G, not B; every entry ≤ 0x7FFF.
   `nes_palette_table` (CTest): the script regenerates `palette.c` byte for byte.
-- [ ] **Step 3:** `tools/gen_nes_palette.py` — from the NESdev wiki's "NTSC video" page: the signal's low / high
+- [x] **Step 3:** `tools/gen_nes_palette.py` — from the NESdev wiki's "NTSC video" page: the signal's low / high
   levels for the four luma rows (as the page lists them, in volts), black at the page's black level, white at its
   white level, colour 0 / 13 as the page says, 12 hue phases of 30°, the square wave sampled 12 times per colour cycle
   and decoded to Y, I, Q (average for Y; × cos / sin at the hue for I and Q), then to RGB with the FCC YIQ matrix
@@ -379,11 +381,11 @@ PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, 
   rounded to 5 bits; emphasis attenuates the signal by the page's factor (0.746) during the phases the emphasis bits
   select (the "PPU palettes" page). Each constant carries a comment naming its page. Writes `core_nes/src/palette.c`;
   `--check` exits 1 when the file differs.
-- [ ] **Step 4–5:** fail; implement; pass. Then the frame of the test-ROM collection's simplest drawing ROM (for
+- [x] **Step 4–5:** fail; implement; pass. Then the frame of the test-ROM collection's simplest drawing ROM (for
   example blargg's `ppu_tests` palette ROM or `full_palette`, whichever the pinned collection has): run, screenshot,
   look at it (Claude's own eye check: colours in the right hue order, no garbage), lock its hash in `nes_tests.json`
   (mode `hash`).
-- [ ] **Step 6:** Commit `nes: the background, dot by dot, and our own palette`.
+- [x] **Step 6:** Commit `nes: the background, dot by dot, and our own palette`.
 
 ### Task 6: The picture — sprites
 
@@ -391,7 +393,7 @@ PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, 
 
 **Interfaces — produces:** sprite evaluation and drawing; the sprite 0 hit and overflow flags in $2002.
 
-- [ ] **Step 1: Failing tests:** secondary OAM cleared at dots 1–64, evaluation at 65–256 (the first 8 sprites in OAM
+- [x] **Step 1: Failing tests:** secondary OAM cleared at dots 1–64, evaluation at 65–256 (the first 8 sprites in OAM
   order on the next line), the hardware's overflow bug (after 8 found, `m` is incremented with `n` — the diagonal
   scan: a scene where the 9th sprite is missed and one where a false overflow is set, both as the NESdev wiki's
   "PPU sprite evaluation" page describes); sprite fetches at 257–320 (dummy fetches of tile $FF for empty slots —
@@ -400,12 +402,12 @@ PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, 
   the left-column sprite mask, Y = 239+ never shown, sprites on line 0 never (evaluation on the pre-render line finds
   none); sprite 0 hit: opaque on opaque, not at x = 255, not in masked columns, set at the right dot, kept until line
   261 dot 1.
-- [ ] **Step 2–3:** fail; implement; pass.
-- [ ] **Step 4: ROM tests:** `sprite_hit_tests_2005.10.05` (all 11) and `sprite_overflow_tests` (all 5): these older
+- [x] **Step 2–3:** fail; implement; pass.
+- [x] **Step 4: ROM tests:** `sprite_hit_tests_2005.10.05` (all 11) and `sprite_overflow_tests` (all 5): these older
   ROMs show their result on screen — run each, screenshot, read the result by eye (PASSED or the failing number), fix
   until all pass, then lock each hash in `nes_tests.json` (mode `hash`). `oam_read` / `oam_stress` if the collection
   has them (memtext; record).
-- [ ] **Step 5:** Commit `nes: sprites, sprite 0 hit and the overflow flag`.
+- [x] **Step 5:** Commit `nes: sprites, sprite 0 hit and the overflow flag`.
 
 ### Task 7: Sound — the pulse, triangle and noise channels, the frame counter, the output
 
@@ -416,7 +418,7 @@ PPU reaching line 240, dot 0 (the picture finished; NMI comes in the next call, 
 $4017 frame IRQ into `nes_cpu_set_irq`); `nes_audio_read` (a buffer of at least 2 frames: 2048 stereo samples; older
 samples dropped). The DMC registers exist (writes kept) but the channel plays in Task 8.
 
-- [ ] **Step 1: Failing tests:** pulse duty sequences (12.5 / 25 / 50 / 75 %), timer period (t + 1) × 2 CPU cycles,
+- [x] **Step 1: Failing tests:** pulse duty sequences (12.5 / 25 / 50 / 75 %), timer period (t + 1) × 2 CPU cycles,
   envelope (loop, constant volume), sweep (pulse 1 negates with ones' complement, pulse 2 with two's; muting when
   the target > $7FF or the period < 8, even with the sweep off), length counter table (the 32 values) and halt;
   triangle period t + 1 cycles, linear counter with its reload flag, silent at length 0 or linear 0 (holds its step, no
@@ -429,11 +431,11 @@ samples dropped). The DMC registers exist (writes kept) but the channel plays in
   accumulator adding 32,768 per CPU cycle; a sample is due when it reaches the CPU clock): `nes_audio_samples_per_frame`
   — over 600 NTSC frames 600 × 32768 / 60.0988 ± 2 samples; left == right always; silence = 0 after the filters
   settle.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests:** `apu_test` singles 1–6 (memtext; 7–8 need the DMC: Task 8), and anything Task 4 moved
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests:** `apu_test` singles 1–6 (memtext; 7–8 need the DMC: Task 8), and anything Task 4 moved
   here. **Time-boxed** as in 17a: the older blargg APU tests (`blargg_apu_2005.07.30`, screen or $00F0 results — check
   their readme) as far as two debugging rounds get them; record each in PROGRESS.md.
-- [ ] **Step 6:** Commit `nes: sound — pulse, triangle, noise, the frame counter and the mixer`.
+- [x] **Step 6:** Commit `nes: sound — pulse, triangle, noise, the frame counter and the mixer`.
 
 ### Task 8: Sound — the sample channel and its memory reads
 
@@ -446,15 +448,15 @@ through `nes_bus_read` that halt the CPU (4 cycles usually; 3 or 2 when they fal
 NESdev wiki's "DMA" page says), and the repeated read of the register the CPU was reading ($2007, $4016) during the
 halt.
 
-- [ ] **Step 1: Failing tests:** `nes_dmc_rates` (each of the 16 rates: bits clocked per cycles), `nes_dmc_irq`
+- [x] **Step 1: Failing tests:** `nes_dmc_rates` (each of the 16 rates: bits clocked per cycles), `nes_dmc_irq`
   (end of sample with the IRQ bit; cleared by writing $4015 or clearing the bit), `nes_dmc_loop_and_wrap`,
   `nes_dmc_steals_cycles` (a loop of known length runs 4 cycles longer per sample byte read),
   `nes_dmc_during_oam_dma`, `nes_dmc_direct_load`.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests:** `apu_test` 7–8, `cpu_interrupts_v2` (all 5 singles; memtext) — the IRQ / NMI / BRK
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests:** `apu_test` 7–8, `cpu_interrupts_v2` (all 5 singles; memtext) — the IRQ / NMI / BRK
   timing with the frame counter and DMC. **Time-boxed:** `dmc_dma_during_read4` (each sub-ROM; record), `sprdma_and_dmc_dma`
   if the collection has it (record).
-- [ ] **Step 6:** Commit `nes: the sample channel and its memory reads`.
+- [x] **Step 6:** Commit `nes: the sample channel and its memory reads`.
 
 ### Task 9: The simple cartridge chips — MMC1, UxROM, CNROM, AxROM, 11, 30, 34, 66, 71
 
@@ -466,7 +468,7 @@ halt.
 (rebuilt from the registers by `nes_mapper_update(nes_t*)` — also after a state load), the mirroring as four
 nametable page numbers (four-screen uses 2 extra KiB, allocated at load).
 
-- [ ] **Step 1: Failing tests** — ROMs from `nestu_rom`, each bank's first byte = its number:
+- [x] **Step 1: Failing tests** — ROMs from `nestu_rom`, each bank's first byte = its number:
   - `nes_mmc1_*`: the 5-write serial register (bit 7 resets it and sets PRG mode 3); a write on the cycle right after
     another write is ignored (the read-modify-write case: `INC $8000` sets one bit, not two); control: mirroring (one
     screen low / high, vertical, horizontal), PRG modes 0/1 (32 KiB), 2 (first fixed), 3 (last fixed), CHR 8 KiB / two
@@ -482,14 +484,14 @@ nametable page numbers (four-screen uses 2 extra KiB, allocated at load).
   - Bus conflicts are not emulated (homebrew writes matching values); note it if Holy Mapperel reports one.
   - `nes_mapper_banks_wrap` (Review Focus 2): for each mapper, every register written with 0xFF and 0x00 on the
     smallest ROM it allows; read all of $6000–$FFFF and PPU $0000–$3FFF — no sanitizer error, bank numbers wrap.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests.** Fetch Holy Mapperel (tepples' mapper test, free licence; its release ROMs — one per
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests.** Fetch Holy Mapperel (tepples' mapper test, free licence; its release ROMs — one per
   mapper and board configuration — from the author's GitHub or the NESdev wiki link, pinned). Run every ROM for a
   mapper of this task, screenshot, read its results screen by eye, fix until all show pass, lock each hash
   (`nes_tests.json`, mode `hash`). Mappers with no Holy Mapperel ROM (likely 11, 30, 71) are covered by the unit tests
   and a homebrew game in Task 15 — record which. Also `instr_test-v5/all_instrs.nes` and `official_only.nes` (MMC1,
   memtext) and the `instr_misc` / `cpu_exec_space` ROMs if the collection has them.
-- [ ] **Step 6:** Commit `nes: cartridge chips MMC1, UxROM, CNROM, AxROM, 11, 30, 34, 66, 71`.
+- [x] **Step 6:** Commit `nes: cartridge chips MMC1, UxROM, CNROM, AxROM, 11, 30, 34, 66, 71`.
 
 ### Task 10: MMC3 and its line counter
 
@@ -503,17 +505,17 @@ half-enables), $C000 latch, $C001 reload, $E000 IRQ off + acknowledge, $E001 IRQ
 rising after A12 stayed low for at least 3 CPU cycles (the M2 filter); the "new" (Sharp) behaviour: reload when 0 or
 on reload request, else decrement; IRQ when it is 0 after that and the IRQ is on.
 
-- [ ] **Step 1: Failing tests:** `nes_mmc3_banking` (both PRG modes: $8000 / $C000 swap with the second-to-last bank
+- [x] **Step 1: Failing tests:** `nes_mmc3_banking` (both PRG modes: $8000 / $C000 swap with the second-to-last bank
   fixed; both CHR modes), `nes_mmc3_a12_filter` (a rise after 2 low cycles does not count, after 3 does),
   `nes_mmc3_counter` (reload value N → IRQ on the (N+1)th clock; reload 0 → IRQ every clock; $C001 forces a reload at
   the next clock; $E000 acknowledges and stops), `nes_mmc3_scanline_irq` (backgrounds at $0000 and sprites at $1000
   with rendering on: one clock per line at dot 260; with 8×16 sprites from both tables as the NESdev wiki's "MMC3"
   page says), `nes_mmc3_banks_wrap` (Review Focus 2: every register 0xFF on a 32 KiB PRG / 8 KiB CHR-RAM ROM).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests:** `mmc3_test_2` singles 1–5 (memtext) and 6 — `6-MMC3_alt` is for the older revision this
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests:** `mmc3_test_2` singles 1–5 (memtext) and 6 — `6-MMC3_alt` is for the older revision this
   core does not copy: record it as skipped; `mmc3_irq_tests` if the collection has them (record); Holy Mapperel's MMC3
   and MMC6 ROMs (by eye, lock the hashes).
-- [ ] **Step 6:** Commit `nes: MMC3 and its line counter`.
+- [x] **Step 6:** Commit `nes: MMC3 and its line counter`.
 
 ### Task 11: European (PAL) timing
 
@@ -525,17 +527,17 @@ DMC period tables and the PAL frame-counter step cycles from the NESdev wiki's A
 **Interfaces — produces:** a PAL machine from `nes_set_timing(n, NES_PAL)` before the load (NTSC is unchanged by
 this task: every NTSC test and hash stays the same).
 
-- [ ] **Step 1: Failing tests:** `nes_pal_frame_cycles` (over 60 frames 60 × 33,247.5 ± 8 cycles, 60 × 106,392 dots,
+- [x] **Step 1: Failing tests:** `nes_pal_frame_cycles` (over 60 frames 60 × 33,247.5 ± 8 cycles, 60 × 106,392 dots,
   `nes_fps` 50.0070), `nes_pal_vblank_lines` (flag set at line 241 dot 1, cleared at line 311 dot 1),
   `nes_pal_no_odd_skip`, `nes_pal_noise_dmc_tables` (each period against the page's PAL column),
   `nes_pal_frame_counter` (the PAL step cycles), `nes_pal_samples_per_frame` (600 frames → 600 × 32768 / 50.0070
   ± 2), `nes_ntsc_unchanged` (a scene's frame and audio hashes equal those recorded before this task).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests (`"tv": "pal"` in `nes_tests.json`; testrunner `--tv pal`):** the PAL builds that exist —
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests (`"tv": "pal"` in `nes_tests.json`; testrunner `--tv pal`):** the PAL builds that exist —
   blargg's `pal_apu_tests` (all; their readme says how they report: memtext or by eye then hash) and any PAL
   `ppu_vbl_nmi` / `cpu_interrupts` build the collection has. List each in PROGRESS.md with its result. Also Holy
   Mapperel's first ROM run under PAL (it should still pass: it is timing-independent).
-- [ ] **Step 6:** Commit `nes: European (PAL) timing`.
+- [x] **Step 6:** Commit `nes: European (PAL) timing`.
 
 ### Task 12: The save file, save states and rewind; our own test ROM
 
@@ -550,7 +552,7 @@ this task: every NTSC test and hash stays the same).
 versioned chunks as `core_gb/src/state.c` does (one chunk per component struct; PRG-RAM, CHR-RAM, the extra
 nametable RAM as their own chunks sized from the cartridge; never the ROM; never cheats).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `nes_save_battery_only` (no battery → size 0), `nes_save_round_trip`, `nes_save_dirty` (a write to $6000–$7FFF
     sets it; MMC1 / MMC3 RAM disabled → no write, no flag), `nes_save_read_any_length` (Review Focus 3: 0, 1,
     RAM − 1, RAM + 1, 3 × RAM under the sanitizer: what fits is copied, the rest 0).
@@ -563,15 +565,15 @@ nametable RAM as their own chunks sized from the cartridge; never the ROM; never
     length, the sample buffer positions, the frame-counter step all set to 0xFFFF… → refused or masked, then 10 frames
     clean under the sanitizer;
   - `nes_rewind_steps_back` (as `test_gb_state.c` does).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: Our own ROM.** `tools/build_nes_test_roms.py` (6502 bytes with labels, as `build_gb_test_roms.py`
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: Our own ROM.** `tools/build_nes_test_roms.py` (6502 bytes with labels, as `build_gb_test_roms.py`
   does for the Game Boy): `nes_demo.nes` — NROM-128, 8 KiB CHR-ROM with a stripe tile and a block tile, battery;
   a background that scrolls one pixel a frame with a split (sprite 0 hit at line 32, then the scroll changes), one
   sprite moving, a pulse tone changing every second and a triangle bass, a counter in $6000 counting the seconds.
   Run it, look at the screenshot, inspect the sound with `tools/wav_probe.py` (pitch of the tone as computed from its
   period), lock `own_nes_demo` in `expected_frames.json` (picture and audio) and the PAL state test. `bash tools/dev.sh
   test` → the new `frame_` / `state_` / `rewind_own_nes_demo` pass; every old one unchanged.
-- [ ] **Step 6:** Commit `nes: the save file, save states and rewind; our own test ROM`.
+- [x] **Step 6:** Commit `nes: the save file, save states and rewind; our own test ROM`.
 
 ### Task 13: Cheats and the RetroAchievements memory view
 
@@ -593,33 +595,40 @@ numbers 19b's `Console.cheatTypes` uses), `nes_ra_peek`.
   `_rc_memory_regions_nes`) and serve exactly that layout: system RAM and its mirrors, PRG-RAM at $6000–$7FFF, and
   whatever else the table maps that is readable without side effects; stop at the first address not served.
 
-- [ ] **Step 1: Failing tests:** `nes_gg_decode` (6- and 8-letter codes against values worked out by hand from the
+- [x] **Step 1: Failing tests:** `nes_gg_decode` (6- and 8-letter codes against values worked out by hand from the
   page's bit table — made-up codes, no game's), `nes_gg_patches_reads` (6: the read changes; 8: only while the ROM byte
   equals the compare), `nes_raw_writes_ram` (each frame; the compare form), `nes_raw_rom_patch`, `nes_cheat_check_lines`
   (bad line numbers, blank lines counted, auto picks per code), `nes_cheats_too_many`, `nes_cheats_not_in_state`;
   `nes_ra_peek_map` ($0000 and $0800 the same byte; $6000 = PRG-RAM[0]; the count stops at the first unserved
   address), `nes_ra_peek_no_side_effects` (a state saved before and after 1,000 peeks over the whole range: identical).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `nes: cheats and the RetroAchievements memory view`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `nes: cheats and the RetroAchievements memory view`.
 
 ### Task 14: The viewer, the speed bench and the frame rate
 
 **Files:** modify `tools/viewer/main.c`, `tools/bench/main.c`, `tests/bench/scenes.txt`, `tools/dev.sh` (help text:
 `.nes`, `--tv`).
 
-- [ ] **Step 1:** `gbaview` opens an NES ROM through `machine_*` (window sized to 256×224 × scale; the TV system auto
+- [x] **Step 1:** `gbaview` opens an NES ROM through `machine_*` (window sized to 256×224 × scale; the TV system auto
   from the file name, `--tv ntsc|pal` to force it); the no-sound timer uses `machine_fps` (not `GBA_FPS`); the sound
   path is unchanged (32,768 Hz paces the game). Claude's own check: `bash tools/dev.sh view tests/own_roms/nes_demo.nes`
   shows the picture; a homebrew NES game from Task 15's list plays with sound; the same with `--tv pal` runs at 50 Hz
   (the window's frame counter / the test runner's `--wav` length: frames ÷ 50.0070 seconds).
-- [ ] **Step 2:** `gbabench` runs NES scenes through `machine_*`: the TV system from the ROM name, "× real time" from
+- [x] **Step 2:** `gbabench` runs NES scenes through `machine_*`: the TV system from the ROM name, "× real time" from
   `machine_fps` (drop `GBA_FPS`; GBA and Game Boy numbers unchanged). Add two NES scenes to `tests/bench/scenes.txt`
   (`nes_demo` and one homebrew game from Task 15, fetched by then — else our demo alone until Task 15 adds the second).
-- [ ] **Step 3: The speed stand-in** (spec §5.7): `bash tools/dev.sh bench --runs 3` → every NES scene ≥ 1.5 × the
+- [x] **Step 3: The speed stand-in** (spec §5.7): `bash tools/dev.sh bench --runs 3` → every NES scene ≥ 1.5 × the
   slowest GBA scene's frames per second in the same run; GBA scenes within the 97 % floors. Record the numbers in
   PROGRESS.md. A miss: profile with what is already on the PC (ask before installing a profiler) and fix before
   going on.
-- [ ] **Step 4:** Commit `tools: the viewer and the bench play NES games at their own frame rate`.
+  **Not met (2026-12-13):** an exact optimisation pass (every picture and sound hash unchanged) took `nes_demo` from
+  540 to about 760 fps, about 1.0x the slowest GBA scene (game D) instead of 1.5x; the rest of the time is spread
+  over the dot-by-dot picture chip the spec chose. Recorded in `docs/PROGRESS.md` (Next) as a decision for the user.
+  **Met (2026-12-13)** after the speed task the user chose that day (plan
+  `docs/superpowers/plans/2026-12-13-milestone-19a-nes-speed.md`: lazy picture and sound chips caught up at events,
+  batch fast paths): quiet `bench --runs 3`, slowest GBA scene game B 1152.9 fps, NES 2163.4 / 2194.4 / 2017.6 /
+  1849.9 / 2031.3 (`nes_demo`, Twin Dragons, games E / F / G) = 1.60–1.90×; every hash unchanged.
+- [x] **Step 4:** Commit `tools: the viewer and the bench play NES games at their own frame rate`.
 
 ### Task 15: The game check — homebrew and the user's games; 19a exit
 
@@ -627,33 +636,35 @@ numbers 19b's `Console.cheatTypes` uses), `nes_ra_peek`.
 `tools/fetch_test_roms.py`, `tests/bench/scenes.txt`; gitignored only: `tests/games/games.local.txt`,
 `tests/bench/scenes.local.txt`; docs.
 
-- [ ] **Step 1:** `game_check.py` accepts `.nes` (and a zip holding one; the member's name is kept so the TV system
+- [x] **Step 1:** `game_check.py` accepts `.nes` (and a zip holding one; the member's name is kept so the TV system
   comes from it); L / R / CW / CCW are an error for an NES game (as for Game Boy); a new optional list field is not
   needed — the TV system comes from the name. Tool tests first (`python tools/test_game_check.py`).
-- [ ] **Step 2: Homebrew.** Pick 5–8 free homebrew NES games (free licences, release files with stable URLs, from the
+- [x] **Step 2: Homebrew.** Pick 5–8 free homebrew NES games (free licences, release files with stable URLs, from the
   authors' GitHub pages or similar): at least one each on NROM, UxROM (or mapper 30), MMC1 and BNROM / 34 or MMC3 if
   homebrew on them is found, and one with a PAL build if one exists (if none is found, the user's games E and G cover
   PAL — record that). Pin them in `fetch_test_roms.py` (`HOMEBREW`: URL, size, SHA-256, downloaded twice) and list
   them in `tests/games/games.txt` with the standard button script. No commercial titles.
-- [ ] **Step 3: The user's games** (spec §10.1; PROGRESS.md Notes): copy game E, F and G from the private archive's
+- [x] **Step 3: The user's games** (spec §10.1; PROGRESS.md Notes): copy game E, F and G from the private archive's
   NES folder into the games folder outside the repo (`$GBA_GAMES`, default `~/Downloads`) — never into this repo. Add
   them to `tests/games/games.local.txt` only (source `user`), each with a button script that gets past the title
   screen into play; game G twice: once played to an in-game save (its `.sav` written into `build/check/work/`), once
   started from that save, copied next to the game in the games folder (`save` field) — the contact sheet must show the
   saved progress. Add speed scenes for all three to `tests/bench/scenes.local.txt` (game E and G run PAL by their
   headers / names).
-- [ ] **Step 4:** `bash tools/dev.sh games` → look at every NES contact sheet (status bars steady across the
+- [x] **Step 4:** `bash tools/dev.sh games` → look at every NES contact sheet (status bars steady across the
   pictures, no garbage lines, sprites where expected) and probe every sound file with `tools/wav_probe.py` (no
   silence or clipping; the length = frames ÷ the game's fps). Anything wrong is a core bug: fix it test-first. Then
   `games --lock` each new game; `games --check` → all pass (36 + the new ones).
-- [ ] **Step 5: Exit checks:** `bash tools/dev.sh test` (all), `games --check`, `bench --runs 3` (the 1.5× stand-in
+- [x] **Step 5: Exit checks:** `bash tools/dev.sh test` (all), `games --check`, `bench --runs 3` (the 1.5× stand-in
   with games E, F, G as scenes, and the GBA floors), `python tools/public_scan.py --history` clean (the user's game
   names never entered a tracked file), `ponytail-review` of the whole branch diff, fix what it finds.
-- [ ] **Step 6: Documents:** PROGRESS.md (19a done; a results table of every test-ROM group: passed / skipped /
+  2026-12-13: all pass but the 1.5x speed stand-in (Task 14 Step 3) — met the same day by the speed plan
+  (`docs/superpowers/plans/2026-12-13-milestone-19a-nes-speed.md`).
+- [x] **Step 6: Documents:** PROGRESS.md (19a done; a results table of every test-ROM group: passed / skipped /
   time-boxed and why; the speed numbers; Next = write 19b's plan), this plan's boxes, the spec's status line,
   `CLAUDE.md` key files, the parent spec §10 row 19, `docs/BUILDING.md` layout (`core_nes/`), `third_party/README.md`
   untouched. README is **not** changed yet (the app cannot play NES games until 19b).
-- [ ] **Step 7:** Commit `milestone 19a done: the NES core on the PC`. Stay on branch `milestone-19` (19b continues
+- [x] **Step 7:** Commit `milestone 19a done: the NES core on the PC`. Stay on branch `milestone-19` (19b continues
   there; it merges into `main` with 1.5.0).
 
 ## Self-review notes

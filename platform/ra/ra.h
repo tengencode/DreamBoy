@@ -59,6 +59,11 @@ bool ra_user(ra_t *ra, char *name, size_t name_cap, char *token, size_t token_ca
 #define RA_HASH_MAX (64u << 20) /* rcheevos hashes at most 64 MiB of a cartridge */
 /* rcheevos' GBA hash: the MD5 of the ROM file's bytes, as 32 lowercase hex digits. */
 void ra_md5_hex(const uint8_t *data, size_t size, char out[33]);
+/* The hash RetroAchievements knows a game file by, for the app's console number (EMU_CONSOLE_*: 0 GBA, 1 Game Boy,
+ * 2 Game Boy Color, 3 NES). An NES file (rcheevos' rc_hash_nes): longer than 16 bytes and starting "NES\x1A", the MD5
+ * of everything after the 16-byte header (a trainer included); else, and for the other consoles, ra_md5_hex. */
+#define RA_CONSOLE_NES 3
+void ra_game_hash(const uint8_t *data, size_t size, int console, char out[33]);
 /* Identifies the game by its hash and loads its achievements (the user must be signed in or signing in). It is
  * RA_OK only after the next ra_idle / ra_do_frame that follows the server's answers. */
 void ra_load_game(ra_t *ra, const char *md5_hex);

@@ -18,8 +18,9 @@ bash tools/dev.sh androidtest   # the on-device tests on the phone emulator
 ```
 
 `tools/dev.sh` lists every command at its top. Test ROMs are downloaded, and checked against pinned SHA-256 sums, with
-`python tools/fetch_test_roms.py`. They are never committed. Which Game Boy test ROMs must pass is listed in
-`tests/gb_tests.json`.
+`python tools/fetch_test_roms.py`. They are never committed. One NES archive is a `.7z`, which the script unpacks
+with bsdtar: Windows has it as its own `tar.exe`; elsewhere install bsdtar (libarchive). Which Game Boy and NES test
+ROMs must pass is listed in `tests/gb_tests.json` and `tests/nes_tests.json`.
 
 To check your own games, list them in `tests/games/games.local.txt` and `tests/bench/scenes.local.txt`. Both are
 gitignored, and their format is described in `tests/games/games.txt` and `tests/bench/scenes.txt`.
@@ -30,7 +31,8 @@ gitignored, and their format is described in `tests/games/games.txt` and `tests/
   BIOS, save states, cheats), plain C11 with ARM64 fast paths in `core/arch/arm64`, each with a plain-C twin it is
   tested against
 - `core_gb/`: the Game Boy and Game Boy Color emulator (in the app since 1.1.0), plain C11
-- `core_common/`: what both share (the rewind history); `machine/`: one set of calls over both emulators
+- `core_nes/`: the NES emulator (in the app since 1.5.0), plain C11
+- `core_common/`: what the cores share (the rewind history); `machine/`: one set of calls over all the emulators
 - `platform/android/`: OpenGL ES, AAudio, threads and JNI; `platform/ra/`: the RetroAchievements glue
 - `app/`: the Kotlin app
 - `tools/`: the PC test runner, viewer, speed bench and helper scripts

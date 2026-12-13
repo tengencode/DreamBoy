@@ -59,8 +59,8 @@ sign in to RetroAchievements again (the sign-in is never in backups). Uninstall 
 ## 4. The repo page — once (you, with Claude's commands)
 
 ```bash
-gh repo edit tengencode/DreamBoy --description "DreamBoy: a fast, free Game Boy, Game Boy Color and Game Boy Advance emulator for Android" --homepage "https://github.com/tengencode/DreamBoy/releases/latest"
-gh repo edit tengencode/DreamBoy --add-topic android --add-topic emulator --add-topic gba --add-topic game-boy-advance --add-topic gameboy-advance-emulator --add-topic gba-emulator --add-topic retroachievements --add-topic kotlin --add-topic arm64 --add-topic jetpack-compose --add-topic gameboy --add-topic gameboy-color --add-topic gb-emulator --add-topic gbc-emulator
+gh repo edit tengencode/DreamBoy --description "DreamBoy: a fast, free NES, Game Boy, Game Boy Color and Game Boy Advance emulator for Android" --homepage "https://github.com/tengencode/DreamBoy/releases/latest"
+gh repo edit tengencode/DreamBoy --add-topic android --add-topic emulator --add-topic gba --add-topic game-boy-advance --add-topic gameboy-advance-emulator --add-topic gba-emulator --add-topic retroachievements --add-topic kotlin --add-topic arm64 --add-topic jetpack-compose --add-topic gameboy --add-topic gameboy-color --add-topic gb-emulator --add-topic gbc-emulator --add-topic nes --add-topic nes-emulator --add-topic famicom
 ```
 
 Then on GitHub: the repo → Settings → General → Social preview → upload `docs/images/social-preview.png` (GitHub has no
@@ -74,9 +74,9 @@ better than being found out.
 
 ### r/EmulationOnAndroid
 
-> **Title:** DreamBoy: a free, open-source Game Boy, Game Boy Color and GBA emulator for Android
+> **Title:** DreamBoy: a free, open-source NES, Game Boy, Game Boy Color and GBA emulator for Android
 >
-> I made DreamBoy, an emulator for Game Boy, Game Boy Color and Game Boy Advance games on Android. It's free and open
+> I made DreamBoy, an emulator for NES, Game Boy, Game Boy Color and Game Boy Advance games on Android. It's free and open
 > source (GPL-3.0). No ads, no tracking, no account needed.
 >
 > What it has:
@@ -89,29 +89,30 @@ better than being found out.
 > - Colour correction (on by default) for GBA and Game Boy Color games, and LCD grid or scanline filters
 > - Turbo A and Turbo B, on keys, gamepad buttons or touch buttons
 > - Screenshots from the pause menu
-> - Cheats: Game Genie, GameShark, Action Replay, CodeBreaker, and libretro .cht files
+> - NES games at 60 Hz or 50 Hz (European games), chosen by itself or per game
+> - Cheats: Game Genie, GameShark, Action Replay, CodeBreaker, raw codes, and libretro .cht files
 > - RetroAchievements with your own account. Hardcore and leaderboard scores wait until RetroAchievements approves the app.
-> - Imported Delta skins (one for your GBA games, another for your Game Boy games), 13 built-in skins and a touch layout editor
+> - Imported Delta skins (one each for your GBA, Game Boy and NES games), 13 built-in skins and a touch layout editor
 > - Controllers and keyboards
 > - Grey Game Boy games in Game Boy Color colours, or a palette you pick
 > - Rumble and tilt cartridges, the cartridge clock, and the GBA gyro and solar sensors
 > - Box art, and a backup of everything in one zip
 >
-> Missing: link cable, Super Game Boy borders and a few rare Game Boy cartridge types. You bring your own games. A
+> Missing: link cable, Super Game Boy borders, the Famicom Disk System, and rarer Game Boy and NES cartridge types. You bring your own games. A
 > built-in GBA BIOS means you don't need a BIOS file.
 >
-> I built it with a lot of help from an AI assistant (Claude), and the commits say so. Over 1,400 automated tests
-> and public test ROMs check it, and I ran 36 games through it. Bug reports are welcome.
+> I built it with a lot of help from an AI assistant (Claude), and the commits say so. Over 1,800 automated tests
+> and public test ROMs check it, and I ran 47 games through it. Bug reports are welcome.
 >
 > Download the APK (Obtainium works too): https://github.com/tengencode/DreamBoy/releases/latest
 
 ### Hacker News ("Show HN")
 
-> **Title:** Show HN: DreamBoy, a Game Boy and GBA emulator for Android with an ARM64 assembly core
+> **Title:** Show HN: DreamBoy, an NES, Game Boy and GBA emulator for Android with an ARM64 assembly core
 >
 > **URL:** https://github.com/tengencode/DreamBoy
 >
-> **Text:** DreamBoy is a free, open-source (GPL-3.0) Game Boy, Game Boy Color and Game Boy Advance emulator for
+> **Text:** DreamBoy is a free, open-source (GPL-3.0) NES, Game Boy, Game Boy Color and Game Boy Advance emulator for
 > Android. It runs its own cores in C. The GBA core's CPU loop is hand-written ARM64 assembly, and it draws and mixes
 > sound with NEON. Each fast path has a plain C twin, and the tests check that both give the same pictures and sound.
 > That keeps it at full speed on the small cores of old phones. The app is Kotlin and Jetpack Compose.
@@ -121,7 +122,7 @@ better than being found out.
 
 ### Emulation General wiki
 
-On the wiki's Game Boy Advance emulators page (and the Game Boy / Game Boy Color one), in the Android table: DreamBoy,
+On the wiki's Game Boy Advance emulators page (and the Game Boy / Game Boy Color and NES ones), in the Android table: DreamBoy,
 latest version, active, GPL-3.0, link to `https://github.com/tengencode/DreamBoy`, and a short note ("own cores, the GBA
 one with ARM64 assembly; RetroAchievements; Delta skins; ROM patches").
 Follow the page's existing format.
@@ -129,7 +130,32 @@ Follow the page's existing format.
 ### Awesome lists
 
 A pull request to a list that has an Android-emulator or GBA-emulator section, one line in the list's own format:
-`[DreamBoy](https://github.com/tengencode/DreamBoy) - Free, open-source Game Boy, Game Boy Color and GBA emulator for Android with RetroAchievements, Delta skins and ROM patches.`
+`[DreamBoy](https://github.com/tengencode/DreamBoy) - Free, open-source NES, Game Boy, Game Boy Color and GBA emulator for Android with RetroAchievements, Delta skins and ROM patches.`
+
+### Release notes and a short post for 1.5.0 (the NES)
+
+> **DreamBoy 1.5.0: NES games**
+>
+> DreamBoy now plays NES games (`.nes`, or one in a `.zip`) next to your Game Boy, Game Boy Color and GBA games, with
+> its own new emulator core and everything the other consoles have:
+>
+> - Save states, rewind, fast-forward, in-game saves (the usual `.sav`) and box art
+> - **The common cartridge types:** NROM, MMC1, UxROM, CNROM, MMC3, AxROM and a few more boards. A game on
+>   another type gets a message saying it isn't supported yet.
+> - **50 Hz and 60 Hz:** European games run at the European speed (50 frames a second) and the others at 60. The app
+>   chooses from the file by itself; if it guesses wrong, hold the game → Game settings → TV system.
+> - Touch buttons with a layout of their own (NES games have no L and R), console skins, and imported Delta skins
+>   made for the NES (one for your NES games, kept apart from your other consoles' skins)
+> - Cheats: Game Genie and raw codes, typed in, from libretro `.cht` files, or with Find cheats online
+> - RetroAchievements with your own account
+> - The player kit: patches as games of their own (UPS and BPS patches made for headerless NES ROMs work on your
+>   `.nes` file too), Turbo A and B, the screen filters and screenshots
+>
+> NES games have no rumble, tilt, clock or colour correction, as the console had none. Not supported: the Famicom
+> Disk System and rarer cartridge types.
+>
+> Nothing changes for your GBA, Game Boy and Game Boy Color games, saves and states. Update by installing the new APK
+> over the old one (or let Obtainium do it): https://github.com/tengencode/DreamBoy/releases/latest
 
 ### Release notes and a short post for 1.4.0 (the player kit)
 

@@ -16,6 +16,7 @@
 #include "gb.h"
 #include "gba_debug.h"
 #include "key_latch.h"
+#include "nes.h"
 #include "rate_control.h"
 #include "resampler.h"
 #include "save_file.h"
@@ -36,6 +37,7 @@ struct emu {
     gba_t *g; /* the machine's Game Boy Advance core, for what only that console has; NULL for a Game Boy game */
     size_t pixels;    /* in a frame */
     int clock_frames; /* a Game Boy cartridge clock is told the time about once a second */
+    uint8_t *debug_save; /* emu_debug_saveram's copy of a Game Boy or NES game's save bytes */
     atomic_int look;  /* a grey game's colours as last asked for */
     int look_set;     /* … and as the machine has them (the emulation thread's) */
     triple_buffer_t tb;
@@ -243,7 +245,15 @@ static uint32_t gb_memory(void *ctx, uint32_t address, uint8_t *buffer, uint32_t
     return gb_ra_peek(ctx, address, buffer, count);
 }
 
+static uint32_t nes_memory(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
+    return nes_ra_peek(ctx, address, buffer, count);
+}
+
 static ra_memory_t memory_of(emu_t *e) {
+    if (machine_nes(e->m)) { /* an NES game: rcheevos' NES layout (19) */
+        ra_memory_t nes = {.peek = nes_memory, .ctx = machine_nes(e->m)};
+        return nes;
+    }
     if (!e->g) { /* a Game Boy game: its own layout (17c) */
         ra_memory_t gb = {.peek = gb_memory, .ctx = machine_gb(e->m)};
         return gb;
@@ -273,6 +283,7 @@ static void play_frame(emu_t *e, int speed) {
     int turbo_frames = atomic_load(&e->turbo_frames);
     if (turbo_frames != e->turbo.frames) turbo_init(&e->turbo, turbo_frames);
     uint16_t keys = turbo_apply(&e->turbo, key_latch_take(&e->keys)); /* per game frame, so also at fast-forward */
+    if (!e->g) keys &= 0xFF; /* a Game Boy and an NES have no L and R */
     atomic_fetch_or(&e->keys_seen, keys);
     machine_set_keys(e->m, keys);
     apply_sensors(e);
@@ -306,7 +317,7 @@ static void rewind_step(emu_t *e) {
 static void *emu_main(void *arg) {
     emu_t *e = arg;
     frame_pacer_t pacer;
-    pacer_reset(&pacer);
+    pacer_init(&pacer, machine_fps(e->m)); /* the game's own frame rate when the clock paces it */
     bool was_rewinding = false;
     e->sound_applied = atomic_load(&e->sound_wanted);
     e->bursts_applied = atomic_load(&e->sound_bursts);
@@ -413,7 +424,7 @@ static void load_save(emu_t *e) {
 }
 
 emu_options_t emu_options_default(void) {
-    emu_options_t o = {NULL, 0, EMU_AUTO, EMU_AUTO, EMU_REWIND_DEFAULT, true, 2, NULL, EMU_AUTO, 0};
+    emu_options_t o = {NULL, 0, EMU_AUTO, EMU_AUTO, EMU_REWIND_DEFAULT, true, 2, NULL, EMU_AUTO, 0, EMU_AUTO, NULL};
     return o;
 }
 
@@ -425,6 +436,7 @@ emu_t *emu_create(const uint8_t *rom, size_t size, const char *save_path, const 
     machine_kind_t kind = o.console == EMU_CONSOLE_GB    ? MACHINE_GB
                           : o.console == EMU_CONSOLE_GBC ? MACHINE_GBC
                           : o.console == EMU_CONSOLE_GBA ? MACHINE_GBA
+                          : o.console == EMU_CONSOLE_NES ? MACHINE_NES
                                                          : machine_detect(rom, size, NULL);
     if (kind == MACHINE_NONE) kind = MACHINE_GBA;
     if (!e || !(e->m = machine_create(kind))) {
@@ -435,6 +447,8 @@ emu_t *emu_create(const uint8_t *rom, size_t size, const char *save_path, const 
     e->g = machine_gba(e->m);
     *err = o.bios && e->g ? gba_load_bios(e->g, o.bios, o.bios_size) : GBA_OK;
     if (*err == GBA_OK) {
+        if (machine_nes(e->m)) /* the TV system, before the load (spec §5.6) */
+            nes_set_timing(machine_nes(e->m), o.tv == EMU_AUTO ? nes_timing_auto(rom, size, o.name) : (nes_timing_t)o.tv);
         int load = machine_load_rom(e->m, rom, size);
         *err = load == MACHINE_OK            ? GBA_OK
                : load == MACHINE_ERR_UNSUPPORTED ? EMU_ERR_UNSUPPORTED
@@ -615,6 +629,15 @@ void emu_frame_size(const emu_t *e, int *width, int *height) {
     *height = machine_height(e->m);
 }
 
+int emu_tv(const emu_t *e) {
+    struct nes *n = machine_nes(e->m);
+    return n ? (int)nes_timing(n) : -1;
+}
+
+double emu_fps(const emu_t *e) {
+    return machine_fps(e->m);
+}
+
 bool emu_rumble_active(emu_t *e) {
     return atomic_load(&e->rumble);
 }
@@ -687,7 +710,7 @@ gba_err_t emu_cheats_set(emu_t *e, const char *const *texts, const int *types, s
     return err;
 }
 
-bool emu_frame(emu_t *e, uint16_t out[240 * 160]) {
+bool emu_frame(emu_t *e, uint16_t out[TB_PIXELS]) {
     if (!core_take(e)) return false;
     memcpy(out, machine_framebuffer(e->m), sizeof(uint16_t) * e->pixels);
     core_give(e);
@@ -699,8 +722,15 @@ bool emu_save_error(emu_t *e) {
 }
 
 size_t emu_debug_saveram(emu_t *e, const uint8_t **data) {
-    *data = e->g ? gba_saveram(e->g) : NULL;
-    return e->g ? gba_saveram_size(e->g) : 0;
+    if (e->g) {
+        *data = gba_saveram(e->g);
+        return gba_saveram_size(e->g);
+    }
+    size_t size = machine_save_size(e->m); /* a Game Boy or NES game: its save file's bytes */
+    free(e->debug_save);
+    e->debug_save = size ? malloc(size) : NULL;
+    *data = e->debug_save;
+    return e->debug_save ? machine_save_write(e->m, e->debug_save, size) : 0;
 }
 
 uint32_t emu_debug_peek32(emu_t *e, uint32_t addr) {
@@ -751,5 +781,6 @@ void emu_destroy(emu_t *e) {
     pthread_mutex_destroy(&e->core_lock);
     pthread_cond_destroy(&e->wake);
     free(e->save_path);
+    free(e->debug_save);
     free(e);
 }

@@ -106,6 +106,37 @@ TEST(fit_rect_game_boy_frame) {
     CHECK(picture_needs_draw(&last, gb, false)); /* another game's shape: draw again */
 }
 
+TEST(frame_shape_knows_every_console) {
+    int w = 0, h = 0;
+    CHECK(frame_shape(240 * 160, &w, &h));
+    CHECK_EQ(w, 240);
+    CHECK_EQ(h, 160);
+    CHECK(frame_shape(160 * 144, &w, &h));
+    CHECK_EQ(w, 160);
+    CHECK_EQ(h, 144);
+    CHECK(frame_shape(256 * 224, &w, &h));
+    CHECK_EQ(w, 256);
+    CHECK_EQ(h, 224);
+    CHECK(!frame_shape(0, &w, &h));
+    CHECK(!frame_shape(1, &w, &h));
+    CHECK(!frame_shape(240 * 161, &w, &h));
+}
+
+TEST(fit_rect_nes_frame) {
+    fit_rect_t r = fit_rect(1080, 2400, 256, 224); /* upright: full width */
+    CHECK_EQ(r.w, 1080);
+    CHECK_EQ(r.h, 945);
+    CHECK_EQ(r.x, 0);
+    CHECK_EQ(r.y, (2400 - 945) / 2);
+    r = fit_rect(2400, 1080, 256, 224); /* sideways: full height, centred */
+    CHECK_EQ(r.w, 1234);
+    CHECK_EQ(r.h, 1080);
+    CHECK_EQ(r.x, (2400 - 1234) / 2);
+    r = fit_rect_mode(1080, 2400, 256, 224, FIT_INTEGER); /* 4x by width */
+    CHECK_EQ(r.w, 1024);
+    CHECK_EQ(r.h, 896);
+}
+
 TEST(fit_rect_mode_stretch_fills_the_surface) {
     fit_rect_t r = fit_rect_mode(2424, 1080, 240, 160, FIT_STRETCH);
     CHECK_EQ(r.x, 0);
@@ -148,15 +179,18 @@ TEST(picture_is_drawn_again_when_colour_or_filter_changes) { /* a paused game sh
 
 /* ---- frame pacer ---- */
 
+#define GBA_FPS (16777216.0 / 280896.0)
+#define GBA_PERIOD_NS 16742706
+
 TEST(pacer_first_frame_is_due_one_period_after_now) {
     frame_pacer_t p;
-    pacer_reset(&p);
-    CHECK_EQ(pacer_next(&p, 1000), 1000 + PACER_PERIOD_NS);
+    pacer_init(&p, GBA_FPS);
+    CHECK_EQ(pacer_next(&p, 1000), 1000 + GBA_PERIOD_NS);
 }
 
 TEST(pacer_keeps_exact_time_over_600_frames) {
     frame_pacer_t p;
-    pacer_reset(&p);
+    pacer_init(&p, GBA_FPS);
     int64_t start = 5000, deadline = pacer_next(&p, start);
     for (int i = 1; i < 600; i++) deadline = pacer_next(&p, deadline + 100); /* woke a little late each time */
     /* 600 x 16,742,706.2988 ns = 10,045,623,779.3 ns */
@@ -165,20 +199,62 @@ TEST(pacer_keeps_exact_time_over_600_frames) {
 
 TEST(pacer_restarts_instead_of_catching_up) {
     frame_pacer_t p;
-    pacer_reset(&p);
+    pacer_init(&p, GBA_FPS);
     int64_t d = pacer_next(&p, 0);
-    int64_t late = d + 4LL * PACER_PERIOD_NS; /* more than 3 frames behind */
-    CHECK_EQ(pacer_next(&p, late), late + PACER_PERIOD_NS);
-    int64_t d2 = pacer_next(&p, late + PACER_PERIOD_NS + 10); /* back on time: normal step */
-    CHECK_EQ(d2, late + 2LL * PACER_PERIOD_NS);
+    int64_t late = d + 4LL * GBA_PERIOD_NS; /* more than 3 frames behind */
+    CHECK_EQ(pacer_next(&p, late), late + GBA_PERIOD_NS);
+    int64_t d2 = pacer_next(&p, late + GBA_PERIOD_NS + 10); /* back on time: normal step */
+    CHECK_EQ(d2, late + 2LL * GBA_PERIOD_NS);
 }
 
 TEST(pacer_reset_starts_again_from_now) {
     frame_pacer_t p;
-    pacer_reset(&p);
+    pacer_init(&p, GBA_FPS);
     pacer_next(&p, 0);
     pacer_reset(&p);
-    CHECK_EQ(pacer_next(&p, 7), 7 + PACER_PERIOD_NS);
+    CHECK_EQ(pacer_next(&p, 7), 7 + GBA_PERIOD_NS);
+}
+
+TEST(pacer_gba_rate_is_unchanged) { /* the constants before 19b: 16742706 ns + 5013504 / 2^24 ns */
+    frame_pacer_t p;
+    pacer_init(&p, GBA_FPS);
+    CHECK_EQ(p.period_ns, 16742706);
+    CHECK_EQ(p.frac_step, 5013504u);
+    int64_t next = 0;
+    uint32_t frac = 0;
+    bool same = true;
+    for (int i = 0; i < 1000; i++) { /* the old rule, step by step */
+        int64_t d = pacer_next(&p, i == 0 ? 0 : next);
+        next += 16742706;
+        frac += 5013504u;
+        if (frac >= (1u << 24)) {
+            frac -= 1u << 24;
+            next += 1;
+        }
+        same &= d == next;
+    }
+    CHECK(same);
+}
+
+static int64_t pacer_after(double fps, int frames) {
+    frame_pacer_t p;
+    pacer_init(&p, fps);
+    int64_t d = pacer_next(&p, 0);
+    for (int i = 1; i < frames; i++) d = pacer_next(&p, d);
+    return d;
+}
+
+TEST(pacer_nes_rates) {
+    frame_pacer_t p;
+    pacer_init(&p, 1789773.0 / 29780.5); /* NTSC */
+    CHECK_EQ(p.period_ns, 16639260);
+    CHECK_EQ(p.frac_step, 16048364u);
+    pacer_init(&p, 1662607.0 / 33247.5); /* PAL */
+    CHECK_EQ(p.period_ns, 19997209);
+    CHECK_EQ(p.frac_step, 3391928u);
+    double ntsc = 600 * 1e9 / (1789773.0 / 29780.5), pal = 600 * 1e9 / (1662607.0 / 33247.5);
+    CHECK(llabs(pacer_after(1789773.0 / 29780.5, 600) - (int64_t)ntsc) <= 1);
+    CHECK(llabs(pacer_after(1662607.0 / 33247.5, 600) - (int64_t)pal) <= 1);
 }
 
 /* ---- triple buffer ---- */
@@ -187,6 +263,19 @@ static triple_buffer_t *tb_new(void) {
     triple_buffer_t *tb = malloc(sizeof *tb);
     tb_init(tb, 240, 160);
     return tb;
+}
+
+TEST(triple_buffer_holds_an_nes_frame) {
+    triple_buffer_t *tb = malloc(sizeof *tb);
+    tb_init(tb, 256, 224);
+    tb_back(tb)[256 * 224 - 1] = 0x7C1F;
+    tb_publish(tb);
+    bool fresh = false;
+    const uint16_t *f = tb_take(tb, &fresh);
+    CHECK(fresh);
+    CHECK_EQ(f[256 * 224 - 1], 0x7C1F);
+    CHECK_EQ(tb->width * tb->height, 256 * 224);
+    free(tb);
 }
 
 TEST(tb_nothing_published_is_not_fresh) {

@@ -32,3 +32,15 @@ bool picture_needs_draw(picture_look_t *last, picture_look_t now, bool fresh) {
     *last = now;
     return fresh || !same;
 }
+
+bool frame_shape(int pixels, int *w, int *h) {
+    static const int shapes[][2] = {{240, 160}, {160, 144}, {256, 224}};
+    for (int i = 0; i < 3; i++) {
+        if (pixels == shapes[i][0] * shapes[i][1]) {
+            *w = shapes[i][0];
+            *h = shapes[i][1];
+            return true;
+        }
+    }
+    return false;
+}

@@ -1,8 +1,8 @@
 # DreamBoy privacy policy
 
-_Last updated: 10 December 2026 (from 1.4.0 the screenshots you take are saved in your phone's Pictures/DreamBoy folder; nothing else changes, and the app uses the internet as before). Applies to DreamBoy 1.0.0 and later._
+_Last updated: 13 December 2026 (1.5.0 adds NES games: for them RetroAchievements gets the fingerprint of the game file without its 16-byte header, and box art and cheat lists come from libretro's NES lists; nothing else changes, and the app uses the internet as before). Applies to DreamBoy 1.0.0 and later._
 
-DreamBoy is a free, open-source Game Boy, Game Boy Color and Game Boy Advance emulator for Android. This page says what the app does with your
+DreamBoy is a free, open-source NES, Game Boy, Game Boy Color and Game Boy Advance emulator for Android. This page says what the app does with your
 data. The short version: **your games, saves and settings stay on your phone, and the app has no server of its own.**
 
 ## What stays on your phone
@@ -30,8 +30,9 @@ If you sign in:
   password. It keeps the sign-in token RetroAchievements sends back, in the app's private storage on your phone. The
   token is never put into backups.
 - While you play a game, the app sends RetroAchievements: a fingerprint of the game file (so it knows which game it
-  is), the achievements you unlock, the leaderboard scores you set, your progress, what you are doing in the game
-  (Rich Presence, if the game has it), and the app's name and version and your Android version.
+  is; for an NES game, of the file without its 16-byte header), the achievements you unlock, the leaderboard scores
+  you set, your progress, what you are doing in the game (Rich Presence, if the game has it), and the app's name and
+  version and your Android version.
 - Achievement pictures are downloaded from media.retroachievements.org.
 - If an unlock or score can't be sent because you are offline, it is kept in the app's private storage and sent when
   the connection is back. Signing out deletes it.

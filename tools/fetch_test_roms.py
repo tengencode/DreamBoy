@@ -4,15 +4,24 @@
 - jsmolka/gba-tests: pinned commit, sizes checked.
 - Tonc demos: tonc-bin.zip from coranac.com; only the demos listed in TONC_DEMOS are kept.
 - mGBA test suite: suite-latest.zip from mGBA's storage, SHA-256 pinned; suite.gba is kept.
-- Homebrew games for the game check: pinned URLs, sizes and SHA-256s (HOMEBREW), in tests/roms/homebrew/.
+- Homebrew games for the game check (GBA, Game Boy, NES): pinned URLs, sizes and SHA-256s (HOMEBREW), in
+  tests/roms/homebrew/.
 - Game Boy / Game Boy Color test ROMs (milestone 17), in tests/roms/gb/: blargg's test ROMs (a pinned commit of the
   retrio/gb-test-roms collection), the mooneye test suite's prebuilt package, dmg-acid2 and cgb-acid2 with their
   reference pictures. Every one is checked against a pinned SHA-256.
+- NES test ROMs (milestone 19), in tests/roms/nes/: a pinned commit of the christopherpow/nes-test-roms collection
+  (blargg's ROMs, nestest and its log, and more), checked against a pinned SHA-256; and Holy Mapperel (tepples'
+  mapper test, zlib licence) in tests/roms/nes/holy_mapperel/, its pinned release .7z unpacked with bsdtar (Windows'
+  own tar.exe; elsewhere install bsdtar / libarchive-tools).
 Files that are already present with the right size are not downloaded again.
 """
 import hashlib
 import io
+import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -128,6 +137,16 @@ GB_ACID = {  # local name in tests/roms/gb/acid/: (URL, size in bytes, SHA-256)
 }
 
 
+# NES test ROMs, downloaded with the user's OK on 2026-12-10 (never committed). Downloaded twice and the copies
+# matched before pinning.
+NES_COMMIT = "95d8f621ae55cee0d09b91519a8989ae0e64753b"  # github.com/christopherpow/nes-test-roms, 2022-03-02
+NES_FILES = 291  # the .nes files in it, and other/nestest.log
+NES_SHA256 = "7fc63ca528878f99012745f3109e6b95b7c08f00066677cac234103211641a81"  # of the sorted "<path> <sha256 of the file>" lines of those files
+HOLY_MAPPEREL_URL = "https://github.com/pinobatch/holy-mapperel/releases/download/v0.02/holy-mapperel-bin-0.02.7z"
+HOLY_MAPPEREL_SHA256 = "70f85671e21f293599baebb662faeb06a4c04e9c9ceb283d96d4197f09e4ce7a"  # the .7z, 17,964 bytes; downloaded twice 2026-12-12
+HOLY_MAPPEREL_ROMS = 40  # testroms/*.nes in it
+
+
 # Homebrew Game Boy / Game Boy Color games for the game check and the speed scenes (milestone 17), downloaded with
 # the user's OK on 2026-11-12; free downloads from their authors' GitHub pages, for local testing only (never
 # committed). Each was downloaded twice and the copies matched before pinning. They go to tests/roms/homebrew/ too.
@@ -147,6 +166,35 @@ HOMEBREW.update({
     "gb240p.gb": (
         "https://github.com/pinobatch/240p-test-mini/releases/download/v0.23/gb240p.gb",
         32768, "733eb6e7ec0719752ddd5fcda4e715c2f2e20f4ac4bc971c4bd1d49272f9bb04"),
+})
+
+# Homebrew NES games for the game check and the speed scenes (milestone 19a), downloaded with the user's OK (given
+# with the milestone 19 spec, 2026-12-10); free downloads from their authors' GitHub releases, for local testing only
+# (never committed). Each was downloaded twice on 2026-12-13 and the copies matched before pinning. Boards: NROM
+# (thwaite, twin_dragons; dabg with CHR-RAM), UxROM (240pee), BNROM / mapper 34 (240pee-bnrom), MMC1 (nova), MMC3
+# (famidash). Licences: GPL-3.0 (thwaite, nova), GPL-2.0 (240pee), zlib (twin_dragons, dabg), MIT (famidash).
+HOMEBREW.update({
+    "thwaite.nes": (
+        "https://github.com/pinobatch/thwaite-nes/releases/download/v0.04/thwaite.nes",
+        24592, "a2df24d9c9f72e56c2fdc4c703becc47a5700ad0158da8208247635ebeb3779c"),
+    "twin_dragons.nes": (
+        "https://github.com/Garydos/twin-dragons-nes/releases/download/alpha-v1.0/twin_dragons.nes",
+        40976, "dc03a714636b0fd0cf2246475073baba1fcc82ba9d4ac7e55cac5ea8804f0598"),
+    "dabg.nes": (
+        "https://github.com/NovaSquirrel/DABG/releases/download/v2/dabg.nes",
+        32784, "eca79b9d0b546e96c1bc73099e239539fb9c7773ff10a431bb3a9cd6763208ca"),
+    "240pee.nes": (
+        "https://github.com/pinobatch/240p-test-mini/releases/download/v0.23/240pee.nes",
+        65552, "04f01d7372f66ea2befe325b9bd655a9fcc395a31fa46d9466286bb8f9d2e62e"),
+    "240pee-bnrom.nes": (
+        "https://github.com/pinobatch/240p-test-mini/releases/download/v0.22/240pee-bnrom.nes",
+        65552, "c8d5bafa0156685d455943a293919f62c37fccc7d1f85b0eaa868ffad14fbbbf"),
+    "nova.nes": (
+        "https://github.com/NovaSquirrel/NovaTheSquirrel/releases/download/v1.0.6a/nova.nes",
+        262160, "e4780e90b9d1587489bfb797d2ca395be21371ea9262fa9f87f99324ec6960ab"),
+    "famidash.nes": (
+        "https://github.com/tfdsoft/famidash/releases/download/Demo5/famidash.nes",
+        786448, "128910cf18ed312d9623249e32751329cd2696f5f870bbd65cd7ca50cece859d"),
 })
 
 
@@ -266,6 +314,61 @@ def fetch_gb_blargg():
     print(f"gb/blargg: {len(roms)} ROMs")
 
 
+def fetch_nes():
+    out_dir = ROOT / "nes"
+    if (out_dir / ".complete").exists():
+        return
+    data = fetch(f"https://github.com/christopherpow/nes-test-roms/archive/{NES_COMMIT}.zip")
+    files = {}
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for entry in z.namelist():
+            if entry.lower().endswith(".nes") or entry.endswith("/other/nestest.log"):
+                files[entry.split("/", 1)[1]] = z.read(entry)  # without the archive's top folder
+    lines = "".join(f"{path} {hashlib.sha256(files[path]).hexdigest()}" + chr(10) for path in sorted(files))
+    if len(files) != NES_FILES:
+        sys.exit(f"NES test ROMs: expected {NES_FILES} files, found {len(files)}")
+    check_pin("NES test ROMs", hashlib.sha256(lines.encode()).hexdigest(), NES_SHA256)
+    for path, content in files.items():
+        if ".." in path.split("/"):
+            sys.exit(f"NES test ROMs: unsafe path {path}")
+        out = out_dir / path
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(content)
+    (out_dir / ".complete").write_text(NES_COMMIT)
+    print(f"nes: {len(files)} files")
+
+
+def bsdtar():
+    # Only libarchive's tar reads .7z: Windows ships it as System32\tar.exe (Git Bash's tar is GNU tar).
+    windows = Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32" / "tar.exe"
+    return str(windows) if windows.exists() else shutil.which("bsdtar") or "tar"
+
+
+def fetch_holy_mapperel():
+    out_dir = ROOT / "nes" / "holy_mapperel"
+    if (out_dir / ".complete").exists():
+        return
+    data = fetch(HOLY_MAPPEREL_URL)
+    check_pin("holy-mapperel-bin-0.02.7z", hashlib.sha256(data).hexdigest(), HOLY_MAPPEREL_SHA256)
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / "hm.7z"
+        archive.write_bytes(data)
+        unpacked = Path(tmp) / "out"
+        unpacked.mkdir()
+        try:
+            subprocess.run([bsdtar(), "-xf", str(archive), "-C", str(unpacked)], check=True)
+        except (OSError, subprocess.CalledProcessError) as e:
+            sys.exit(f"Holy Mapperel: could not unpack the .7z ({e}); it needs bsdtar (libarchive)")
+        roms = sorted((unpacked / "testroms").glob("*.nes"))
+        if len(roms) != HOLY_MAPPEREL_ROMS:
+            sys.exit(f"Holy Mapperel: expected {HOLY_MAPPEREL_ROMS} ROMs, found {len(roms)}")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for rom in roms:
+            shutil.copyfile(rom, out_dir / rom.name)
+    (out_dir / ".complete").write_text(HOLY_MAPPEREL_SHA256)
+    print(f"nes/holy_mapperel: {len(roms)} ROMs")
+
+
 def fetch_gb_mooneye():
     out_dir = ROOT / "gb" / "mooneye"
     if (out_dir / ".complete").exists():
@@ -307,6 +410,8 @@ def main():
     fetch_gb_acid()
     fetch_gb_blargg()
     fetch_gb_mooneye()
+    fetch_nes()
+    fetch_holy_mapperel()
     fetch_jsmolka()
     fetch_mgba_suite()
     fetch_homebrew()

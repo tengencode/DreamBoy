@@ -1,6 +1,7 @@
 package com.tengen.gbaemu
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,7 +46,7 @@ class AchievementsDeviceTest {
         signIn()
         val rom = TestRoms.rom("tonc/m7_demo.gba")
         assertEquals(0, NativeBridge.loadRom(rom))
-        NativeBridge.raLoadGame(rom)
+        NativeBridge.raLoadGame(rom, NativeBridge.CONSOLE_GBA)
         assertTrue(waitFor(5000) { NativeBridge.raPoll(); NativeBridge.raGameStatus()[0] == NativeBridge.RA_OK })
     }
 
@@ -145,7 +146,7 @@ class AchievementsDeviceTest {
                 signIn()
                 val rom = TestRoms.rom(file)
                 assertEquals(0, NativeBridge.loadRom(rom))
-                NativeBridge.raLoadGame(rom)
+                NativeBridge.raLoadGame(rom, console.native)
                 assertTrue(waitFor(5000) { NativeBridge.raPoll(); NativeBridge.raGameStatus()[0] == NativeBridge.RA_OK })
                 assertEquals(listOf(0, 5), NativeBridge.raSummary()!!.take(2))
                 assertTrue(NativeBridge.raHardcoreActive()) // (hardcore is on from the start here: switching it on later waits for a restart)
@@ -167,5 +168,60 @@ class AchievementsDeviceTest {
         } finally {
             FakeRaServer.console = Console.GBA.raId
         }
+    }
+
+    /** 19b: the NES demo with the pretend server (console 7): a set loads and an achievement unlocks while it runs. */
+    @Test
+    fun anNesGameLoadsASetAndUnlocks() {
+        try {
+            nesWithSet()
+            NativeBridge.raSetHardcore(false)
+            NativeBridge.start()
+            var unlocked: RaEvent? = null
+            assertTrue(waitFor(40000) {
+                generateSequence { RaEvent.of(NativeBridge.raTakeEvent()) }.firstOrNull { it.kind == RaEvent.UNLOCKED }?.let { unlocked = it }
+                unlocked != null
+            })
+            assertEquals("Welcome", unlocked!!.title)
+        } finally {
+            FakeRaServer.console = Console.GBA.raId
+        }
+    }
+
+    /** 19b: in hardcore an NES game refuses state loads, rewind and cheats, as GBA games do. */
+    @Test
+    fun hardcoreLimitsApplyToNesGames() {
+        try {
+            nesWithSet()
+            assertTrue(NativeBridge.raHardcoreActive())
+            val state = java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "nes_hardcore.state")
+            assertTrue(NativeBridge.saveState(state.path)) // saving is fine
+            assertEquals(NativeBridge.ERR_STATE, NativeBridge.loadState(state.path))
+            assertEquals(NativeBridge.ERR_CHEAT, NativeBridge.setCheats(arrayOf("6000:02"), intArrayOf(2)))
+            NativeBridge.start()
+            Thread.sleep(1000)
+            NativeBridge.setRewinding(true)
+            Thread.sleep(500)
+            NativeBridge.setRewinding(false)
+            NativeBridge.pause()
+            assertEquals("no steps back in hardcore", 0L, NativeBridge.debugRewindStats()[2])
+            NativeBridge.raSetHardcore(false) // softcore: the same things work
+            assertEquals(0, NativeBridge.loadState(state.path))
+            assertEquals(0, NativeBridge.setCheats(arrayOf("6000:02"), intArrayOf(2)))
+            state.delete()
+        } finally {
+            FakeRaServer.console = Console.GBA.raId
+        }
+    }
+
+    /** The NES demo loaded and its (demo) set loaded before the start; hardcore on (the default here). */
+    private fun nesWithSet() {
+        FakeRaServer.console = Console.NES.raId
+        signIn()
+        val rom = TestRoms.rom("../own_roms/nes_demo.nes")
+        assertEquals(0, NativeBridge.loadRom(rom))
+        NativeBridge.raLoadGame(rom, NativeBridge.CONSOLE_NES)
+        assertTrue(waitFor(5000) { NativeBridge.raPoll(); NativeBridge.raGameStatus()[0] == NativeBridge.RA_OK })
+        assertEquals(listOf(0, 5), NativeBridge.raSummary()!!.take(2))
     }
 }

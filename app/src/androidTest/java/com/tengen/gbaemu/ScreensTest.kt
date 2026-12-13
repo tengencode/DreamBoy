@@ -1,6 +1,8 @@
 package com.tengen.gbaemu
 
 import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -159,6 +162,9 @@ class ScreensTest {
         settingsAt(SettingsPage.MAIN) { github++ }
         compose.onNodeWithText("About DreamBoy").performScrollTo().performClick()
         compose.onNodeWithText("Version 1.0.0").assertIsDisplayed()
+        compose.onNodeWithText("An NES, Game Boy, Game Boy Color and Game Boy Advance emulator for Android.").assertIsDisplayed()
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        assertEquals("1.5.0", ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName) // 19b: DreamBoy 1.5.0
         for (row in listOf("GitHub page", "Open-source licences", "Privacy policy")) compose.onNodeWithText(row).assertIsDisplayed()
         compose.onNodeWithText("GitHub page").performClick()
         assertEquals(1, github)
@@ -255,17 +261,18 @@ class ScreensTest {
         assertEquals(1, changed.skin) // a built-in skin: the imported one is no longer chosen
         assertEquals(0, changed.skinImport)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: Bumble · Game Boy: ${Skins.at(5).name}").assertIsDisplayed() // the Skin row names each family's skin
+        compose.onNodeWithText("GBA: Bumble · Game Boy: ${Skins.at(5).name} · NES: ${Skins.at(5).name}").assertIsDisplayed() // the Skin row names each family's skin
         compose.onNodeWithText("This skin sets its own layout").assertIsDisplayed() // upright: the skin covers it
-        compose.onNodeWithText("Edit upright layout").performClick()
-        compose.onNodeWithText("Edit sideways layout").performClick()
+        compose.onNodeWithText("Edit GBA upright layout").performClick()
+        compose.onNodeWithText("Edit GBA sideways layout").performClick()
+        compose.onNodeWithText("For GBA games").assertIsDisplayed() // 19b: the GBA rows say whose they are, as the others do
         assertEquals(listOf(true), edited) // only sideways opens
     }
 
     @Test
     fun eachConsoleFamilyHasItsOwnImportedSkinOnTheSkinAndTouchPages() {
         var changed = Settings()
-        val edited = ArrayList<Pair<Boolean, Boolean>>()
+        val edited = ArrayList<Pair<Boolean, String>>()
         val page = mutableStateOf(SettingsPage.SKIN)
         val skins = listOf(ImportedSkin(2, "Bumble", null, upright = true, sideways = true),
             ImportedSkin(3, "Pocket", null, upright = true, sideways = false, family = "gb"))
@@ -273,7 +280,7 @@ class ScreensTest {
             AppTheme {
                 SettingsScreen(page.value, Settings(skinImportGb = 3), KeyBindings(MemoryStore()), 0, "Built-in",
                     onPage = {}, onBack = {}, onChange = { changed = it }, onPickKey = { _, _ -> }, onResetKeys = {},
-                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, gb -> edited += side to gb }, importedSkins = skins)
+                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, family -> edited += side to family }, importedSkins = skins)
             }
         }
         compose.onNodeWithText("GBA").performScrollTo().assertIsDisplayed() // each imported tile carries its console mark
@@ -285,11 +292,92 @@ class ScreensTest {
         compose.onNodeWithText("Ice").performScrollTo().performClick() // a built-in skin: back from both
         assertEquals(Settings(skin = 1), changed)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: Plain · Game Boy: Pocket").assertIsDisplayed()
-        for (row in listOf("Edit upright layout", "Edit sideways layout", "Edit Game Boy upright layout", "Edit Game Boy sideways layout")) {
+        compose.onNodeWithText("GBA: Plain · Game Boy: Pocket · NES: Plain").assertIsDisplayed()
+        for (row in listOf("Edit GBA upright layout", "Edit GBA sideways layout", "Edit Game Boy upright layout", "Edit Game Boy sideways layout")) {
             compose.onNodeWithText(row).performScrollTo().performClick()
         }
-        assertEquals(listOf(false to false, true to false, true to true), edited) // only the Game Boy skin's upright row is off
+        assertEquals(listOf(false to "gba", true to "gba", true to "gb"), edited) // only the Game Boy skin's upright row is off
+    }
+
+    /** 19b: an imported NES skin carries the "NES" mark, is chosen for NES games only, and names itself on the Touch page. */
+    @Test
+    fun theSkinPageShowsTheChosenNesSkin() {
+        var changed = Settings()
+        val edited = ArrayList<Pair<Boolean, String>>()
+        val page = mutableStateOf(SettingsPage.SKIN)
+        val skins = listOf(ImportedSkin(2, "Bumble", null, upright = true, sideways = true),
+            ImportedSkin(4, "Famous", null, upright = true, sideways = false, family = "nes"))
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(page.value, Settings(skin = 3, skinImportNes = 4), KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = { changed = it }, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, family -> edited += side to family }, importedSkins = skins)
+            }
+        }
+        compose.onNodeWithText("NES").performScrollTo().assertIsDisplayed() // the NES skin's console mark
+        compose.onNodeWithText("Bumble").performScrollTo().performClick() // a GBA skin: the NES choice stays
+        assertEquals(Settings(skin = 3, skinImport = 2, skinImportNes = 4), changed)
+        page.value = SettingsPage.TOUCH
+        compose.onNodeWithText("GBA: ${Skins.at(3).name} · Game Boy: ${Skins.at(3).name} · NES: Famous").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Edit NES upright layout").performScrollTo().performClick() // the skin sets its own: off
+        compose.onNodeWithText("Edit NES sideways layout").performScrollTo().performClick()
+        assertEquals(listOf(true to "nes"), edited)
+    }
+
+    /** 19b: NES games have their own layout rows, which open the NES family's editor. */
+    @Test
+    fun theTouchPageHasAnNesLayoutRow() {
+        val edited = ArrayList<Pair<Boolean, String>>()
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.TOUCH, Settings(), KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, family -> edited += side to family })
+            }
+        }
+        compose.onNodeWithText("Edit NES upright layout").performScrollTo().performClick()
+        compose.onNodeWithText("Edit NES sideways layout").performScrollTo().performClick()
+        assertEquals(listOf(false to "nes", true to "nes"), edited)
+    }
+
+    /** Review focus 2: the game screen's buttons follow the game's family at once (an NES edit, then a GBA game's own). */
+    @Test
+    fun theLayoutFollowsTheGamesFamily() {
+        val console = mutableStateOf(Console.NES)
+        var mask = 0
+        val layouts = LayoutStore.Layouts().with(false, mapOf(LayoutItem.A to Place(0.85f, 0.45f)), "nes") // a free spot
+        compose.setContent {
+            AppTheme {
+                GameScreen(controlsHidden = false, fastOn = false, onTouchMask = { mask = it }, onShowControls = {},
+                    onDrawFailed = {}, layouts = layouts, console = console.value, buzz = false)
+            }
+        }
+        val size = compose.onRoot().fetchSemanticsNode().size
+        val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        fun aOf(c: Console) = TouchLayout(size.width.toFloat(), size.height.toFloat(), density, false, layouts.of(false, c.family),
+            console = c).buttons.first { it.bit == KeyMap.A }
+        val nesA = aOf(Console.NES)
+        val gbaA = aOf(Console.GBA)
+        val plainNes = TouchLayout(size.width.toFloat(), size.height.toFloat(), density, false, console = Console.NES)
+        assertEquals("nothing else of the NES layout there", 0, plainNes.buttonsAt(nesA.cx, nesA.cy))
+        assertEquals(false, nesA.left <= gbaA.cx && gbaA.cx <= nesA.right && nesA.top <= gbaA.cy && gbaA.cy <= nesA.bottom)
+        val at = compose.onRoot().fetchSemanticsNode().positionOnScreen
+        val inst = InstrumentationRegistry.getInstrumentation()
+        fun pressAt(x: Float, y: Float): Int { // real touches on the screen: they reach the buttons' own view
+            val t = SystemClock.uptimeMillis()
+            inst.sendPointerSync(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, at.x + x, at.y + y, 0))
+            compose.waitForIdle()
+            val held = mask
+            inst.sendPointerSync(MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_UP, at.x + x, at.y + y, 0))
+            compose.waitForIdle()
+            return held
+        }
+        assertEquals(KeyMap.A, pressAt(nesA.cx, nesA.cy) and KeyMap.A)
+        assertEquals(0, pressAt(gbaA.cx, gbaA.cy) and KeyMap.A)
+        console.value = Console.GBA
+        compose.waitForIdle()
+        assertEquals(KeyMap.A, pressAt(gbaA.cx, gbaA.cy) and KeyMap.A)
+        assertEquals(0, pressAt(nesA.cx, nesA.cy) and KeyMap.A)
     }
 
     @Test
@@ -440,6 +528,49 @@ class ScreensTest {
         }
         compose.onNodeWithText("Play with a patch").performClick()
         assertEquals(1, withPatch)
+    }
+
+    /** 19b: an NES game's Game settings are its TV system, Auto showing what was found. */
+    @Test
+    fun anNesGamesSettingsShowTheTvSystem() {
+        var changed: GameSettings.Game? = null
+        compose.setContent {
+            AppTheme {
+                GameSettingsDialog("Demo (Europe)", GameSettings.Game(), null, onChange = { changed = it }, onDone = {},
+                    console = Console.NES, detectedTv = GameSettings.TV_PAL)
+            }
+        }
+        compose.onNodeWithText("TV system").assertIsDisplayed()
+        compose.onNodeWithText("Auto").assertIsDisplayed()
+        compose.onNodeWithText("Auto chose 50 Hz the last time", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Save type").assertDoesNotExist()
+        compose.onNodeWithText("Colours").assertDoesNotExist()
+        compose.onNodeWithText("60 Hz").performClick()
+        assertEquals(GameSettings.TV_NTSC, changed?.tv)
+    }
+
+    @Test
+    fun aGbaGamesSettingsAreAsBefore() {
+        compose.setContent {
+            AppTheme {
+                GameSettingsDialog("Sun Quest", GameSettings.Game(), null, onChange = {}, onDone = {})
+            }
+        }
+        compose.onNodeWithText("Save type").assertIsDisplayed()
+        compose.onNodeWithText("TV system").assertDoesNotExist()
+    }
+
+    @Test
+    fun anNesGamesSheetOffersGameSettings() {
+        var opened = 0
+        compose.setContent {
+            AppTheme {
+                GameHoldMenu(GameEntry("n", "u:n", "Demo", console = Console.NES), onStartFresh = {}, onImport = {},
+                    onExport = {}, onGameSettings = { opened++ }, onRemove = null, onClose = {}, onPlayWithPatch = {})
+            }
+        }
+        compose.onNodeWithText("Game settings").performClick()
+        assertEquals(1, opened)
     }
 
     @Test
