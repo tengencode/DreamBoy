@@ -258,7 +258,7 @@ class ScreensTest {
         assertEquals(1, changed.skin) // a built-in skin: the imported one is no longer chosen
         assertEquals(0, changed.skinImport)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: Bumble · Game Boy: ${Skins.at(5).name}").assertIsDisplayed() // the Skin row names each family's skin
+        compose.onNodeWithText("GBA: Bumble · Game Boy: ${Skins.at(5).name} · NES: ${Skins.at(5).name}").assertIsDisplayed() // the Skin row names each family's skin
         compose.onNodeWithText("This skin sets its own layout").assertIsDisplayed() // upright: the skin covers it
         compose.onNodeWithText("Edit upright layout").performClick()
         compose.onNodeWithText("Edit sideways layout").performClick()
@@ -288,11 +288,36 @@ class ScreensTest {
         compose.onNodeWithText("Ice").performScrollTo().performClick() // a built-in skin: back from both
         assertEquals(Settings(skin = 1), changed)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: Plain · Game Boy: Pocket").assertIsDisplayed()
+        compose.onNodeWithText("GBA: Plain · Game Boy: Pocket · NES: Plain").assertIsDisplayed()
         for (row in listOf("Edit upright layout", "Edit sideways layout", "Edit Game Boy upright layout", "Edit Game Boy sideways layout")) {
             compose.onNodeWithText(row).performScrollTo().performClick()
         }
         assertEquals(listOf(false to "gba", true to "gba", true to "gb"), edited) // only the Game Boy skin's upright row is off
+    }
+
+    /** 19b: an imported NES skin carries the "NES" mark, is chosen for NES games only, and names itself on the Touch page. */
+    @Test
+    fun theSkinPageShowsTheChosenNesSkin() {
+        var changed = Settings()
+        val edited = ArrayList<Pair<Boolean, String>>()
+        val page = mutableStateOf(SettingsPage.SKIN)
+        val skins = listOf(ImportedSkin(2, "Bumble", null, upright = true, sideways = true),
+            ImportedSkin(4, "Famous", null, upright = true, sideways = false, family = "nes"))
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(page.value, Settings(skin = 3, skinImportNes = 4), KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = { changed = it }, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, family -> edited += side to family }, importedSkins = skins)
+            }
+        }
+        compose.onNodeWithText("NES").performScrollTo().assertIsDisplayed() // the NES skin's console mark
+        compose.onNodeWithText("Bumble").performScrollTo().performClick() // a GBA skin: the NES choice stays
+        assertEquals(Settings(skin = 3, skinImport = 2, skinImportNes = 4), changed)
+        page.value = SettingsPage.TOUCH
+        compose.onNodeWithText("GBA: ${Skins.at(3).name} · Game Boy: ${Skins.at(3).name} · NES: Famous").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Edit NES upright layout").performScrollTo().performClick() // the skin sets its own: off
+        compose.onNodeWithText("Edit NES sideways layout").performScrollTo().performClick()
+        assertEquals(listOf(true to "nes"), edited)
     }
 
     /** 19b: NES games have their own layout rows, which open the NES family's editor. */

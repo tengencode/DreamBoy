@@ -6,7 +6,7 @@ import kotlin.math.min
 /** Why a skin can't be imported or used (9): the message the user sees. */
 enum class SkinProblem(val message: String) {
     NOT_A_SKIN("This file isn't a skin."),
-    OTHER_CONSOLE("This skin is for another console. Only Game Boy, Game Boy Color and GBA skins work."),
+    OTHER_CONSOLE("This skin is for another console. Only NES, Game Boy, Game Boy Color and GBA skins work."),
     NO_PHONE_LAYOUT("This skin has no phone layout."),
     PICTURE_MISSING("This skin's picture is missing."),
     TOO_BIG("This skin is too big."),
@@ -19,7 +19,7 @@ class SkinException(val problem: SkinProblem) : Exception(problem.message)
  * (Delta's portrait) and sideways (landscape), each from `iphone.edgeToEdge` (the tall iPhones, closest to Android
  * phones), else `iphone.standard`; either may be missing. Coordinates are Delta's points in the picture's
  * `mappingSize`. [family] is the console family it was made for ([Console.family]): Delta has one skin type for Game Boy
- * and Game Boy Color, whose L and R press nothing. Pure Kotlin, so it is tested on the PC.
+ * and Game Boy Color, whose L and R press nothing (nor in NES skins). Pure Kotlin, so it is tested on the PC.
  */
 class DeltaSkin(val name: String, val identifier: String, val family: String, val upright: Face?, val sideways: Face?) {
     enum class Action { MENU, QUICK_SAVE, QUICK_LOAD }
@@ -42,6 +42,7 @@ class DeltaSkin(val name: String, val identifier: String, val family: String, va
     companion object {
         const val GBA = "com.rileytestut.delta.game.gba"
         const val GBC = "com.rileytestut.delta.game.gbc"
+        const val NES = "com.rileytestut.delta.game.nes"
 
         /** Reads `info.json`; throws [SkinException] (NOT_A_SKIN, OTHER_CONSOLE, NO_PHONE_LAYOUT). */
         fun parse(json: String): DeltaSkin {
@@ -59,6 +60,7 @@ class DeltaSkin(val name: String, val identifier: String, val family: String, va
             val console = when {
                 type.equals(GBA, ignoreCase = true) -> Console.GBA
                 type.equals(GBC, ignoreCase = true) -> Console.GB
+                type.equals(NES, ignoreCase = true) -> Console.NES
                 else -> fail(SkinProblem.OTHER_CONSOLE)
             }
             val keys = if (console.hasShoulders) -1 else (KeyMap.L or KeyMap.R).inv()

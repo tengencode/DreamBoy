@@ -360,17 +360,17 @@ chosen NES skin; a tile's mark from `Console.ofFamily(skin.family).mark`), `Main
 over `Console.FAMILIES`); tests `DeltaSkinTest`, `SettingsTest`, `SkinFilesTest`, `ScreensTest`, `UiTextTest`.
 Through impeccable (the Skin page's third family).
 
-- [ ] **Step 1: Failing tests.** `DeltaSkinTest`: `anNesSkinIsTheNesFamilys` (type in any case),
+- [x] **Step 1: Failing tests.** `DeltaSkinTest`: `anNesSkinIsTheNesFamilys` (type in any case),
   `shouldersPressNothingInAnNesSkin`, `problems()` now uses `com.rileytestut.delta.game.snes` as the other console and
   checks the new message. `SettingsTest`: `aSettingsFileFrom140ReadsAsBefore` (no NES key → 0; the GBA and Game Boy
   choices unchanged — Review Focus 1), `eachFamilyKeepsItsOwnSkin` (choosing an NES skin leaves the other two),
   `aMissingNesSkinClearsOnlyItsOwnFamily`. `ScreensTest`: `theSkinPageShowsTheChosenNesSkin` (its "NES" mark).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: import the made-up NES skin (see
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: import the made-up NES skin (see
   "Decisions settled here"), choose it, play the NES demo with it (menu, fast-forward, quick save / load buttons
   work); a GBA game keeps its own skin; screenshots `.impeccable/review/19b-*`.
-- [ ] **Step 5:** Commit `app: Delta skins for NES games`.
+- [x] **Step 5:** Commit `app: Delta skins for NES games`.
 
 ### Task 8: Patches made against headerless NES ROMs
 

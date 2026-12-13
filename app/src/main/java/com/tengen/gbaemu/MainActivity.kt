@@ -1131,7 +1131,7 @@ class MainActivity : ComponentActivity() {
 
     /** [s] without the imported skins that are chosen but not there (any more), family by family. */
     private fun withoutMissingSkins(s: Settings): Settings =
-        listOf(Console.GBA.family, Console.GB.family).fold(s) { acc, family ->
+        Console.FAMILIES.fold(s) { acc, family ->
             if (acc.skinImportFor(family) != 0 && chosenSkin(acc, family, importedSkins) == null) acc.withImported(family, 0) else acc
         }
 

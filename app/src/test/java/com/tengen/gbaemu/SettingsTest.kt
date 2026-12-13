@@ -172,4 +172,38 @@ class SettingsTest {
         assertEquals(Settings(skinImportGb = 5), s.withoutImported(2))
         assertEquals(s, s.withoutImported(9))
     }
+
+    /** 19b: a 1.4.0 settings file has no NES skin choice; the GBA and Game Boy ones read as before. */
+    @Test
+    fun aSettingsFileFrom140ReadsAsBefore() {
+        val store = MemoryStore()
+        store.put("touch_skin_import", 3)
+        store.put("touch_skin_import_gb", 4)
+        val s = Settings.load(store)
+        assertEquals(3, s.skinImportFor("gba"))
+        assertEquals(4, s.skinImportFor("gb"))
+        assertEquals(0, s.skinImportFor("nes"))
+        assertEquals(0, s.skinImportNes)
+    }
+
+    @Test
+    fun eachFamilyKeepsItsOwnSkin() {
+        val s = Settings(skin = 4, skinImport = 2, skinImportGb = 5)
+        val nes = s.withImported("nes", 8)
+        assertEquals(Settings(skin = 4, skinImport = 2, skinImportGb = 5, skinImportNes = 8), nes)
+        assertEquals(8, nes.skinImportFor("nes"))
+        val store = MemoryStore()
+        nes.save(store)
+        assertEquals(nes, Settings.load(store))
+        store.put("touch_skin_import_nes", -1)
+        assertEquals(0, Settings.load(store).skinImportNes)
+        assertEquals(Settings(skin = 6), nes.withBuiltIn(6)) // a built-in skin: back from all three
+    }
+
+    @Test
+    fun aMissingNesSkinClearsOnlyItsOwnFamily() {
+        val s = Settings(skinImport = 2, skinImportGb = 5, skinImportNes = 8)
+        assertEquals(Settings(skinImport = 2, skinImportGb = 5), s.withoutImported(8))
+        assertEquals(Settings(skinImportGb = 5, skinImportNes = 8), s.withoutImported(2))
+    }
 }

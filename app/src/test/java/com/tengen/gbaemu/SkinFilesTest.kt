@@ -98,7 +98,7 @@ class SkinFilesTest {
         assertEquals(SkinProblem.NOT_A_SKIN, problem(f, ByteArrayInputStream("not a zip at all".toByteArray())))
         assertEquals(SkinProblem.NOT_A_SKIN, problem(f, zip("readme.txt" to "hi")))
         assertEquals(SkinProblem.NOT_A_SKIN, problem(f, zip("info.json" to "{ broken")))
-        assertEquals(SkinProblem.OTHER_CONSOLE, problem(f, zip("info.json" to info(type = "com.rileytestut.delta.game.nes"), "p.png" to "a")))
+        assertEquals(SkinProblem.OTHER_CONSOLE, problem(f, zip("info.json" to info(type = "com.rileytestut.delta.game.snes"), "p.png" to "a")))
         assertEquals(SkinProblem.PICTURE_MISSING, problem(f, zip("info.json" to info())))
         assertEquals(SkinProblem.NOT_A_SKIN, problem(f, zip("info.json" to info(image = "../p.png"), "p.png" to "a")))
         assertEquals(SkinProblem.NOT_A_SKIN, problem(f, zip("info.json" to info(), "p.png" to "a", "../evil.txt" to "x")))
@@ -137,5 +137,17 @@ class SkinFilesTest {
         assertEquals("gb", gb.skin.family)
         assertNull(chosenSkin(Settings(skinImport = gb.number), "gba", f.list()))
         assertEquals(gb.number, chosenSkin(Settings(skinImportGb = gb.number), "gb", f.list())?.number)
+    }
+
+    /** 19b: an NES skin is used only by NES games, and a missing one clears only the NES choice. */
+    @Test
+    fun anNesSkinIsOnlyTheNesFamilys() {
+        val f = files()
+        val nes = f.import(zip("info.json" to info(type = DeltaSkin.NES), "p.png" to "a"))
+        assertEquals("nes", nes.skin.family)
+        assertNull(chosenSkin(Settings(skinImport = nes.number, skinImportGb = nes.number), "gba", f.list()))
+        assertNull(chosenSkin(Settings(skinImportGb = nes.number), "gb", f.list()))
+        assertEquals(nes.number, chosenSkin(Settings(skinImportNes = nes.number), "nes", f.list())?.number)
+        assertNull(chosenSkin(Settings(skinImportNes = 9), "nes", f.list())) // 9: its folder is gone
     }
 }

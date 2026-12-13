@@ -170,8 +170,8 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
     val chosenGb = chosen(Console.GB.family)
     val chosenNes = chosen(Console.NES.family)
     val builtIn = Skins.at(s.skin).name
-    val skinName = if (chosenGba == null && chosenGb == null) builtIn
-        else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn}"
+    val skinName = if (chosenGba == null && chosenGb == null && chosenNes == null) builtIn
+        else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn} · NES: ${chosenNes?.name ?: builtIn}"
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) { // the sign-in fields stay above the keyboard
             ScreenHeader(page.title, onBack = onBack, subtitle = if (page == SettingsPage.LICENCE) Licences.SHIPPED[licence].part else null)
@@ -269,11 +269,11 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                     }
                     SettingsPage.SKIN -> {
                         // The built-in skin is in use wherever a family has no imported one.
-                        SkinGrid(if (chosenGba != null && chosenGb != null) -1 else s.skin, importedSkins,
-                            setOfNotNull(chosenGba?.number, chosenGb?.number), onPick = { onChange(s.withBuiltIn(it)) },
+                        SkinGrid(if (chosenGba != null && chosenGb != null && chosenNes != null) -1 else s.skin, importedSkins,
+                            setOfNotNull(chosenGba?.number, chosenGb?.number, chosenNes?.number), onPick = { onChange(s.withBuiltIn(it)) },
                             onPickImported = { n, family -> onChange(s.withImported(family, n)) }, onImport = onImportSkin,
                             onRemove = onRemoveSkin)
-                        Help("Import skins made for the Delta emulator (.deltaskin files) for Game Boy, Game Boy Color or GBA. " +
+                        Help("Import skins made for the Delta emulator (.deltaskin files) for NES, Game Boy, Game Boy Color or GBA. " +
                             "Each console keeps its own imported skin; a built-in skin is for every console. " +
                             "Press and hold an imported skin to remove it.")
                     }
@@ -477,7 +477,7 @@ private fun ImportedTile(skin: ImportedSkin, chosen: Boolean, onClick: () -> Uni
                 }
                 // Whose games it is for: the console mark printed on label stock, as the cartridge labels print it
                 // (print, so the same in both themes; GB also means Game Boy Color).
-                Text(if (skin.family == Console.GBA.family) Console.GBA.mark else Console.GB.mark,
+                Text(Console.ofFamily(skin.family).mark,
                     style = MaterialTheme.typography.labelMedium, color = Color(Palette.LIGHT.ink),
                     modifier = Modifier.align(Alignment.TopStart).padding(4.dp)
                         .background(Color(Palette.LABEL_STOCK), RoundedCornerShape(3.dp))
