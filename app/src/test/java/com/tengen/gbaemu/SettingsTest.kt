@@ -142,6 +142,9 @@ class SettingsTest {
     }
 
     @Test
+    fun nesGamesAreNotColourCorrected() = assertEquals(NativeBridge.COLOUR_NONE, Settings.colourMode(true, Console.NES))
+
+    @Test
     fun colourModeFollowsTheConsole() {
         assertEquals(NativeBridge.COLOUR_GBA, Settings.colourMode(true, Console.GBA))
         assertEquals(NativeBridge.COLOUR_GBC, Settings.colourMode(true, Console.GBC))

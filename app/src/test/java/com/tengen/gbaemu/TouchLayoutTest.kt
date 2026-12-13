@@ -280,4 +280,32 @@ class TouchLayoutTest {
         // switched off, an edit for them is kept but nothing is drawn
         assertTrue(TouchLayout(1080f, 2400f, density, false, moved.edits).buttons.none { it.bit == KeyMap.TURBO_B })
     }
+
+    /** 19b: the NES layout's defaults on common screens: no shoulders, inside the screen, nothing overlapping, 8:7. */
+    @Test
+    fun nesDefaultsFitAndHaveNoShoulders() {
+        val screens = listOf(Triple(1080f, 2400f, 2.625f), Triple(720f, 1280f, 2f), Triple(2400f, 1080f, 2.625f))
+        for ((w, h, d) in screens) for (turbo in listOf(false, true)) {
+            val l = TouchLayout(w, h, d, sideways = w > h, console = Console.NES, turbo = turbo)
+            val what = "${w}x$h turbo $turbo"
+            assertFalse(what, LayoutItem.L in l.items || LayoutItem.R in l.items)
+            assertTrue(what, l.buttons.none { it.bit == KeyMap.L || it.bit == KeyMap.R })
+            val boxes = (l.items - LayoutItem.PICTURE).map { it to l.box(it) }
+            for ((item, b) in boxes) assertTrue("$what $item", b.left >= 0f && b.top >= 0f && b.right <= w && b.bottom <= h)
+            for ((i, x) in boxes.withIndex()) for ((y, yb) in boxes.drop(i + 1)) {
+                assertFalse("$what ${x.first} overlaps $y", x.second.overlaps(yb))
+            }
+            assertEquals(what, 256f / 224f, (l.game.right - l.game.left) / (l.game.bottom - l.game.top), 0.01f)
+            if (!l.sideways) {
+                assertEquals(what, TouchLayout.Box(0f, 0f, w, (w * 224 / 256).toInt().toFloat()), l.game)
+            }
+        }
+    }
+
+    @Test
+    fun aWholeStepNesPictureIs4x() {
+        val l = TouchLayout(1080f, 2400f, density, false, fitMode = Settings.SIZE_INTEGER, console = Console.NES)
+        assertEquals(1024f, l.game.right - l.game.left)
+        assertEquals(896f, l.game.bottom - l.game.top)
+    }
 }

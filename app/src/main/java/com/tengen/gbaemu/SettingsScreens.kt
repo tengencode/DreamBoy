@@ -152,7 +152,7 @@ fun raSummary(ra: RaUi, hardcore: Boolean): String = when (ra.signIn) {
 fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, keysChanged: Int, biosName: String,
                    onPage: (SettingsPage) -> Unit, onBack: () -> Unit, onChange: (Settings) -> Unit,
                    onPickKey: (bit: Int, device: Int) -> Unit, onResetKeys: () -> Unit, onChooseBios: () -> Unit,
-                   onBuiltInBios: () -> Unit, onEditLayout: (sideways: Boolean, gameBoy: Boolean) -> Unit = { _, _ -> },
+                   onBuiltInBios: () -> Unit, onEditLayout: (sideways: Boolean, family: String) -> Unit = { _, _ -> },
                    importedSkins: List<ImportedSkin> = emptyList(), onImportSkin: () -> Unit = {},
                    onRemoveSkin: (Int) -> Unit = {}, backup: BackupStatus = BackupStatus(), onBackUp: () -> Unit = {},
                    onRestore: () -> Unit = {}, onUndoRestore: () -> Unit = {}, onAutoBackup: (Boolean) -> Unit = {},
@@ -168,6 +168,7 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
     fun chosen(family: String) = importedSkins.firstOrNull { it.number == s.skinImportFor(family) && it.family == family }
     val chosenGba = chosen(Console.GBA.family)
     val chosenGb = chosen(Console.GB.family)
+    val chosenNes = chosen(Console.NES.family)
     val builtIn = Skins.at(s.skin).name
     val skinName = if (chosenGba == null && chosenGb == null) builtIn
         else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn}"
@@ -248,16 +249,22 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         val own = "This skin sets its own layout"
                         val edit = "Move and size every button and the game picture"
                         NavRow(Icons.Filled.StayCurrentPortrait, "Edit upright layout", if (chosenGba?.upright == true) own else edit,
-                            enabled = chosenGba?.upright != true) { onEditLayout(false, false) }
+                            enabled = chosenGba?.upright != true) { onEditLayout(false, "gba") }
                         NavRow(Icons.Filled.StayCurrentLandscape, "Edit sideways layout", if (chosenGba?.sideways == true) own else edit,
-                            enabled = chosenGba?.sideways != true) { onEditLayout(true, false) }
+                            enabled = chosenGba?.sideways != true) { onEditLayout(true, "gba") }
                         // Game Boy and Game Boy Color games: another picture shape and no L and R, so their own layouts,
                         // and their own imported skin (17c).
                         val gb = "For Game Boy and Game Boy Color games"
                         NavRow(Icons.Filled.StayCurrentPortrait, "Edit Game Boy upright layout", if (chosenGb?.upright == true) own else gb,
-                            enabled = chosenGb?.upright != true) { onEditLayout(false, true) }
+                            enabled = chosenGb?.upright != true) { onEditLayout(false, "gb") }
                         NavRow(Icons.Filled.StayCurrentLandscape, "Edit Game Boy sideways layout", if (chosenGb?.sideways == true) own else gb,
-                            enabled = chosenGb?.sideways != true, last = true) { onEditLayout(true, true) }
+                            enabled = chosenGb?.sideways != true) { onEditLayout(true, "gb") }
+                        // NES games (19b): their 8:7 picture and no L and R, so their own layouts too.
+                        val nes = "For NES games"
+                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit NES upright layout", if (chosenNes?.upright == true) own else nes,
+                            enabled = chosenNes?.upright != true) { onEditLayout(false, "nes") }
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit NES sideways layout", if (chosenNes?.sideways == true) own else nes,
+                            enabled = chosenNes?.sideways != true, last = true) { onEditLayout(true, "nes") }
                         }
                     }
                     SettingsPage.SKIN -> {

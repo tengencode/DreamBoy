@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
     private var skinError by mutableStateOf<String?>(null) // why an import failed
     private var editLayout by mutableStateOf<Boolean?>(null) // the layout editor: sideways, upright, or closed
     private var editPicture: Bitmap? = null // the paused game's picture behind the editor
-    private var editConsole = Console.GBA // whose layout the editor edits: GBA games', or Game Boy games'
+    private var editConsole = Console.GBA // whose layout the editor edits: GBA, Game Boy or NES games'
     private var orientationBeforeEditor = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     private var editGame by mutableStateOf<Triple<String, String, GameSettings.Game>?>(null) // name, id, its settings
     private var editConsoleOf = Console.GBA // … of this console's game: a grey game's colours, an NES game's TV system
@@ -1541,9 +1541,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /** The layout editor turns the screen to the edited orientation (the phone may be held either way). */
-    private fun openLayoutEditor(sideways: Boolean, gameBoy: Boolean) {
-        // The Game Boy layouts are edited with the game being played if it is one (its picture, its colours), else a plain one.
-        editConsole = if (!gameBoy) Console.GBA else gameConsole.takeIf { it != Console.GBA } ?: Console.GB
+    private fun openLayoutEditor(sideways: Boolean, family: String) {
+        // A family's layouts are edited with the game being played if it is one of them (its picture, its colours).
+        editConsole = if (gameConsole.family == family) gameConsole else Console.ofFamily(family)
         editPicture = if (playing && gameConsole.family == editConsole.family) NativeBridge.frameBgr555()?.let(States::bitmapOf)
             else null // paused behind the menu
         orientationBeforeEditor = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {

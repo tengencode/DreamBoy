@@ -283,7 +283,7 @@ Continue card; `DESIGN.md`'s mark list gains NES via the documenter in Task 11).
 `with(sideways, edits, family)` for `"nes"`; JSON keys `nes_upright` / `nes_sideways` written only when either holds an
 edit. The editor opened from Settings edits the family of its row; from the pause menu, the playing game's family.
 
-- [ ] **Step 1: Failing tests.** `LayoutStoreTest`: `aLayoutFileFrom140ReadsAndWritesUnchanged` (a `layout.json` as
+- [x] **Step 1: Failing tests.** `LayoutStoreTest`: `aLayoutFileFrom140ReadsAndWritesUnchanged` (a `layout.json` as
   1.4.0 writes it, with GBA and Game Boy edits → `toJson(fromJson(it)) == it` — Review Focus 1), `nesLayoutsAreTheirOwn`
   (an NES edit changes neither other family; round trip). `TouchLayoutTest`: `nesDefaultsFitAndHaveNoShoulders`
   (upright 1080 × 2400 @ 2.625 and 720 × 1280 @ 2.0, sideways 2400 × 1080 @ 2.625, turbo off and on: no L / R
@@ -293,13 +293,13 @@ edit. The editor opened from Settings edits the family of its row; from the paus
   `theTouchPageHasAnNesLayoutRow` (calls `onEditLayout(…, "nes")`). On-device `TouchTest`:
   `theLayoutFollowsTheGamesFamily` (an NES game shows the NES layout's edited A position; then a GBA game its own —
   Review Focus 2).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement with impeccable (rows named by the console mark as the Game Boy ones are; the mark on
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement with impeccable (rows named by the console mark as the Game Boy ones are; the mark on
   labels, the Continue card and the pick-the-original list reads "NES").
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the phone emulator (`dev.sh install`), light and
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the phone emulator (`dev.sh install`), light and
   dark, upright and sideways: the NES demo plays with its layout; the editor for NES moves and sizes a button, and a
   GBA game's layout is unchanged; screenshots `.impeccable/review/19b-*`.
-- [ ] **Step 5:** Commit `app: NES touch buttons with their own layout, and the NES mark`.
+- [x] **Step 5:** Commit `app: NES touch buttons with their own layout, and the NES mark`.
 
 ### Task 5: Cheats for NES games
 
