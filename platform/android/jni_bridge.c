@@ -5,6 +5,7 @@
 #include <jni.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "emu_thread.h"
 #include "fit_rect.h"
@@ -30,7 +31,8 @@ static bool s_smooth;
 static int s_colour, s_filter; /* VIDEO_COLOUR_*, VIDEO_FILTER_* */
 static uint32_t s_background = 0xFF000000u; /* round the picture: the skin's body (8b) */
 /* The next game's own settings (used by the next loadRom only). */
-static int s_next_save_type = EMU_AUTO, s_next_clock = EMU_AUTO;
+static int s_next_save_type = EMU_AUTO, s_next_clock = EMU_AUTO, s_next_tv = EMU_AUTO;
+static char *s_next_name; /* the next game's name, for the NES TV system's name rule; NULL: none */
 static int s_look; /* grey Game Boy games' colours: for the running game and the next ones */
 
 #define JNI_FN(name) Java_com_tengen_gbaemu_NativeBridge_##name
@@ -64,10 +66,14 @@ static jint load_game(JNIEnv *env, jobject rom, jstring save_path, jint console)
     opt.sound_bursts = s_sound_bursts;
     opt.ra = jni_ra();
     opt.look = s_look;
-    opt.console = console >= EMU_CONSOLE_GBA && console <= EMU_CONSOLE_GBC ? console : EMU_AUTO;
-    s_next_save_type = s_next_clock = EMU_AUTO;
+    opt.console = console >= EMU_CONSOLE_GBA && console <= EMU_CONSOLE_NES ? console : EMU_AUTO;
+    opt.tv = s_next_tv;
+    opt.name = s_next_name;
+    s_next_save_type = s_next_clock = s_next_tv = EMU_AUTO;
     gba_err_t err;
     s_emu = emu_create(data, (size_t)size, path, &opt, &err);
+    free(s_next_name);
+    s_next_name = NULL;
     if (path) (*env)->ReleaseStringUTFChars(env, save_path, path);
     return err;
 }
@@ -129,12 +135,40 @@ JNIEXPORT void JNICALL JNI_FN(setRewindBudget)(JNIEnv *env, jobject self, jlong 
     s_rewind_budget = bytes > 0 ? (size_t)bytes : 0;
 }
 
-/* The next loadRom's save type (a gba_save_type_t, or -1 = detect) and clock (-1 = detect, 0 = none, 1 = one). */
-JNIEXPORT void JNICALL JNI_FN(setGameOverrides)(JNIEnv *env, jobject self, jint save_type, jint clock) {
+/* The next loadRom's save type (a gba_save_type_t, or -1 = detect), clock (-1 = detect, 0 = none, 1 = one) and an NES
+ * game's TV system (-1 = auto, 0 = NTSC, 1 = PAL). */
+JNIEXPORT void JNICALL JNI_FN(setGameOverrides)(JNIEnv *env, jobject self, jint save_type, jint clock, jint tv) {
     (void)env;
     (void)self;
     s_next_save_type = save_type;
     s_next_clock = clock;
+    s_next_tv = tv == 0 || tv == 1 ? tv : EMU_AUTO;
+}
+
+/* The next loadRom's game name (the list entry's name), for the NES TV system's name rule; null: none. */
+JNIEXPORT void JNICALL JNI_FN(setGameName)(JNIEnv *env, jobject self, jstring name) {
+    (void)self;
+    free(s_next_name);
+    s_next_name = NULL;
+    const char *n = name ? (*env)->GetStringUTFChars(env, name, NULL) : NULL;
+    if (n) {
+        s_next_name = strdup(n);
+        (*env)->ReleaseStringUTFChars(env, name, n);
+    }
+}
+
+/* The loaded game's frame rate (machine_fps); a GBA's without a game. */
+JNIEXPORT jdouble JNICALL JNI_FN(fps)(JNIEnv *env, jobject self) {
+    (void)env;
+    (void)self;
+    return s_emu ? emu_fps(s_emu) : 16777216.0 / 280896.0;
+}
+
+/* The running NES game's TV system (0 NTSC, 1 PAL); -1 for other games or none. */
+JNIEXPORT jint JNICALL JNI_FN(tvSystem)(JNIEnv *env, jobject self) {
+    (void)env;
+    (void)self;
+    return s_emu ? emu_tv(s_emu) : -1;
 }
 
 /* Sound on/off and AAudio's buffer in bursts (2, 4, 8): at once for a running game, and for the next ones. */
@@ -247,7 +281,7 @@ JNIEXPORT jint JNICALL JNI_FN(setCheats)(JNIEnv *env, jobject self, jobjectArray
 
 JNIEXPORT jshortArray JNICALL JNI_FN(frameBgr555)(JNIEnv *env, jobject self) {
     (void)self;
-    static uint16_t px[240 * 160];
+    static uint16_t px[TB_PIXELS];
     if (!s_emu || !emu_frame(s_emu, px)) return NULL;
     int w, h;
     emu_frame_size(s_emu, &w, &h);
@@ -260,9 +294,9 @@ JNIEXPORT jshortArray JNICALL JNI_FN(frameBgr555)(JNIEnv *env, jobject self) {
  * filter; ARGB pixels top row first, or null. */
 JNIEXPORT jintArray JNICALL JNI_FN(screenshot)(JNIEnv *env, jobject self, jshortArray pixels, jint colour) {
     (void)self;
-    jsize count = (*env)->GetArrayLength(env, pixels); /* a Game Boy Advance frame or a Game Boy one */
-    int fw = count == 160 * 144 ? 160 : 240, fh = count == 160 * 144 ? 144 : 160, w = fw * 4, h = fh * 4;
-    if (count != fw * fh) return NULL;
+    int fw, fh;
+    if (!frame_shape((*env)->GetArrayLength(env, pixels), &fw, &fh)) return NULL;
+    int w = fw * 4, h = fh * 4;
     jshort *px = (*env)->GetShortArrayElements(env, pixels, NULL);
     uint32_t *out = malloc((size_t)w * (size_t)h * 4);
     bool ok = out && gl_readback((const uint16_t *)px, fw, fh, w, h, FIT_STRETCH, false, 0xFF000000u, colour,
@@ -566,9 +600,8 @@ JNIEXPORT jintArray JNICALL JNI_FN(debugDrawFrameLook)(JNIEnv *env, jobject self
                                                        jint height, jint fit_mode, jboolean smooth, jint background,
                                                        jint colour, jint filter) {
     (void)self;
-    jsize count = (*env)->GetArrayLength(env, pixels); /* a Game Boy Advance frame or a Game Boy one */
-    int fw = count == 160 * 144 ? 160 : 240, fh = count == 160 * 144 ? 144 : 160;
-    if (count != fw * fh || width <= 0 || height <= 0) return NULL;
+    int fw, fh;
+    if (!frame_shape((*env)->GetArrayLength(env, pixels), &fw, &fh) || width <= 0 || height <= 0) return NULL;
     jshort *px = (*env)->GetShortArrayElements(env, pixels, NULL);
     uint32_t *out = malloc((size_t)width * (size_t)height * 4);
     bool ok = out && gl_readback((const uint16_t *)px, fw, fh, width, height, fit_mode, smooth == JNI_TRUE, (uint32_t)background,

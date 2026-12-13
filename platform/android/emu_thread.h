@@ -11,7 +11,7 @@
 #include "triple_buffer.h"
 
 /* One running game: the core, its frames, its sound, and the thread that runs it — paced by the sound
- * (AAudio), or at 59.7275 frames/s by the clock when there is no sound. Once started, only the
+ * (AAudio), or by the clock at the game's own frame rate (machine_fps) when there is no sound. Once started, only the
  * emulation thread touches the core and the sound stream. */
 typedef struct emu emu_t;
 
@@ -37,10 +37,12 @@ typedef struct {
     int console; /* EMU_AUTO: told from the ROM's own header (a Game Boy Advance when it has none), or
                     EMU_CONSOLE_* when the caller knows better (from the file's name) */
     int look; /* a grey Game Boy game's colours (gb.h: GB_LOOK_AUTO, 0 = grey, …); other games ignore it */
+    int tv;   /* an NES game's TV system: EMU_AUTO = nes_timing_auto (header, then name), or NES_NTSC / NES_PAL */
+    const char *name; /* the game's name for the TV system's name rule (may be NULL); other consoles ignore both */
 } emu_options_t;
 #define EMU_AUTO (-1)
-enum { EMU_CONSOLE_GBA = 0, EMU_CONSOLE_GB = 1, EMU_CONSOLE_GBC = 2 };
-/* emu_create's errors are gba_err_t numbers, plus this one: a Game Boy cartridge chip the core does not have. */
+enum { EMU_CONSOLE_GBA = 0, EMU_CONSOLE_GB = 1, EMU_CONSOLE_GBC = 2, EMU_CONSOLE_NES = 3 };
+/* emu_create's errors are gba_err_t numbers, plus this one: a Game Boy or NES cartridge chip the core does not have. */
 #define EMU_ERR_UNSUPPORTED ((gba_err_t)100)
 #define EMU_REWIND_DEFAULT (64u * 1024 * 1024) /* ~2.5 minutes of snapshots in a large game (design: 5b) */
 emu_options_t emu_options_default(void);
@@ -69,7 +71,9 @@ void emu_set_fast_forward(emu_t *e, int speed);
 void emu_set_rewinding(emu_t *e, bool on);
 triple_buffer_t *emu_frames(emu_t *e);
 int emu_console(const emu_t *e); /* EMU_CONSOLE_*: what the loaded game runs as */
-void emu_frame_size(const emu_t *e, int *width, int *height); /* 240x160, or 160x144 */
+void emu_frame_size(const emu_t *e, int *width, int *height); /* 240x160, 160x144 or 256x224 */
+int emu_tv(const emu_t *e);       /* the running NES game's TV system (nes_timing_t); -1 for other consoles */
+double emu_fps(const emu_t *e);   /* the game's frame rate (machine_fps) */
 uint64_t emu_frame_count(const emu_t *e);
 void emu_destroy(emu_t *e); /* stops the thread (if started), writes the save, frees everything */
 
@@ -100,7 +104,7 @@ void emu_ra_idle(emu_t *e);
  * a text does not read (then no cheats are on). */
 gba_err_t emu_cheats_set(emu_t *e, const char *const *texts, const int *types, size_t count);
 /* The current BGR555 picture, emu_frame_size pixels (for a state's thumbnail); same rule: only while paused. */
-bool emu_frame(emu_t *e, uint16_t out[240 * 160]);
+bool emu_frame(emu_t *e, uint16_t out[TB_PIXELS]);
 
 /* Sound on/off and its delay (any thread): the emulation thread opens, closes or reopens the stream between
  * frames; without a stream the clock paces the game. */
@@ -115,7 +119,7 @@ unsigned emu_keys_seen(emu_t *e);
 uint32_t emu_debug_peek32(emu_t *e, uint32_t addr);
 void emu_motion_seen(emu_t *e, int32_t out[4]); /* the sensor values last applied: tilt x, tilt y, turn, light */
 /* The core's save bytes (read them only while paused or before start); returns their size. */
-size_t emu_debug_saveram(emu_t *e, const uint8_t **data); /* buttons the game was given in any frame since the last call */
+size_t emu_debug_saveram(emu_t *e, const uint8_t **data);
 /* active (1/0), sample rate, frames per burst, frames played, frames silence-filled, loud frames, reopens */
 void emu_audio_stats(emu_t *e, int64_t out[7]);
 /* Rewind: snapshots kept, their packed bytes, steps back taken since start. */

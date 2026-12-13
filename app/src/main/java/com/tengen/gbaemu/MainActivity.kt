@@ -882,7 +882,7 @@ class MainActivity : ComponentActivity() {
         } else null
         NativeBridge.setBios(bios)
         val own = gameSettings.of(gameId)
-        NativeBridge.setGameOverrides(own.saveType, own.clock)
+        NativeBridge.setGameOverrides(own.saveType, own.clock, -1)
         NativeBridge.setLook(Looks.forGame(settings, own))
         val console = entry.console ?: Console.GBA
         val loadError = NativeBridge.loadGame(rom, File(saves, "$gameId.sav").path, console.native)

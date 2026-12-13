@@ -90,7 +90,7 @@ class SettingsDeviceTest {
         assertEquals(0, NativeBridge.loadRom(TestRoms.rom("tonc/m7_demo.gba")))
         val detected = NativeBridge.cartSetup()
         assertEquals("the demo has no clock", 0, detected[1] and NativeBridge.HW_RTC)
-        NativeBridge.setGameOverrides(GameSettings.SAVE_SRAM, GameSettings.CLOCK_ON)
+        NativeBridge.setGameOverrides(GameSettings.SAVE_SRAM, GameSettings.CLOCK_ON, -1)
         assertEquals(0, NativeBridge.loadRom(TestRoms.rom("tonc/m7_demo.gba")))
         val forced = NativeBridge.cartSetup()
         assertEquals(GameSettings.SAVE_SRAM, forced[0])

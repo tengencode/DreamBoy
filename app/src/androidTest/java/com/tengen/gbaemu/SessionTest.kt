@@ -29,7 +29,7 @@ class SessionTest {
         val startMs = SystemClock.elapsedRealtime()
         Thread.sleep(5000)
         val frames = NativeBridge.debugFrameCount() - startFrames
-        val expected = (SystemClock.elapsedRealtime() - startMs) * 59.7275 / 1000.0
+        val expected = (SystemClock.elapsedRealtime() - startMs) * NativeBridge.fps() / 1000.0
         assertTrue("ran $frames frames, expected about $expected", abs(frames - expected) <= 3.0)
     }
 

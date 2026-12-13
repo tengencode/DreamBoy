@@ -187,11 +187,11 @@ case "$cmd" in
     release) build_release ;;
     apk) gradle_run :app:assembleDebug ;;
     apk-release) gradle_run :app:assembleRelease ;;
-    jvmtest) gradle_run :app:testDebugUnitTest ;;
+    jvmtest) gradle_run :app:testDebugUnitTest "$@" ;; # e.g. --tests "*ConsoleTest"
     emu) emu_up ;;
     install) emu_up && gradle_run :app:installDebug ;;
     launch) emu_up && adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$APP_ID/com.tengen.gbaemu.MainActivity" ;; # as the app icon does (the class keeps its old package)
-    androidtest) emu_up && gradle_run :app:connectedDebugAndroidTest ;;
+    androidtest) emu_up && gradle_run :app:connectedDebugAndroidTest "$@" ;; # e.g. -Pandroid.testInstrumentationRunnerArguments.class=com.tengen.gbaemu.NesDeviceTest
     push) emu_up && adb push "$(cygpath -w "$1")" /sdcard/Download/ ;; # adb is a Windows program: give it a Windows path
     phone-install)
         s=$(phone_serial) && echo "installing the app on $(phone_name "$s")" && gradle_run :app:assembleDebug &&

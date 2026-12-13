@@ -44,6 +44,11 @@ class ScreenshotDeviceTest {
     }
 
     @Test
+    fun anNesScreenshotIs1024By896() {
+        checkTimesFour(256, 224, NativeBridge.COLOUR_NONE)
+    }
+
+    @Test
     fun aScreenshotLandsInPicturesDreamBoy() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val game = "Screenshot test ${System.nanoTime()}"

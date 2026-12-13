@@ -5,8 +5,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define TB_WIDTH 240 /* the biggest frame (a Game Boy Advance's); a Game Boy's 160x144 uses the start of a slot */
-#define TB_HEIGHT 160
+#define TB_WIDTH 256 /* the biggest frame (an NES's); a GBA's 240x160 and a Game Boy's 160x144 use the start of a slot */
+#define TB_HEIGHT 224
 #define TB_PIXELS (TB_WIDTH * TB_HEIGHT)
 
 /* Three frame slots shared by one producer (the emulation thread) and one consumer (the render

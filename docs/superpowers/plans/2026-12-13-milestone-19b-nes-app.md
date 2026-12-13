@@ -168,7 +168,7 @@ impeccable skill for UI; `bash tools/dev.sh <unit|test|jvmtest|apk|install|andro
 `external fun tvSystem(): Int`; `external fun setGameOverrides(saveType: Int, clock: Int, tv: Int)` (callers pass
 `-1` until Task 3); `external fun setGameName(name: String?)`.
 
-- [ ] **Step 1: Failing PC tests** in `test_platform.c`: `pacer_gba_rate_is_unchanged` (`pacer_init(&p,
+- [x] **Step 1: Failing PC tests** in `test_platform.c`: `pacer_gba_rate_is_unchanged` (`pacer_init(&p,
   16777216.0 / 280896.0)` → `period_ns == 16742706`, `frac_step == 5013504`, and 1,000 `pacer_next` calls give the
   same deadlines as the old constants), `pacer_nes_rates` (NTSC `1789773.0 / 29780.5` → 16639260 / 16048364; PAL
   `1662607.0 / 33247.5` → 19997209 / 3391928; after 600 frames from 0 the deadline is within 1 ns of
@@ -176,10 +176,10 @@ impeccable skill for UI; `bash tools/dev.sh <unit|test|jvmtest|apk|install|andro
   `fit_rect_nes_frame` (256×224 on a 1080×2400 surface → 1080×945 at the top as today's rule places it; on 2400×1080
   → 1234×1080 centred; whole-number scaling → 1024×896), `triple_buffer_holds_an_nes_frame` (`tb_init(tb, 256, 224)`,
   the last pixel of a published frame reads back).
-- [ ] **Step 2:** `bash tools/dev.sh unit platform` and `bash tools/dev.sh unit pacer` — the new tests fail.
-- [ ] **Step 3:** Implement the C side and `NativeBridge` as above; Kotlin callers pass `-1` for `tv` and no name.
-- [ ] **Step 4:** `bash tools/dev.sh unit` passes (grep the log for `runtime error`: none).
-- [ ] **Step 5: Failing on-device tests** in `NesDeviceTest` (ROM from `TestRoms.rom("../own_roms/nes_demo.nes")`;
+- [x] **Step 2:** `bash tools/dev.sh unit platform` and `bash tools/dev.sh unit pacer` — the new tests fail.
+- [x] **Step 3:** Implement the C side and `NativeBridge` as above; Kotlin callers pass `-1` for `tv` and no name.
+- [x] **Step 4:** `bash tools/dev.sh unit` passes (grep the log for `runtime error`: none).
+- [x] **Step 5: Failing on-device tests** in `NesDeviceTest` (ROM from `TestRoms.rom("../own_roms/nes_demo.nes")`;
   PAL and broken variants made from its bytes inside the test): `anNesGameLoadsWithItsOwnPicture` (`console() == 3`,
   frame 256×224, `frameBgr555()!!.size == 256 * 224`); `anNesGameRunsAtItsOwnSpeedWithSound` (5 s after a warm-up:
   frames within 3 % of `NativeBridge.fps() × 5`, `fps()` within 0.001 of 60.0988; audio stats show sound played);
@@ -194,9 +194,9 @@ impeccable skill for UI; `bash tools/dev.sh <unit|test|jvmtest|apk|install|andro
   answers for no game); `theNesGameGetsOnlyItsEightButtons` (`setKeys(L or R or A)` → `debugKeysSeen()` holds A,
   never L / R). `FingerprintTest`: 40 entries (with `nes_demo`). `ScreenshotDeviceTest`:
   `anNesScreenshotIs1024By896`. `AudioTest` / `SessionTest`: the expected count uses `NativeBridge.fps()`.
-- [ ] **Step 6:** `bash tools/dev.sh androidtest` passes, new and old (the GBA and Game Boy ones unchanged);
+- [x] **Step 6:** `bash tools/dev.sh androidtest` passes, new and old (the GBA and Game Boy ones unchanged);
   `bash tools/dev.sh jvmtest` passes; `bash tools/dev.sh test` in the background: 431, unchanged.
-- [ ] **Step 7:** Commit `android: the native layer runs NES games (256x224, its own frame rate, the TV system)`.
+- [x] **Step 7:** Commit `android: the native layer runs NES games (256x224, its own frame rate, the TV system)`.
 
 ### Task 2: NES games in the list, and opening them
 
