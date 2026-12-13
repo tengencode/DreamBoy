@@ -6,12 +6,12 @@ import java.io.InputStream
 import java.util.zip.ZipInputStream
 
 /**
- * A game's bytes from a game file (`.gba`, `.gb`, `.gbc`), or from the first game file inside a `.zip` (told apart by
+ * A game's bytes from a game file (`.gba`, `.gb`, `.gbc`, `.nes`), or from the first game file inside a `.zip` (told apart by
  * the zip's first bytes). A patch file (`.ips`, `.ups`, `.bps`) is read the same way ([readPatch]).
  */
 object RomFile {
     const val MAX_SIZE = 32 * 1024 * 1024
-    val GAME_ENDINGS = listOf(".gba", ".gb", ".gbc")
+    val GAME_ENDINGS = listOf(".gba", ".gb", ".gbc", ".nes")
     val PATCH_ENDINGS = PatchKind.entries.map { it.ending }
 
     private fun isGameName(name: String) = GAME_ENDINGS.any { name.endsWith(it, ignoreCase = true) }

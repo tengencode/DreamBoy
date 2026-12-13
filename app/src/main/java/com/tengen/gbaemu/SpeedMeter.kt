@@ -15,7 +15,8 @@ class SpeedMeter {
     var label: String? = null
         private set
 
-    fun sample(nanos: Long, frames: Long): String? {
+    /** [fps]: the game's own frame rate (NativeBridge.fps), which "1.0×" means. */
+    fun sample(nanos: Long, frames: Long, fps: Double): String? {
         if (lastFrames < 0 || frames < lastFrames) { // the first sample, or a new game (the count restarted)
             lastNanos = nanos
             lastFrames = frames
@@ -23,15 +24,14 @@ class SpeedMeter {
         }
         val elapsed = nanos - lastNanos
         if (elapsed < SECOND) return label
-        val fps = (frames - lastFrames) * SECOND.toDouble() / elapsed
-        label = String.format(Locale.US, "%.0f fps · %.1f×", fps, fps / GBA_FPS)
+        val ran = (frames - lastFrames) * SECOND.toDouble() / elapsed
+        label = String.format(Locale.US, "%.0f fps · %.1f×", ran, ran / fps)
         lastNanos = nanos
         lastFrames = frames
         return label
     }
 
     companion object {
-        const val GBA_FPS = 59.7275
         private const val SECOND = 1_000_000_000L
     }
 }

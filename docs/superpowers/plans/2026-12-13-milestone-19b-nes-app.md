@@ -221,7 +221,7 @@ compiler names (for now: the NES branch does what the GBA one does where nothing
 - `SpeedMeter.sample(nanos, frames, fps: Double)` — the "×" is against the game's own rate (`NativeBridge.fps()`);
   `GBA_FPS` goes.
 
-- [ ] **Step 1: Failing JVM tests:** `ConsoleTest`: `theNesMagicMakesAnNesGame` (any name), `contentBeatsTheNesEnding`
+- [x] **Step 1: Failing JVM tests:** `ConsoleTest`: `theNesMagicMakesAnNesGame` (any name), `contentBeatsTheNesEnding`
   (a valid GBA header named `x.nes` → GBA; a Game Boy header named `x.nes` → GB — Review Focus 5),
   `aDotNesFileWithoutMagicIsStillNes` (the name fallback, as `machine_detect`), `nesHasNoShouldersAndItsOwnFamily`
   (family "nes", raId 7, frame 256 × 224, three cheat types), `familiesAreKnown`; the same byte cases as
@@ -231,13 +231,13 @@ compiler names (for now: the NES branch does what the GBA one does where nothing
   `aTinyNesFileIsNotHeaderless` (exactly 16 bytes → null). `StatesTest`: `anNesThumbnailIs256By224`.
   `SpeedMeterTest`: `theRatioIsAgainstTheGamesOwnRate` (60.0988 frames a second at 60.0988 → "60 fps · 1.0×"; 50.007
   at 50.007 → "50 fps · 1.0×"). `UiTextTest` passes on the new first-start text.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
-- [ ] **Step 3:** Implement; `openRead` calls `NativeBridge.setGameName(entry.name)` before `loadGame`; the first-start
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
+- [x] **Step 3:** Implement; `openRead` calls `NativeBridge.setGameName(entry.name)` before `loadGame`; the first-start
   and empty-folder texts name `.nes` ("Put .gba, .gb, .gbc, .nes or .zip files there, or pick another folder.").
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest` passes. On-device `LibraryDeviceTest`: `anNesGameFromTheFolderIsListedAndOpens`
+- [x] **Step 4:** `bash tools/dev.sh jvmtest` passes. On-device `LibraryDeviceTest`: `anNesGameFromTheFolderIsListedAndOpens`
   (the demo copied into the test folder: listed with `console == NES` after opening; a zipped copy opens too).
   `bash tools/dev.sh androidtest` passes.
-- [ ] **Step 5:** Commit `app: NES games in the game list`.
+- [x] **Step 5:** Commit `app: NES games in the game list`.
 
 ### Task 3: The TV system game setting
 

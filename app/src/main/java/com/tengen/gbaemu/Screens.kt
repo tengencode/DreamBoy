@@ -293,7 +293,7 @@ private fun EmptyLibrary(folderName: String?, scanning: Boolean, onChangeFolder:
         }
         if (!scanning) {
             Spacer(Modifier.height(20.dp))
-            Text("Put .gba, .gb, .gbc or .zip files there, or pick another folder.", textAlign = TextAlign.Center,
+            Text("Put .gba, .gb, .gbc, .nes or .zip files there, or pick another folder.", textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(20.dp))
             Button(onClick = onChangeFolder, modifier = Modifier.heightIn(min = 52.dp)) {
@@ -484,7 +484,8 @@ fun GameHoldMenu(game: GameEntry, onStartFresh: () -> Unit, onImport: () -> Unit
         SheetItem(Icons.Filled.FileUpload, "Export save", onClick = onExport),
         // (a Game Boy cartridge says itself what it saves with, and its clock is always on: a grey game has its
         // colours to set, a Game Boy Color game nothing)
-        if (game.console != Console.GBC) SheetItem(Icons.Filled.Tune, "Game settings", onClick = onGameSettings) else null,
+        // shortcut: NES games get their TV system row in 19b Task 3; until then no Game settings for them
+        if (game.console != Console.GBC && game.console != Console.NES) SheetItem(Icons.Filled.Tune, "Game settings", onClick = onGameSettings) else null,
         SheetItem(Icons.Filled.Image, "Choose box art", onClick = onChooseBox),
         if (hasBox) SheetItem(Icons.Filled.HideImage, "Remove box art", onClick = onRemoveBox) else null,
         onRemove?.let { SheetItem(Icons.Filled.RemoveCircleOutline, "Remove from list", danger = true, onClick = it) },
@@ -771,6 +772,7 @@ private fun SaveSticker(slot: Int, picture: Bitmap?, date: Pair<String, String>?
 /** The type picker's names, by NativeBridge.CHEAT_* value. */
 val CHEAT_TYPES = listOf("Auto", "Action Replay v3", "GameShark v1/v2", "CodeBreaker", "address:value")
 val GB_CHEAT_TYPES = listOf("Auto", "Game Genie", "GameShark") // Game Boy and Game Boy Color games (17c)
+val NES_CHEAT_TYPES = listOf("Auto", "Game Genie", "Raw") // NES games (19): nes_cheat_type_t
 
 /**
  * The game's cheats: one row each (name, on/off switch); a tap on the name edits it. Below: Add cheat, Import cheat
@@ -1102,7 +1104,7 @@ private fun SpeedLabel(modifier: Modifier) {
     LaunchedEffect(Unit) {
         val meter = SpeedMeter()
         while (true) {
-            label = meter.sample(System.nanoTime(), NativeBridge.debugFrameCount())
+            label = meter.sample(System.nanoTime(), NativeBridge.debugFrameCount(), NativeBridge.fps())
             delay(250)
         }
     }

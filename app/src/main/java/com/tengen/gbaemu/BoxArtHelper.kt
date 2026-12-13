@@ -51,7 +51,7 @@ class BoxArtHelper(
         val other = when (console) {
             Console.GB -> Console.GBC
             Console.GBC -> Console.GB
-            Console.GBA -> return null
+            Console.GBA, Console.NES -> return null
         }
         return list(other)?.names?.find(id, "")?.let { it to other }
     }
@@ -66,6 +66,7 @@ class BoxArtHelper(
         for (g in games) {
             if (stopped) return
             val console = g.console ?: Console.GBA
+            if (console == Console.NES) continue // shortcut: no NES box art until 19b Task 9 adds libretro's NES list
             val own = list(console) ?: continue
             if (g.id.isNotEmpty() && !boxArt.needsLookup(g.id, own.time)) continue
             var id = g.id

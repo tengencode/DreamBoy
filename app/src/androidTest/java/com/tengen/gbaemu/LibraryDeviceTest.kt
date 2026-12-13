@@ -50,6 +50,28 @@ class LibraryDeviceTest {
         assertTrue("no frames ran", NativeBridge.debugFrameCount() > 0)
     }
 
+    /** 19b: an `.nes` file and a zip holding one, as the folder scan lists them, read, are told to be NES games and open. */
+    @Test
+    fun anNesGameFromTheFolderIsListedAndOpens() {
+        val game = bytesOf("../own_roms/nes_demo.nes")
+        dir.mkdirs()
+        File(dir, "Demo.nes").writeBytes(game)
+        File(dir, "Demo Zip.zip").writeBytes(ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { z -> z.putNextEntry(ZipEntry("Demo.NES")); z.write(game); z.closeEntry() }
+        }.toByteArray())
+        File(dir, "notes.txt").writeText("not a game")
+        val listed = dir.listFiles()!!.filter { Library.isGameFile(it.name) }.sortedBy { it.name }
+        assertEquals(listOf("Demo Zip.zip", "Demo.nes"), listed.map { it.name })
+        for (f in listed) {
+            val named = RomFile.readNamed(f.inputStream())
+            val console = Console.of(named.bytes, named.zipName ?: f.name)
+            assertEquals(f.name, Console.NES, console)
+            assertEquals(f.name, 0, NativeBridge.loadGame(direct(named.bytes), null, console!!.native))
+            assertEquals(f.name, Console.NES, Console.ofNative(NativeBridge.console()))
+        }
+        assertEquals("Demo", Library.nameOf("Demo.nes"))
+    }
+
     @Test
     fun anExportedSaveImportsBackExactly() {
         val game = bytesOf("jsmolka/sram.gba")

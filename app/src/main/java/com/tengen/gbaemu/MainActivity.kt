@@ -883,6 +883,7 @@ class MainActivity : ComponentActivity() {
         NativeBridge.setBios(bios)
         val own = gameSettings.of(gameId)
         NativeBridge.setGameOverrides(own.saveType, own.clock, -1)
+        NativeBridge.setGameName(entry.name) // an NES game's TV system on Auto reads it (a "(Europe)" tag)
         NativeBridge.setLook(Looks.forGame(settings, own))
         val console = entry.console ?: Console.GBA
         val loadError = NativeBridge.loadGame(rom, File(saves, "$gameId.sav").path, console.native)
@@ -1253,6 +1254,10 @@ class MainActivity : ComponentActivity() {
             val h = newBoxHelper()
             val known = boxArt.entry(g.id)?.name?.ifEmpty { null }
             val console = g.console ?: Console.GBA
+            if (console == Console.NES) { // shortcut: no NES cheat lists until 19b Task 5 adds libretro's NES folder
+                runOnUiThread { if (onlineCheats != null) onlineCheats = OnlineCheats.Message(CheatSources.NONE_FOUND) }
+                return@thread
+            }
             val names = if (known == null) h.names(console) else null
             val name = known ?: names?.find(g.id, if (console == Console.GBA) code else "") // (only GBA headers carry a game code)
             val state = when {

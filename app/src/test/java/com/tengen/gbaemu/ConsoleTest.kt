@@ -85,6 +85,60 @@ class ConsoleTest {
 
     @Test
     fun eachConsoleHasItsRetroAchievementsNumber() { // 17c
-        assertEquals(listOf(5, 4, 6), Console.entries.map { it.raId })
+        assertEquals(listOf(5, 4, 6, 7), Console.entries.map { it.raId })
+    }
+
+    /** A made-up NES file: the iNES magic, 16 KiB of PRG and 8 KiB of CHR. */
+    private fun nesRom() = ByteArray(16 + 0x4000 + 0x2000).also { rom ->
+        byteArrayOf(0x4E, 0x45, 0x53, 0x1A, 1, 1).copyInto(rom)
+    }
+
+    @Test
+    fun theNesMagicMakesAnNesGame() { // the same cases as tests/unit/test_machine.c's machine_detect_nes
+        val rom = nesRom()
+        assertEquals(Console.NES, Console.of(rom, "x.gba")) // the magic wins over the name
+        assertEquals(Console.NES, Console.of(rom, null))
+        assertNull(Console.of(rom.copyOf(3), null)) // too short for the magic, no name
+        val gb = gbRom() // a Game Boy ROM whose first code bytes spell the magic stays a Game Boy ROM
+        byteArrayOf(0x4E, 0x45, 0x53, 0x1A).copyInto(gb)
+        assertEquals(Console.GB, Console.of(gb, null))
+    }
+
+    /** Review focus 5: a GBA or Game Boy file named `.nes` plays as what it is. */
+    @Test
+    fun contentBeatsTheNesEnding() {
+        assertEquals(Console.GBA, Console.of(gbaRom(), "x.nes"))
+        assertEquals(Console.GB, Console.of(gbRom(), "x.nes"))
+    }
+
+    @Test
+    fun aDotNesFileWithoutMagicIsStillNes() {
+        val rom = nesRom().also { it[3] = 0x1B }
+        assertEquals(Console.NES, Console.of(rom, "x.NES"))
+        assertNull(Console.of(rom, "x.bin"))
+        assertEquals(Console.NES, Console.ofName("a.Nes"))
+    }
+
+    @Test
+    fun nesHasNoShouldersAndItsOwnFamily() {
+        assertEquals("nes", Console.NES.family)
+        assertEquals(7, Console.NES.raId)
+        assertEquals(256 to 224, Console.NES.frameWidth to Console.NES.frameHeight)
+        assertEquals(false, Console.NES.hasShoulders)
+        assertEquals("NES", Console.NES.mark)
+        assertEquals(NativeBridge.CONSOLE_NES, Console.NES.native)
+        assertEquals(Console.NES, Console.ofNative(3))
+        assertEquals(listOf("Auto", "Game Genie", "Raw"), Console.NES.cheatTypes) // nes_cheat_type_t
+        assertEquals("Game Genie or raw codes", Console.NES.cheatKinds)
+    }
+
+    @Test
+    fun familiesAreKnown() {
+        assertEquals(listOf("gba", "gb", "nes"), Console.FAMILIES)
+        assertEquals(Console.GBA, Console.ofFamily("gba"))
+        assertEquals(Console.GB, Console.ofFamily("gb"))
+        assertEquals(Console.NES, Console.ofFamily("nes"))
+        assertEquals(Console.GBA, Console.ofFamily("snes"))
+        for (f in Console.FAMILIES) assertEquals(f, Console.ofFamily(f).family)
     }
 }
