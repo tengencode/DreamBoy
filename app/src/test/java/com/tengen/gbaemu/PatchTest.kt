@@ -248,4 +248,49 @@ class PatchTest {
         Patch.apply(source, bps(source, bpsTarget, bpsActions), PatchKind.BPS)
         assertArrayEquals(copy, source)
     }
+
+    // 19b: patches made for headerless NES ROMs (the No-Intro form). A made-up NES file: the magic, a header, 32 KiB.
+    private val nesHeader = byteArrayOf(0x4E, 0x45, 0x53, 0x1A, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    private val nesBody = ByteArray(0x8000) { (it * 13 + 5).toByte() }
+    private val nes = bytes(nesHeader, nesBody)
+    private val nesBodyHacked = nesBody.copyOf().also { it[0x1234] = 0x77 }
+
+    @Test
+    fun aHeaderlessUpsAppliesToAHeaderedNesGame() {
+        val out = Patch.apply(nes, ups(nesBody, nesBodyHacked), PatchKind.UPS)
+        assertArrayEquals(bytes(nesHeader, nesBodyHacked), out) // the header kept, the byte patched
+    }
+
+    @Test
+    fun aHeaderlessBpsAppliesToAHeaderedNesGame() {
+        val patch = bps(nesBody, nesBodyHacked, listOf(sourceRead(0x1234), targetRead(byteArrayOf(0x77)), sourceRead(0x8000 - 0x1235)))
+        assertArrayEquals(bytes(nesHeader, nesBodyHacked), Patch.apply(nes, patch, PatchKind.BPS))
+    }
+
+    @Test
+    fun aHeaderedPatchStillAppliesAsBefore() {
+        val hacked = bytes(nesHeader, nesBodyHacked)
+        assertArrayEquals(hacked, Patch.apply(nes, ups(nes, hacked), PatchKind.UPS))
+    }
+
+    @Test
+    fun headerlessMatchingIsOnlyForNesGames() {
+        val notNes = bytes(ByteArray(16) { 0x11 }, nesBody) // the same bytes after 16, no NES magic
+        refused(Patch.Reason.WRONG_GAME) { Patch.apply(notNes, ups(nesBody, nesBodyHacked), PatchKind.UPS) }
+        assertTrue(!Patch.fits(notNes, GameId.of(nesBody)))
+    }
+
+    @Test
+    fun fitsAcceptsBothIds() {
+        assertTrue(Patch.fits(nes, GameId.of(nes)))
+        assertTrue(Patch.fits(nes, GameId.of(nesBody)))
+        assertTrue(!Patch.fits(nes, GameId.of(nesBodyHacked)))
+    }
+
+    @Test
+    fun aTinyNesFileIsNotHeaderless() {
+        assertTrue(Patch.fits(nesHeader, GameId.of(nesHeader))) // 16 bytes: only the whole id
+        assertTrue(!Patch.fits(nesHeader, GameId.of(ByteArray(0))))
+        refused(Patch.Reason.WRONG_GAME) { Patch.apply(nesHeader, ups(ByteArray(0), byteArrayOf(1)), PatchKind.UPS) }
+    }
 }

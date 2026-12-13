@@ -388,7 +388,7 @@ Through impeccable (the Skin page's third family).
   patch whose `original` matches no plain game's id, compare it with `bareIdOf` of every plain game whose console is
   NES; on a match, `original` = that game's whole-file id (read through `readId` if empty).
 
-- [ ] **Step 1: Failing tests.** `PatchTest` (a made-up NES file: `NES\x1A` header + 32 KiB built in the test):
+- [x] **Step 1: Failing tests.** `PatchTest` (a made-up NES file: `NES\x1A` header + 32 KiB built in the test):
   `aHeaderlessUpsAppliesToAHeaderedNesGame` (the result keeps the header and has the patched byte),
   `aHeaderlessBpsAppliesToAHeaderedNesGame`, `aHeaderedPatchStillAppliesAsBefore`, `headerlessMatchingIsOnlyForNesGames`
   (the same patch over a non-NES file whose bytes after 16 equal the NES body → `WRONG_GAME` — Review Focus 4),
@@ -397,12 +397,12 @@ Through impeccable (the Skin page's third family).
   `Ready`), `bareIdsAreReadOnlyForNesGamesAndOnlyWhenUnmatched` (`bareIdOf` never called for GBA / Game Boy games or
   when every patch matches). `GameBytesTest`: `aHeaderlessPatchCartridgeOpensPatched` (`GameId.of` of the result
   differs from the original's; the original array unchanged).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: `Demo Hack.ips`, `Demo Bare.ups` and
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: `Demo Hack.ips`, `Demo Bare.ups` and
   `Demo Bare.bps` in the games folder appear as their own cartridges, open patched, keep their own saves; "Play with a
   patch" on the demo with `Demo Bare.ups` works; the original demo's save is unchanged.
-- [ ] **Step 5:** Commit `app: UPS and BPS patches made for headerless NES ROMs`.
+- [x] **Step 5:** Commit `app: UPS and BPS patches made for headerless NES ROMs`.
 
 ### Task 9: Box art for NES games
 

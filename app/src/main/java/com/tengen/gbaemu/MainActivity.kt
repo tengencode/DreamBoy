@@ -516,13 +516,16 @@ class MainActivity : ComponentActivity() {
     private fun useOriginal(patch: GameEntry, game: GameEntry) {
         val games = library.games
         thread(name = "original") {
-            val id = game.id.ifEmpty { readEntry(game, games)?.let(GameId::of) }
-            // what a UPS / BPS patch says its original is (an IPS patch says nothing)
+            val bytes by lazy { readEntry(game, games) }
+            val id = game.id.ifEmpty { bytes?.let(GameId::of) }
+            // what a UPS / BPS patch says its original is (an IPS patch says nothing); an NES game also fits by its bytes
+            // without the header (19b)
             val wanted = if (patch.patch == PatchKind.IPS) "" else patch.original.ifEmpty { sourceIdOf(patch) ?: "" }
+            val fits = wanted.isEmpty() || id == wanted || bytes?.let { Patch.fits(it, wanted) } == true
             runOnUiThread {
                 when {
                     id == null -> toast("Can't open ${game.name}.")
-                    wanted.isNotEmpty() && id != wanted ->
+                    !fits ->
                         toast(patchRefusedText(Patch.Reason.WRONG_GAME))
                     else -> {
                         library.played((library.games.find { it.key == game.key } ?: game).let { it.copy(id = it.id.ifEmpty { id }) })
@@ -556,13 +559,15 @@ class MainActivity : ComponentActivity() {
         val kind = picked.patch ?: run { toast(NOT_A_PATCH); return }
         val games = library.games
         thread(name = "patch") {
-            val id = game.id.ifEmpty { readEntry(game, games)?.let(GameId::of) }
+            val bytes by lazy { readEntry(game, games) }
+            val id = game.id.ifEmpty { bytes?.let(GameId::of) }
             val error = try {
                 val source = if (kind == PatchKind.IPS) null else openUri(picked.uri)?.use(RomFile::readPatch)?.let { Patch.sourceId(it.bytes, kind) }
                     ?: throw IOException("can't open ${picked.uri}")
                 when {
                     id == null -> "Can't open ${game.name}."
-                    source != null && source != id -> patchRefusedText(Patch.Reason.WRONG_GAME)
+                    source != null && source != id && bytes?.let { Patch.fits(it, source) } != true ->
+                        patchRefusedText(Patch.Reason.WRONG_GAME)
                     else -> null
                 }
             } catch (e: Patch.Refused) {
@@ -658,7 +663,8 @@ class MainActivity : ComponentActivity() {
         thread(name = "patch-match") {
             val filled = PatchMatch.fill(games,
                 readId = { g -> readEntry(g, games)?.let(GameId::of) },
-                sourceOf = ::sourceIdOf)
+                sourceOf = ::sourceIdOf,
+                bareIdOf = { g -> readEntry(g, games)?.let(GameId::bare) })
             val news = filled.filter { it !in games }.associateBy { it.key }
             if (news.isEmpty()) return@thread
             runOnUiThread {

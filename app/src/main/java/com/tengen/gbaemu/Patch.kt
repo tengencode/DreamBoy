@@ -24,11 +24,24 @@ object Patch {
     fun sourceId(patch: ByteArray, kind: PatchKind): String? =
         if (kind == PatchKind.IPS) null else "%08x".format(footer(patch, kind).first)
 
+    /** [source] is the game a UPS / BPS patch naming [sourceId] was made from: the whole file, or an NES file without
+     * its 16-byte header (19b: newer NES patches are made against headerless ROMs). */
+    fun fits(source: ByteArray, sourceId: String): Boolean = GameId.of(source) == sourceId || GameId.bare(source) == sourceId
+
+    /** A UPS / BPS patch made for the headerless form of the NES file [source] patches the bytes after the header, which
+     * is put back in front; every other patch applies to the whole file. */
     fun apply(source: ByteArray, patch: ByteArray, kind: PatchKind): ByteArray {
-        val out = when (kind) {
-            PatchKind.IPS -> ips(source, patch)
-            PatchKind.UPS -> ups(source, patch)
-            PatchKind.BPS -> bps(source, patch)
+        val bare = kind != PatchKind.IPS && crc(source) != footer(patch, kind).first &&
+            GameId.bare(source) == sourceId(patch, kind)
+        val from = if (bare) source.copyOfRange(16, source.size) else source
+        var out = when (kind) {
+            PatchKind.IPS -> ips(from, patch)
+            PatchKind.UPS -> ups(from, patch)
+            PatchKind.BPS -> bps(from, patch)
+        }
+        if (bare) {
+            if (out.size.toLong() + 16 > RomFile.MAX_SIZE) refuse(Reason.TOO_BIG)
+            out = source.copyOf(16) + out
         }
         if (out.isEmpty()) refuse(Reason.DAMAGED)
         return out

@@ -161,4 +161,20 @@ class GameBytesTest {
             assertEquals(Patch.Reason.WRONG_GAME, e.reason)
         }
     }
+
+    /** 19b: a UPS made for the headerless NES ROM opens patched on the headered file. */
+    @Test
+    fun aHeaderlessPatchCartridgeOpensPatched() {
+        val header = byteArrayOf(0x4E, 0x45, 0x53, 0x1A, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        val body = ByteArray(0x8000) { (it * 3).toByte() }
+        val nesRom = bytes(header, body)
+        val nesGame = GameEntry("docs/N.nes", "content://tree/N.nes", "N", id = GameId.of(nesRom), console = Console.NES)
+        val hacked = body.copyOf().also { it[0x100] = 0x42 }
+        val cart = GameEntry("docs/N.ups", "content://tree/N.ups", "N", patch = PatchKind.UPS, original = nesGame.id)
+        val file = nesRom.copyOf()
+        val read = GameBytes.read(cart, listOf(nesGame, cart), opener(nesGame.uri to file, cart.uri to ups(body, hacked)))
+        assertArrayEquals(bytes(header, hacked), read.bytes)
+        assertNotEquals(nesGame.id, GameId.of(read.bytes))
+        assertArrayEquals(nesRom, file) // the original unchanged
+    }
 }
