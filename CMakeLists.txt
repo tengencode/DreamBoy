@@ -84,6 +84,11 @@ if(NOT ANDROID)
     add_test(NAME own_nes_demo_pal_state
              COMMAND testrunner ${PROJECT_SOURCE_DIR}/tests/own_roms/nes_demo.nes --tv pal --state-at 100 --frames 200
                      --expect-hash 79db89acab059c83 --expect-audio-hash a7060e83da6d1a55)
+    # A raw cheat holds the demo's seconds counter at $6000 (19a Task 13): the tone it picks changes, the picture not.
+    add_test(NAME own_nes_demo_cheat
+             COMMAND testrunner ${PROJECT_SOURCE_DIR}/tests/own_roms/nes_demo.nes --frames 200
+                     --cheat ${PROJECT_SOURCE_DIR}/tests/own_roms/nes_demo_cheat.txt
+                     --expect-hash ee384115fc1a31bf --expect-audio-hash 93583e08da126ab9)
 
     # Approved frame fingerprints; each runs a ROM for N frames and compares the picture hash.
     set(FRAMES_FILE ${PROJECT_SOURCE_DIR}/tests/expected_frames.json)

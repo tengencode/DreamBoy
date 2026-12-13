@@ -155,6 +155,15 @@ typedef struct {
     uint64_t a12_low_at;  /* the CPU cycle A12 last went low */
 } nes_mapper_t;
 
+#define NES_MAX_CHEATS 256
+
+/* One cheat code (cheats.c): at $8000-$FFFF a read patch, below a byte written at the end of every frame. */
+typedef struct {
+    uint16_t addr;
+    uint8_t value, compare;
+    bool has_compare;
+} nes_code_t;
+
 struct nes {
     cart_info_t info;
     nes_timing_t timing;
@@ -187,6 +196,8 @@ struct nes {
     struct rewind_ring *rewind; /* rewind history (core_common), NULL while off */
     size_t rewind_budget;       /* as last configured: a new ROM changes the state's size */
     int rewind_interval;
+    nes_code_t cheats[NES_MAX_CHEATS]; /* the switched-on codes (the frontend's: a new ROM drops them) */
+    size_t ncheats;
     void (*debug_hook)(nes_t *n, uint16_t addr, uint8_t v, bool write); /* tests: sees every bus access */
 };
 
@@ -235,5 +246,8 @@ uint8_t nes_mmc6_read(const nes_t *n, uint16_t addr, uint8_t open_bus); /* $6000
 void nes_mmc6_write(nes_t *n, uint16_t addr, uint8_t v);
 
 void nes_rewind_after_frame(nes_t *n); /* state.c: after every frame, a snapshot when one is due */
+
+uint8_t nes_cheat_read(const nes_t *n, uint16_t addr, uint8_t v); /* a CPU read of $8000-$FFFF that got v */
+void nes_cheats_run(nes_t *n); /* the end of a frame: the raw codes' RAM writes */
 
 #endif

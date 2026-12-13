@@ -25,6 +25,7 @@ void nes_destroy(nes_t *n) {
 nes_err_t nes_load_rom(nes_t *n, const uint8_t *rom, size_t size) {
     nes_err_t err = nes_cart_load(n, rom, size);
     if (err != NES_OK) return err;
+    n->ncheats = 0; /* the codes were for the other game */
     nes_reset(n);
     nes_rewind_configure(n, n->rewind_budget, n->rewind_interval); /* the state's size may be another now */
     return NES_OK;
@@ -50,6 +51,7 @@ void nes_run_frame(nes_t *n) {
     if (!n->info.prg) return;
     n->ppu.frame_ready = false;
     while (!n->ppu.frame_ready) nes_cpu_step(n);
+    nes_cheats_run(n); /* before the snapshot, so a rewound frame holds the cheats' bytes as played */
     nes_rewind_after_frame(n);
 }
 

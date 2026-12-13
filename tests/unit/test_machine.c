@@ -345,3 +345,27 @@ TEST(machine_nes_save) {
     CHECK_EQ(save[0], 0x5A);
     machine_destroy(m);
 }
+
+/* The machine layer passes NES cheats on with the core's own type numbers (Task 13 of milestone 19a). */
+TEST(machine_nes_cheats) {
+    int bad = -1;
+    CHECK_EQ(machine_cheat_check(MACHINE_NES, "ZILPGX", 0, &bad), (int)NES_CHEAT_GAME_GENIE);
+    CHECK_EQ(bad, 0);
+    CHECK_EQ(machine_cheat_check(MACHINE_NES, "0010:42", 0, &bad), (int)NES_CHEAT_RAW);
+    CHECK_EQ(bad, 0);
+    machine_cheat_check(MACHINE_NES, "01AA23C1", 0, &bad); /* a Game Boy code */
+    CHECK_EQ(bad, 1);
+    size_t size;
+    uint8_t *rom = nestu_rom(32, 8, 0, 0, &size);
+    machine_t *m = machine_create(MACHINE_NES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    const char *good = "0010:42", *bad_text = "01AA23C1";
+    int type = NES_CHEAT_RAW;
+    CHECK_EQ(machine_cheats_set(m, &good, &type, 1), MACHINE_OK);
+    machine_run_frame(m);
+    CHECK_EQ(nes_debug_peek(machine_nes(m), 0x10), 0x42);
+    CHECK_EQ(machine_cheats_set(m, &bad_text, &type, 1), MACHINE_ERR_CHEAT);
+    CHECK_EQ(machine_cheats_set(m, NULL, NULL, 0), MACHINE_OK);
+    machine_destroy(m);
+}

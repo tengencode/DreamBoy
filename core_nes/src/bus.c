@@ -24,7 +24,10 @@ uint8_t nes_bus_read(nes_t *n, uint16_t addr) {
     else if (addr == 0x4016) v = pad_read(n);
     else if (addr == 0x4017) v = n->open_bus & 0xE0; /* port 2: nothing plugged in */
     else if (addr < 0x4020) v = n->open_bus;
-    else v = nes_cart_read(n, addr, n->open_bus);
+    else {
+        v = nes_cart_read(n, addr, n->open_bus);
+        if (n->ncheats && addr >= 0x8000) v = nes_cheat_read(n, addr, v); /* a Game Genie sits on the bus */
+    }
     n->open_bus = v;
     if (n->debug_hook) n->debug_hook(n, addr, v, false);
     return v;

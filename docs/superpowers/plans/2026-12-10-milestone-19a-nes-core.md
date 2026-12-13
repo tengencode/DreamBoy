@@ -595,14 +595,14 @@ numbers 19b's `Console.cheatTypes` uses), `nes_ra_peek`.
   `_rc_memory_regions_nes`) and serve exactly that layout: system RAM and its mirrors, PRG-RAM at $6000–$7FFF, and
   whatever else the table maps that is readable without side effects; stop at the first address not served.
 
-- [ ] **Step 1: Failing tests:** `nes_gg_decode` (6- and 8-letter codes against values worked out by hand from the
+- [x] **Step 1: Failing tests:** `nes_gg_decode` (6- and 8-letter codes against values worked out by hand from the
   page's bit table — made-up codes, no game's), `nes_gg_patches_reads` (6: the read changes; 8: only while the ROM byte
   equals the compare), `nes_raw_writes_ram` (each frame; the compare form), `nes_raw_rom_patch`, `nes_cheat_check_lines`
   (bad line numbers, blank lines counted, auto picks per code), `nes_cheats_too_many`, `nes_cheats_not_in_state`;
   `nes_ra_peek_map` ($0000 and $0800 the same byte; $6000 = PRG-RAM[0]; the count stops at the first unserved
   address), `nes_ra_peek_no_side_effects` (a state saved before and after 1,000 peeks over the whole range: identical).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `nes: cheats and the RetroAchievements memory view`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `nes: cheats and the RetroAchievements memory view`.
 
 ### Task 14: The viewer, the speed bench and the frame rate
 

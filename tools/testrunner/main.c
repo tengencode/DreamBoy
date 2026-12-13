@@ -29,7 +29,7 @@
  * rewinding is exact. The sound of the frames undone is taken out of the audio hash again.
  * --load-state starts from a save state (after the ROM, BIOS and save file). --write-state <file> saves a state of
  * the machine after the run. --cheat switches on the cheat in the file (up to 8): its codes, one per line, after
- * an optional first line "type: auto|ar|gs|cb|raw".
+ * an optional first line "type: auto|ar|gs|cb|raw" (an NES game: "type: auto|gg|raw").
  * Game Boy / Game Boy Color ROMs run through the same options, except the Game Boy Advance-only ones (--bios,
  * --result-reg, --suite, --hardware, --cheat, --notes); without --frames they run 600 frames. Three ways to run
  * their test ROMs, each until the result shows or --frames (default 3600) pass:
@@ -37,7 +37,7 @@
  * --gb-memtext <text>: the newer blargg ROMs, which write DE B0 61 to 0xA001 and their status to 0xA000 (0x80 while
  *   running, 0 = passed) and their text from 0xA004: PASS on status 0 with <text> in the text.
  * --gb-mooneye: until the game runs LD B,B; PASS when B C D E H L are 3 5 8 13 21 34.
- * NES ROMs run through the same options as Game Boy ones (not the --gb-... ones), and:
+ * NES ROMs run through the same options as Game Boy ones (not the --gb-... ones) plus --cheat, and:
  * --tv auto|ntsc|pal: the TV system (auto: from the NES 2.0 header, else the file name's region tags, else NTSC).
  * --nes-log <file>: nestest's automation mode - power on, start at $C000 and compare every line of the log (PC A X Y
  *   P SP, the picture chip's line and dot, CYC) with the machine before each instruction; PASS when every line
@@ -352,16 +352,21 @@ static int run_nes_memtext(machine_t *m, const char *expect, long frames, audio_
     return EXIT_TIMEOUT;
 }
 
-/* A cheat file: an optional "type: auto|ar|gs|cb|raw" line, then the codes. */
-static bool set_cheats(gba_t *g, const char *const *paths, int count) {
-    static const struct {
-        const char *name;
-        gba_cheat_type_t type;
-    } names[] = {{"auto", GBA_CHEAT_AUTO}, {"ar", GBA_CHEAT_ACTION_REPLAY}, {"gs", GBA_CHEAT_GAMESHARK},
-                 {"cb", GBA_CHEAT_CODEBREAKER}, {"raw", GBA_CHEAT_RAW}};
+/* A cheat file: an optional type line ("type: auto|ar|gs|cb|raw" for a Game Boy Advance game, "type: auto|gg|raw"
+ * for an NES one), then the codes. */
+typedef struct {
+    const char *name, *long_name; /* in the type's number order */
+} cheat_type_name_t;
+static const cheat_type_name_t GBA_CHEAT_NAMES[] = {{"auto", "auto"}, {"ar", "Action Replay v3"},
+    {"gs", "GameShark v1/v2"}, {"cb", "CodeBreaker"}, {"raw", "address:value"}, {NULL, NULL}};
+static const cheat_type_name_t NES_CHEAT_NAMES[] = {{"auto", "auto"}, {"gg", "Game Genie"},
+    {"raw", "address:value"}, {NULL, NULL}};
+
+static bool set_cheats(machine_t *m, const char *const *paths, int count) {
+    const cheat_type_name_t *names = machine_nes(m) ? NES_CHEAT_NAMES : GBA_CHEAT_NAMES;
     char *texts[MAX_CHEATS];
     const char *codes[MAX_CHEATS];
-    gba_cheat_type_t types[MAX_CHEATS];
+    int types[MAX_CHEATS];
     bool ok = true;
     int n = 0;
     for (; n < count; n++) {
@@ -379,28 +384,27 @@ static bool set_cheats(gba_t *g, const char *const *paths, int count) {
         texts[n][size] = '\0';
         free(data);
         codes[n] = texts[n];
-        types[n] = GBA_CHEAT_AUTO;
+        types[n] = 0; /* auto */
         if (!strncmp(texts[n], "type:", 5)) {
             const char *t = texts[n] + 5;
             while (*t == ' ') t++;
-            for (size_t k = 0; k < sizeof names / sizeof names[0]; k++) {
-                if (!strncmp(t, names[k].name, strlen(names[k].name))) types[n] = names[k].type;
+            for (int k = 0; names[k].name; k++) {
+                if (!strncmp(t, names[k].name, strlen(names[k].name))) types[n] = k;
             }
             const char *nl = strchr(texts[n], '\n');
             codes[n] = nl ? nl + 1 : "";
         }
         int bad = 0;
-        gba_cheat_type_t used = gba_cheat_check(codes[n], types[n], &bad);
+        int used = machine_cheat_check(machine_kind(m), codes[n], types[n], &bad);
         if (bad) {
             fprintf(stderr, "%s: line %d is not a code this runner can read\n", paths[n], bad);
             n++;
             ok = false;
             break;
         }
-        static const char *const type_names[] = {"auto", "Action Replay v3", "GameShark v1/v2", "CodeBreaker", "address:value"};
-        printf("CHEAT %s (%s)\n", paths[n], type_names[used]);
+        printf("CHEAT %s (%s)\n", paths[n], names[used].long_name);
     }
-    if (ok && gba_cheats_set(g, codes, types, (size_t)count) != GBA_OK) ok = false;
+    if (ok && machine_cheats_set(m, codes, types, (size_t)count) != MACHINE_OK) ok = false;
     for (int i = 0; i < n; i++) free(texts[i]);
     return ok;
 }
@@ -558,9 +562,13 @@ int main(int argc, char **argv) {
         fprintf(stderr, "%s: not a Game Boy, Game Boy Color, Game Boy Advance or NES ROM\n", rom_path);
         goto done;
     }
-    if (!g && (bios_path || result_reg >= 0 || suite_group >= 0 || hardware || cheat_count || print_notes)) {
-        fprintf(stderr, "%s: --bios, --result-reg, --suite, --hardware, --cheat and --notes are for Game Boy Advance ROMs\n",
+    if (!g && (bios_path || result_reg >= 0 || suite_group >= 0 || hardware || print_notes)) {
+        fprintf(stderr, "%s: --bios, --result-reg, --suite, --hardware and --notes are for Game Boy Advance ROMs\n",
                 rom_path);
+        goto done;
+    }
+    if (cheat_count && !g && !nes) {
+        fprintf(stderr, "%s: --cheat is for Game Boy Advance and NES ROMs\n", rom_path);
         goto done;
     }
     if (gb_test != GB_TEST_NONE && (g || nes || state_at >= 0 || rewind_at >= 0 || shots_every > 0)) {
@@ -625,7 +633,7 @@ int main(int argc, char **argv) {
             goto done;
         }
     }
-    if (cheat_count && !set_cheats(g, cheat_paths, cheat_count)) goto done;
+    if (cheat_count && !set_cheats(m, cheat_paths, cheat_count)) goto done;
     if (wav_path) {
         if (wav_open(&audio.wav, wav_path, MACHINE_AUDIO_RATE) != 0) {
             fprintf(stderr, "cannot write %s\n", wav_path);

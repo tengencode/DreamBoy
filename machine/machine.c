@@ -176,18 +176,16 @@ void machine_set_rtc(machine_t *m, int64_t unix_seconds, int32_t utc_offset_s) {
 
 int machine_cheat_check(machine_kind_t kind, const char *text, int type, int *bad_line) {
     if (kind == MACHINE_GBA) return (int)gba_cheat_check(text, (gba_cheat_type_t)type, bad_line);
-    if (kind == MACHINE_NES) { /* shortcut: no NES cheats until the core reads them (Task 13 of milestone 19a) */
-        *bad_line = 1;
-        return 0;
-    }
+    if (kind == MACHINE_NES) return (int)nes_cheat_check(text, (nes_cheat_type_t)type, bad_line);
     return (int)gb_cheat_check(text, (gb_cheat_type_t)type, bad_line);
 }
 
 int machine_cheats_set(machine_t *m, const char *const *texts, const int *types, size_t count) {
-    /* (the two type enums are ints here; the cores take them as their own) */
-    _Static_assert(sizeof(gba_cheat_type_t) == sizeof(int) && sizeof(gb_cheat_type_t) == sizeof(int), "cheat types are ints");
+    /* (the type enums are ints here; the cores take them as their own) */
+    _Static_assert(sizeof(gba_cheat_type_t) == sizeof(int) && sizeof(gb_cheat_type_t) == sizeof(int) &&
+                       sizeof(nes_cheat_type_t) == sizeof(int), "cheat types are ints");
     bool ok = m->gba   ? gba_cheats_set(m->gba, texts, (const gba_cheat_type_t *)types, count) == GBA_OK
-              : m->nes ? count == 0
+              : m->nes ? nes_cheats_set(m->nes, texts, (const nes_cheat_type_t *)types, count) == NES_OK
                        : gb_cheats_set(m->gb, texts, (const gb_cheat_type_t *)types, count) == GB_OK;
     return ok ? MACHINE_OK : MACHINE_ERR_CHEAT;
 }

@@ -67,6 +67,25 @@ size_t nes_save_write(const nes_t *n, uint8_t *buf, size_t cap); /* bytes writte
 void nes_save_read(nes_t *n, const uint8_t *data, size_t size);
 int nes_save_dirty(nes_t *n); /* 1 if the game wrote its saved RAM since the last call (then clears it) */
 
+/* Cheats (spec §7.1). Game Genie codes, 6 or 8 letters of APZLGITYEOXUKSVN (either case): what the CPU reads at an
+ * address in $8000-$FFFF is replaced (8 letters: only while the cartridge's byte there equals the compare). Raw
+ * codes, hex: AAAA:VV and AAAA?CC:VV - at $0000-$1FFF (RAM and its mirrors) and $6000-$7FFF (PRG-RAM) the value is
+ * written at the end of every frame (with a compare: only while the byte there reads CC); at $8000-$FFFF they patch
+ * reads like a Game Genie code; other addresses are a bad line. A cheat is its codes as text, one per line or
+ * separated by '+' or spaces; at most 256 codes in all. The type numbers are 19b's (Console.cheatTypes). */
+typedef enum { NES_CHEAT_AUTO, NES_CHEAT_GAME_GENIE, NES_CHEAT_RAW } nes_cheat_type_t;
+/* Reads a cheat without a machine: the type it is read as (auto: its first code's) with *bad_line = 0, or
+ * *bad_line = the first line that is not a code of that type (1-based, blank lines counted; no code at all: 1). */
+nes_cheat_type_t nes_cheat_check(const char *text, nes_cheat_type_t type, int *bad_line);
+/* The switched-on cheats, replacing the previous ones. Call between frames. NES_ERR_CHEAT (a bad line or more than
+ * 256 codes) leaves none on. Save states and rewind never contain cheats; loading another ROM drops them. */
+nes_err_t nes_cheats_set(nes_t *n, const char *const *texts, const nes_cheat_type_t *types, size_t count);
+
+/* RetroAchievements' view of the memory (spec §7.2): rcheevos' NES layout, the CPU's address space - the RAM and its
+ * mirrors at $0000-$1FFF, the PRG-RAM at $6000-$7FFF, the ROM as mapped at $8000-$FFFF; nothing at $2000-$5FFF.
+ * Reading changes nothing. Returns the bytes copied: it stops at the first address with nothing served. */
+uint32_t nes_ra_peek(const nes_t *n, uint32_t address, uint8_t *buffer, uint32_t count);
+
 /* Save states: the whole machine but the ROM; they load only into the same ROM on the same TV system. Loading a
  * state, a reset or a new ROM forgets the rewind history. */
 size_t nes_state_size(const nes_t *n);
