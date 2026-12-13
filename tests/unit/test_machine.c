@@ -253,6 +253,8 @@ TEST(machine_detect_nes) {
     free(rom);
     rom = gbtu_rom(0x8000, 0, 0, 0); /* a Game Boy header under an NES name: the content */
     CHECK_EQ(machine_detect(rom, 0x8000, "x.nes"), MACHINE_GB);
+    memcpy(rom, "NES\x1A", 4); /* a Game Boy ROM whose first code bytes spell the magic stays a Game Boy ROM */
+    CHECK_EQ(machine_detect(rom, 0x8000, NULL), MACHINE_GB);
     free(rom);
     rom = gba_rom();
     CHECK_EQ(machine_detect(rom, 0x200, "x.nes"), MACHINE_GBA);

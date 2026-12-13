@@ -173,7 +173,8 @@ void nes_cart_chr_write(nes_t *n, uint16_t addr, uint8_t v) {
 }
 
 /* Spec §5.6, the name: a European region tag inside (...) or [...] (groups split on commas, any case) makes it PAL,
- * unless any group also names a 60 Hz region. Language-only groups such as "(Fr, De)" match neither list. */
+ * unless any group also names a 60 Hz region. Language-only groups such as "(Fr, De)" match neither list. One-letter
+ * tags count only in capitals: "[a]", "[f]" are dump flags (alternate, fixed), not Australia or France. */
 static const char *const europe_tags[] = {
     "Europe", "E", "PAL", "Australia", "A", "Germany", "G", "France", "F", "Spain", "S", "Italy", "I", "Sweden",
     "Sw", "Netherlands", "Scandinavia", "UK", "Denmark", "Finland", "Norway", "Portugal", "Greece", "Austria",
@@ -182,6 +183,7 @@ static const char *const europe_tags[] = {
 static const char *const ntsc_tags[] = {"USA", "U", "Japan", "J", "World", "Brazil", "Korea", "Canada"};
 
 static bool tag_in(const char *tag, size_t len, const char *const *list, size_t count) {
+    if (len == 1 && !(*tag >= 'A' && *tag <= 'Z')) return false;
     for (size_t i = 0; i < count; i++) {
         size_t k = 0;
         while (k < len && list[i][k] && tolower((unsigned char)tag[k]) == tolower((unsigned char)list[i][k])) k++;

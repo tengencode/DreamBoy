@@ -39,7 +39,8 @@ static bool ends_with(const char *name, const char *ending) {
 
 machine_kind_t machine_detect(const uint8_t *rom, size_t size, const char *name) {
     if (!rom) return MACHINE_NONE;
-    if (size >= 4 && !memcmp(rom, "NES\x1A", 4)) return MACHINE_NES;
+    /* (an NES file never has a Game Boy ROM's size; a Game Boy ROM's first code bytes may spell the magic) */
+    if (size >= 4 && !memcmp(rom, "NES\x1A", 4) && !gb_header(rom, size)) return MACHINE_NES;
     if (gba_header(rom, size)) return MACHINE_GBA;
     bool color = size > 0x143 && (rom[0x143] & 0x80);
     if (gb_header(rom, size)) return color ? MACHINE_GBC : MACHINE_GB;

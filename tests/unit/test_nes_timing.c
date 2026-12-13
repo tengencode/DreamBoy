@@ -46,6 +46,7 @@ TEST(nes_timing_from_name) {
         "Europe Quest (USA).nes", "Europe Quest.nes", "Game [!].nes", "Game.nes", "Game (Fr, De).nes",
         "", "Game (Europe", "Game (Japan, Europe).nes", "Game (Europe) (USA).nes", "Game (Eur).nes",
         "Game (E-Rev).nes", "Game (Brazil).nes", "Game (Korea).nes", "Game (Canada).nes",
+        "Demo (PD) [a].nes", "Game (Unl) [f].nes", "Game [s].nes", "Game (PD) [g].nes", /* dump flags, not countries */
     };
     for (size_t i = 0; i < sizeof pal / sizeof pal[0]; i++) {
         if (nes_timing_auto(NULL, 0, pal[i]) != NES_PAL) fprintf(stderr, "  not PAL: %s\n", pal[i]);
