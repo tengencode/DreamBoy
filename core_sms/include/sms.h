@@ -1,0 +1,71 @@
+#ifndef SMS_H
+#define SMS_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The Master System, Game Gear and SG-1000 core: one core for Sega's three 8-bit consoles. Shaped like nes.h so it
+ * sits behind the same layer (machine/). */
+typedef struct sms sms_t;
+
+typedef enum { SMS_CONSOLE_SMS = 0, SMS_CONSOLE_GG = 1, SMS_CONSOLE_SG = 2 } sms_console_t;
+
+typedef enum {
+    SMS_OK = 0,
+    SMS_ERR_ROM,   /* empty, under 8 KiB or over 4 MiB (once a copier header is skipped) */
+    SMS_ERR_NOMEM,
+    SMS_ERR_STATE, /* a save state of another console, game or TV system, or damaged */
+    SMS_ERR_CHEAT,
+} sms_err_t;
+
+enum { /* the same bits as GB_KEY_* / NES_KEY_*: A -> 2, B -> 1, Start -> Start (Game Gear) or Pause */
+    SMS_KEY_2 = 1 << 0,
+    SMS_KEY_1 = 1 << 1,
+    /* bit 2 (Select) does nothing */
+    SMS_KEY_START = 1 << 3,
+    SMS_KEY_RIGHT = 1 << 4,
+    SMS_KEY_LEFT = 1 << 5,
+    SMS_KEY_UP = 1 << 6,
+    SMS_KEY_DOWN = 1 << 7,
+};
+
+typedef enum { SMS_NTSC = 0, SMS_PAL = 1 } sms_tv_t;
+typedef enum { SMS_REGION_OVERSEAS = 0, SMS_REGION_JAPAN = 1 } sms_region_t;
+
+#define SMS_AUDIO_RATE 32768
+#define SMS_NTSC_CPU_HZ 3579545
+#define SMS_PAL_CPU_HZ 3546893
+#define SMS_RAM_SIZE 0x2000 /* the 8 KiB system RAM (SG-1000: 1 KiB, mirrored) */
+#define SMS_MAX_ROM (4u << 20)
+#define SMS_MIN_ROM 0x2000
+
+sms_t *sms_create(sms_console_t console); /* NULL: no memory or an unknown console */
+void sms_destroy(sms_t *s);
+sms_console_t sms_console(const sms_t *s);
+/* The TV system and the region for the next sms_load_rom / sms_reset (kept across both; NTSC / overseas until set).
+ * The Game Gear and the SG-1000 stay NTSC whatever is set. */
+void sms_set_tv(sms_t *s, sms_tv_t tv);
+sms_tv_t sms_tv(const sms_t *s);
+double sms_fps(const sms_t *s); /* 59.9227... or 49.7015... */
+void sms_set_region(sms_t *s, sms_region_t r);
+sms_region_t sms_region(const sms_t *s);
+/* Spec §5.6, from the file name's bracketed tags (groups split on commas, any case; one-letter tags only in
+ * capitals): PAL for a European tag with no group naming the US, Japan or the World; Japan for a Japanese tag with
+ * no other region named. name may be NULL. */
+sms_tv_t sms_tv_auto(const char *name);
+sms_region_t sms_region_auto(const char *name);
+/* Copies the ROM (a 512-byte copier header skipped) and powers the machine on; on an error the machine is unchanged. */
+sms_err_t sms_load_rom(sms_t *s, const uint8_t *rom, size_t size);
+int sms_width(const sms_t *s);  /* 256, or 160 (Game Gear) */
+int sms_height(const sms_t *s); /* 192, or 144 (Game Gear) */
+uint32_t sms_rom_crc32(const sms_t *s); /* of the whole file, a copier header included */
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

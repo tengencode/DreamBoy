@@ -244,9 +244,9 @@ Task 5).
 the timing table row `{ cpu_hz, lines, cycles_per_line = 228 }`. Test helper `uint8_t *smstu_rom(size_t kib, size_t
 *size)` (a zeroed ROM, the byte at offset $2000 of every 16 KiB bank = its bank number; caller frees).
 
-- [ ] **Step 0:** `git checkout main && git pull --ff-only` (nothing to pull is fine) and
+- [x] **Step 0:** `git checkout main && git pull --ff-only` (nothing to pull is fine) and
   `git checkout -b milestone-20`.
-- [ ] **Step 1: Failing tests** (`test_sms_load.c`)
+- [x] **Step 1: Failing tests** (`test_sms_load.c`)
   - `sms_load_sizes` (Review Focus 1): size 0, 1, 8 KiB − 1 and 4 MiB + 1 → `SMS_ERR_ROM`; 8 KiB, 32 KiB, 40 KiB,
     48 KiB, 4 MiB → `SMS_OK` for each console; a NULL ROM → `SMS_ERR_ROM`; on an error a loaded machine is unchanged
     (its next frame's hash equals an untouched twin's — from Task 6 on; here its CRC).
@@ -257,7 +257,7 @@ the timing table row `{ cpu_hz, lines, cycles_per_line = 228 }`. Test helper `ui
     included (decided here: spec §5.5's builder's call — the whole file, as the game id and the patches use).
   - `sms_create_consoles`: each console reports itself; `sms_width` / `height` 256 × 192 (SMS, SG), 160 × 144 (GG);
     `sms_create(3)` → NULL.
-- [ ] **Step 2: Failing tests** (`test_sms_names.c`)
+- [x] **Step 2: Failing tests** (`test_sms_names.c`)
   - `sms_tv_from_name` (Review Focus 5) — the pinned list, case-insensitive, only inside `(…)` or `[…]`, groups split
     on commas: PAL for `(Europe)`, `(E)`, `(PAL)`, `(Australia)`, `(A)`, `(Germany)`, `(G)`, `(France)`, `(F)`,
     `(Spain)`, `(S)`, `(Italy)`, `(I)`, `(Sweden)`, `(Sw)`, `(Netherlands)`, `(Scandinavia)`, `(UK)`, `(Europe,
@@ -269,11 +269,11 @@ the timing table row `{ cpu_hz, lines, cycles_per_line = 228 }`. Test helper `ui
     any other region is an overseas release).
   - `sms_fps_values`: NTSC `sms_fps` within 0.0001 of 3579545 / 59736 (59.9227); PAL of 3546893 / 71364 (49.7015);
     a Game Gear or SG-1000 machine with `sms_set_tv(PAL)` → `sms_tv` NTSC, fps 59.9227.
-- [ ] **Step 3:** `bash tools/dev.sh unit sms_` → fails to build (no `sms.h`).
-- [ ] **Step 4: Implement.** Power-on memory all zero (decided here; stable tests). The timing table in
+- [x] **Step 3:** `bash tools/dev.sh unit sms_` → fails to build (no `sms.h`).
+- [x] **Step 4: Implement.** Power-on memory all zero (decided here; stable tests). The timing table in
   `sms_internal.h` has both rows from now on.
-- [ ] **Step 5:** `bash tools/dev.sh unit sms_` → pass; `bash tools/dev.sh unit` → the old tests still pass.
-- [ ] **Step 6:** Commit `sms: the core's skeleton, loading a cartridge, the TV system and the region`.
+- [x] **Step 5:** `bash tools/dev.sh unit sms_` → pass; `bash tools/dev.sh unit` → the old tests still pass.
+- [x] **Step 6:** Commit `sms: the core's skeleton, loading a cartridge, the TV system and the region`.
 
 ### Task 2: The Z80 — the main, CB and ED tables, interrupts
 
