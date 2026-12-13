@@ -464,16 +464,16 @@ cores; tests `AboutTextTest`, `UiTextTest`, the version / User-Agent tests.
 
 ### Task 12: A real phone over USB
 
-- [ ] **Step 1:** `adb devices`. **No phone connected:** write into `docs/PROGRESS.md` (Next and Notes) that the phone
+- [x] **Step 1:** `adb devices`. **No phone connected:** write into `docs/PROGRESS.md` (Next and Notes) that the phone
   checks are still open — NES speed on phone B's small core (≥ 4×), GBA speed there unchanged, and the 1.4.0 checks
   from milestone 18 — and that §5.7's PC stand-in stands (spec §10.2); commit `milestone 19b: no phone connected, the
   phone checks stay open` and go to Task 13.
-- [ ] **Step 2 (a phone connected):** `GBA_GAMES=… bash tools/dev.sh phone-bench --runs 3` with the NES scenes (games
+- [x] **Step 2 (a phone connected):** `GBA_GAMES=… bash tools/dev.sh phone-bench --runs 3` with the NES scenes (games
   E / F / G and the homebrew ones): every NES scene ≥ 4 × its own frame rate (NTSC ≥ 240.4 fps, PAL ≥ 200.03 fps) on
   the small core; the GBA scenes within 3 % of the last phone B numbers in `docs/PROGRESS.md` (rerun before a miss
   counts). **Stop if an NES scene is under 4×:** tell the user the numbers and ask whether to do ARM64 work (spec §4's
   non-goal "unless goal 6 is missed") or accept them.
-- [ ] **Step 3:** Ask the user before installing anything on their phone; then `bash tools/dev.sh phone-install` (the
+- [x] **Step 3:** Ask the user before installing anything on their phone; then `bash tools/dev.sh phone-install` (the
   debug app, `com.tengen.dreamboy.debug`) and the smoke test: an NES, a GBA and a Game Boy game open and play; "Show
   speed" in each; colour correction and a filter on in a GBA game ("Show speed" no lower than with both off — the 1.4.0
   check). Record everything in `docs/PROGRESS.md`; commit `milestone 19b: the phone check`.
