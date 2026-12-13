@@ -675,8 +675,27 @@ fun LookDialog(look: Int, strips: List<IntArray>, first: String?, onPick: (Int) 
  */
 @Composable
 fun GameSettingsDialog(name: String, game: GameSettings.Game, detected: Pair<Int, Boolean>?, onChange: (GameSettings.Game) -> Unit,
-                       onDone: () -> Unit, grey: Boolean = false, lookStrips: List<IntArray> = emptyList()) {
-    if (grey) {
+                       onDone: () -> Unit, console: Console = Console.GBA, lookStrips: List<IntArray> = emptyList(),
+                       detectedTv: Int? = null) {
+    if (console == Console.NES) { // 19b: an NES game's one setting, its TV system
+        val tvs = listOf(GameSettings.AUTO, GameSettings.TV_NTSC, GameSettings.TV_PAL)
+        AlertDialog(
+            onDismissRequest = onDone,
+            title = { Text("Game settings") },
+            text = {
+                Column {
+                    Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+                    Text("TV system", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(bottom = 8.dp))
+                    Choices(tvs.map { GameSettings.tvName(it, detectedTv) }, tvs.indexOf(game.tv).coerceAtLeast(0),
+                        onPick = { onChange(game.copy(tv = tvs[it])) })
+                    Help("Used the next time this game opens. Save states made with the other setting don't load.")
+                }
+            },
+            confirmButton = { TextButton(onClick = onDone) { Text("Done") } },
+        )
+        return
+    }
+    if (console == Console.GB) {
         var picking by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = onDone,

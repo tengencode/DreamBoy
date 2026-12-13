@@ -56,4 +56,49 @@ class GameSettingsTest {
         store.put("aaaa0001.look", 99) // from a newer version: not a look here
         assertEquals(Looks.SAME, GameSettings(store).of("aaaa0001").look)
     }
+
+    @Test
+    fun tvRoundTripsAndAutoIsNotStored() { // 19b: an NES game's TV system
+        val store = MemoryStore()
+        val gs = GameSettings(store)
+        gs.set("aaaa0003", GameSettings.Game(tv = GameSettings.TV_PAL))
+        assertEquals(1, store.get("aaaa0003.tv"))
+        assertEquals(GameSettings.TV_PAL, GameSettings(store).of("aaaa0003").tv)
+        gs.set("aaaa0003", GameSettings.Game(tv = GameSettings.TV_NTSC))
+        assertEquals(GameSettings.TV_NTSC, GameSettings(store).of("aaaa0003").tv)
+        gs.set("aaaa0003", GameSettings.Game())
+        assertEquals(null, store.get("aaaa0003.tv"))
+        assertEquals(true, GameSettings.Game(tv = GameSettings.TV_PAL).detects) // (detects is the save type and clock)
+    }
+
+    /** Review focus 1: a store written by 1.4.0 has no TV system: every game is Auto. */
+    @Test
+    fun aStoreFrom140HasNoTvSetting() {
+        val store = MemoryStore()
+        assertEquals(GameSettings.AUTO, GameSettings(store).of("aaaa0003").tv)
+        store.put("aaaa0003.tv", 7) // not a TV system
+        assertEquals(GameSettings.AUTO, GameSettings(store).of("aaaa0003").tv)
+    }
+
+    @Test
+    fun detectedTvIsRemembered() {
+        val store = MemoryStore()
+        val gs = GameSettings(store)
+        assertEquals(null, gs.detectedTv("aaaa0003"))
+        gs.rememberTv("aaaa0003", GameSettings.TV_PAL)
+        assertEquals(GameSettings.TV_PAL, GameSettings(store).detectedTv("aaaa0003"))
+        gs.rememberTv("aaaa0003", -1) // not an NES game's answer: nothing changes
+        assertEquals(GameSettings.TV_PAL, gs.detectedTv("aaaa0003"))
+        store.put("aaaa0003.detected_tv", 5)
+        assertEquals(null, gs.detectedTv("aaaa0003"))
+    }
+
+    @Test
+    fun tvNames() {
+        assertEquals("Auto", GameSettings.tvName(GameSettings.AUTO, null))
+        assertEquals("Auto (60 Hz)", GameSettings.tvName(GameSettings.AUTO, GameSettings.TV_NTSC))
+        assertEquals("Auto (50 Hz)", GameSettings.tvName(GameSettings.AUTO, GameSettings.TV_PAL))
+        assertEquals("60 Hz (US, Japan)", GameSettings.tvName(GameSettings.TV_NTSC, GameSettings.TV_PAL))
+        assertEquals("50 Hz (Europe)", GameSettings.tvName(GameSettings.TV_PAL, null))
+    }
 }

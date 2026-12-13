@@ -442,6 +442,48 @@ class ScreensTest {
         assertEquals(1, withPatch)
     }
 
+    /** 19b: an NES game's Game settings are its TV system, Auto showing what was found. */
+    @Test
+    fun anNesGamesSettingsShowTheTvSystem() {
+        var changed: GameSettings.Game? = null
+        compose.setContent {
+            AppTheme {
+                GameSettingsDialog("Demo (Europe)", GameSettings.Game(), null, onChange = { changed = it }, onDone = {},
+                    console = Console.NES, detectedTv = GameSettings.TV_PAL)
+            }
+        }
+        compose.onNodeWithText("TV system").assertIsDisplayed()
+        compose.onNodeWithText("Auto (50 Hz)").assertIsDisplayed()
+        compose.onNodeWithText("Save type").assertDoesNotExist()
+        compose.onNodeWithText("Colours").assertDoesNotExist()
+        compose.onNodeWithText("60 Hz (US, Japan)").performClick()
+        assertEquals(GameSettings.TV_NTSC, changed?.tv)
+    }
+
+    @Test
+    fun aGbaGamesSettingsAreAsBefore() {
+        compose.setContent {
+            AppTheme {
+                GameSettingsDialog("Sun Quest", GameSettings.Game(), null, onChange = {}, onDone = {})
+            }
+        }
+        compose.onNodeWithText("Save type").assertIsDisplayed()
+        compose.onNodeWithText("TV system").assertDoesNotExist()
+    }
+
+    @Test
+    fun anNesGamesSheetOffersGameSettings() {
+        var opened = 0
+        compose.setContent {
+            AppTheme {
+                GameHoldMenu(GameEntry("n", "u:n", "Demo", console = Console.NES), onStartFresh = {}, onImport = {},
+                    onExport = {}, onGameSettings = { opened++ }, onRemove = null, onClose = {}, onPlayWithPatch = {})
+            }
+        }
+        compose.onNodeWithText("Game settings").performClick()
+        assertEquals(1, opened)
+    }
+
     @Test
     fun aPatchsSheetDoesNot() {
         compose.setContent {

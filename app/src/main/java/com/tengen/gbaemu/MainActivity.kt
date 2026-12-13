@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
     private var editConsole = Console.GBA // whose layout the editor edits: GBA games', or Game Boy games'
     private var orientationBeforeEditor = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     private var editGame by mutableStateOf<Triple<String, String, GameSettings.Game>?>(null) // name, id, its settings
-    private var editGrey = false // … of a grey Game Boy game: its colours, not a save type and a clock
+    private var editConsoleOf = Console.GBA // … of this console's game: a grey game's colours, an NES game's TV system
     /** Each look's four background colours, in [Looks.CHOICES]' order (none for Automatic), for the lists. */
     private val lookStrips by lazy {
         Looks.CHOICES.map { l -> if (l == Looks.AUTO) IntArray(0) else IntArray(4) { Looks.argb(NativeBridge.lookColours(l)[it].toInt()) } }
@@ -299,7 +299,7 @@ class MainActivity : ComponentActivity() {
                         onExport = { holdGame = null; exportSave(g) },
                         onGameSettings = {
                             holdGame = null
-                            idOf(g)?.let { id -> editGrey = g.console == Console.GB; editGame = Triple(g.name, id, gameSettings.of(id)) }
+                            idOf(g)?.let { id -> editConsoleOf = g.console ?: Console.GBA; editGame = Triple(g.name, id, gameSettings.of(id)) }
                         },
                         onRemove = if (g.outside) ({ holdGame = null; removeGame(g) }) else null,
                         onClose = { holdGame = null },
@@ -455,7 +455,8 @@ class MainActivity : ComponentActivity() {
                 editGame?.let { (name, id, game) ->
                     GameSettingsDialog(name, game, gameSettings.detected(id),
                         onChange = { gameSettings.set(id, it); editGame = Triple(name, id, it) },
-                        onDone = { editGame = null }, grey = editGrey, lookStrips = lookStrips)
+                        onDone = { editGame = null }, console = editConsoleOf, lookStrips = lookStrips,
+                        detectedTv = gameSettings.detectedTv(id))
                 }
                 BackHandler(enabled = playing && menu == null && settingsPage == null) { openMenu() }
                 BackHandler(enabled = playing && menu != null && settingsPage == null) {
@@ -882,7 +883,7 @@ class MainActivity : ComponentActivity() {
         } else null
         NativeBridge.setBios(bios)
         val own = gameSettings.of(gameId)
-        NativeBridge.setGameOverrides(own.saveType, own.clock, -1)
+        NativeBridge.setGameOverrides(own.saveType, own.clock, own.tv)
         NativeBridge.setGameName(entry.name) // an NES game's TV system on Auto reads it (a "(Europe)" tag)
         NativeBridge.setLook(Looks.forGame(settings, own))
         val console = entry.console ?: Console.GBA
@@ -892,6 +893,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (own.detects) NativeBridge.cartSetup().let { gameSettings.remember(gameId, it[0], it[1]) }
+        if (own.tv == GameSettings.AUTO) gameSettings.rememberTv(gameId, NativeBridge.tvSystem()) // (NES games only)
         hardware = NativeBridge.cartHardware()
         manualLight = null
         val played = entry.copy(id = gameId, lastPlayed = System.currentTimeMillis(),

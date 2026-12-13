@@ -257,18 +257,18 @@ dialog call); tests `GameSettingsTest`, `ScreensTest`, `UiTextTest`, on-device `
   three values and the help "Used the next time this game opens. Save states made with the other setting don't
   load.", GBA → as today. The game sheet offers Game settings for GBA, GB and NES games (not GBC).
 
-- [ ] **Step 1: Failing tests.** `GameSettingsTest`: `tvRoundTripsAndAutoIsNotStored` (set PAL → `<id>.tv = 1`; back
+- [x] **Step 1: Failing tests.** `GameSettingsTest`: `tvRoundTripsAndAutoIsNotStored` (set PAL → `<id>.tv = 1`; back
   to Auto → key absent), `aStoreFrom140HasNoTvSetting` (an empty store → `tv == AUTO`; `<id>.tv = 7` → AUTO — Review
   Focus 1), `detectedTvIsRemembered`, `tvNames`. `ScreensTest`: `anNesGamesSettingsShowTheTvSystem` (the dialog with
   `Console.NES` shows "TV system" and "Auto (50 Hz)", no "Save type"; picking "60 Hz (US, Japan)" calls `onChange`
   with `tv = 0`), `anNesGamesSheetOffersGameSettings`. `UiTextTest` on the new strings.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement with impeccable: `openRead` passes `own.tv` in `setGameOverrides`; after a load with
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement with impeccable: `openRead` passes `own.tv` in `setGameOverrides`; after a load with
   `own.tv == AUTO` and `NativeBridge.tvSystem() >= 0`, `rememberTv`.
-- [ ] **Step 4:** On-device `NesDeviceTest.aStateFromTheOtherTvSystemIsRefused` (save a state at NTSC, reload the
+- [x] **Step 4:** On-device `NesDeviceTest.aStateFromTheOtherTvSystemIsRefused` (save a state at NTSC, reload the
   game with the PAL override: `stateLoad` refused, `console()` still 3 and frames still advance — Review Focus 3).
   `bash tools/dev.sh jvmtest`, `androidtest` pass.
-- [ ] **Step 5:** Commit `app: the TV system setting for NES games`.
+- [x] **Step 5:** Commit `app: the TV system setting for NES games`.
 
 ### Task 4: NES buttons, their own layout, the console mark
 

@@ -178,6 +178,25 @@ class NesDeviceTest {
         assertEquals(NativeBridge.ERR_STATE, NativeBridge.loadState(nesState.path))
     }
 
+    /** Review focus 3: a state made at 60 Hz is refused once the game runs at 50 Hz (the override changed); it runs on. */
+    @Test
+    fun aStateFromTheOtherTvSystemIsRefused() {
+        assertEquals(0, NativeBridge.loadRom(demo()))
+        assertEquals(0, NativeBridge.tvSystem())
+        val state = File(dir, "ntsc.state")
+        assertTrue(NativeBridge.saveState(state.path))
+        NativeBridge.setGameOverrides(-1, -1, 1)
+        assertEquals(0, NativeBridge.loadRom(demo()))
+        assertEquals(1, NativeBridge.tvSystem())
+        assertEquals(NativeBridge.ERR_STATE, NativeBridge.loadState(state.path))
+        assertEquals(NativeBridge.CONSOLE_NES, NativeBridge.console())
+        NativeBridge.start()
+        val from = NativeBridge.debugFrameCount()
+        val until = SystemClock.elapsedRealtime() + 2000
+        while (NativeBridge.debugFrameCount() < from + 10 && SystemClock.elapsedRealtime() < until) Thread.sleep(5)
+        assertTrue("frames still advance", NativeBridge.debugFrameCount() >= from + 10)
+    }
+
     /** Review focus 2: switching consoles without leaving the app — the picture and the pacing follow at once. */
     @Test
     fun aGbaGameAfterAnNesGameHasItsOwnPictureAndSpeed() {

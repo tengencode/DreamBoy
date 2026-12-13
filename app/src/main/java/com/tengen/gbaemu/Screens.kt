@@ -483,9 +483,8 @@ fun GameHoldMenu(game: GameEntry, onStartFresh: () -> Unit, onImport: () -> Unit
         SheetItem(Icons.Filled.FileDownload, "Import save", onClick = onImport),
         SheetItem(Icons.Filled.FileUpload, "Export save", onClick = onExport),
         // (a Game Boy cartridge says itself what it saves with, and its clock is always on: a grey game has its
-        // colours to set, a Game Boy Color game nothing)
-        // shortcut: NES games get their TV system row in 19b Task 3; until then no Game settings for them
-        if (game.console != Console.GBC && game.console != Console.NES) SheetItem(Icons.Filled.Tune, "Game settings", onClick = onGameSettings) else null,
+        // colours to set, a Game Boy Color game nothing; an NES game its TV system)
+        if (game.console != Console.GBC) SheetItem(Icons.Filled.Tune, "Game settings", onClick = onGameSettings) else null,
         SheetItem(Icons.Filled.Image, "Choose box art", onClick = onChooseBox),
         if (hasBox) SheetItem(Icons.Filled.HideImage, "Remove box art", onClick = onRemoveBox) else null,
         onRemove?.let { SheetItem(Icons.Filled.RemoveCircleOutline, "Remove from list", danger = true, onClick = it) },
