@@ -1,12 +1,14 @@
 /*
  * gbaview: play a ROM in a window, with sound.
- *   gbaview <rom.gba> [--bios <file>] [--mute] [--autotest <frames> <out.png>]
+ *   gbaview <rom> [--bios <file>] [--tv auto|ntsc|pal] [--mute] [--autotest <frames> <out.png>]
+ * The ROM: a Game Boy Advance, Game Boy, Game Boy Color or NES game. --tv picks an NES game's TV system (auto: from
+ * the NES 2.0 header, else the file name's region tags, else NTSC; PAL runs at 50.0070 fps).
  * Keys: arrows = D-pad, Z = A, X = B, A = L, S = R, Enter = Start, Backspace = Select,
  *       F12 = screenshot (gbaview-<n>.png), Esc = quit.
  * Cartridge extras: I/J/K/L tilt, Q/E turn (gyro), [ and ] light -/+ (solar); the clock is set
  * from the PC's local time. The title shows the light level (solar carts) and RUMBLE.
  * Sound plays through waveOut at 32,768 Hz and paces the emulation (about 3 frames queued).
- * With --mute, or when no audio device opens, a 59.7275 fps timer paces it instead.
+ * With --mute, or when no audio device opens, a timer at the console's frame rate (machine_fps) paces it instead.
  * The save file sits next to the ROM (game.gba → game.sav): loaded at start, written about one
  * second after the game last saved and when the window closes.
  * --autotest runs <frames> paced frames in the window, saves the last one, prints the
@@ -28,14 +30,13 @@
 #include "nes.h"
 #include "png.h"
 
-#define GBA_FPS 59.7275 /* 16777216 cycles/s / 280896 cycles per frame */
 #define SCALE 3
 #define AUDIO_BUFFERS 8
 #define AUDIO_BUFFER_FRAMES 1024
 #define AUDIO_QUEUE_TARGET 3 /* buffers (about one frame each) waiting to play */
 
 static machine_t *machine;
-static gba_t *gba; /* the machine's GBA core, for what only a GBA has; NULL for a Game Boy game */
+static gba_t *gba; /* the machine's GBA core, for what only a GBA has; NULL for a Game Boy or NES game */
 static int width = 240, height = 160; /* the machine's picture */
 static uint16_t held;
 static uint32_t pixels[NES_WIDTH * NES_HEIGHT]; /* 0x00RRGGBB, top-down; the largest picture (an NES one) */
@@ -294,16 +295,18 @@ static void wait_until(double target) {
 }
 
 static int usage(void) {
-    fprintf(stderr, "usage: gbaview <rom.gba> [--bios <file>] [--mute] [--autotest <frames> <out.png>]\n");
+    fprintf(stderr, "usage: gbaview <rom> [--bios <file>] [--tv auto|ntsc|pal] [--mute]\n"
+                    "               [--autotest <frames> <out.png>]\n");
     return 3;
 }
 
 int main(int argc, char **argv) {
-    const char *rom_path = NULL, *bios_path = NULL, *auto_png = NULL;
+    const char *rom_path = NULL, *bios_path = NULL, *auto_png = NULL, *tv = "auto";
     long auto_frames = 0;
     bool mute = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--bios") && i + 1 < argc) bios_path = argv[++i];
+        else if (!strcmp(argv[i], "--tv") && i + 1 < argc) tv = argv[++i];
         else if (!strcmp(argv[i], "--mute")) mute = true;
         else if (!strcmp(argv[i], "--autotest") && i + 2 < argc) {
             auto_frames = strtol(argv[++i], NULL, 0);
@@ -311,7 +314,7 @@ int main(int argc, char **argv) {
         } else if (argv[i][0] != '-' && !rom_path) rom_path = argv[i];
         else return usage();
     }
-    if (!rom_path) return usage();
+    if (!rom_path || (strcmp(tv, "auto") && strcmp(tv, "ntsc") && strcmp(tv, "pal"))) return usage();
 
     size_t rom_size;
     uint8_t *rom = read_file(rom_path, &rom_size);
@@ -321,10 +324,18 @@ int main(int argc, char **argv) {
     }
     machine = machine_create(machine_detect(rom, rom_size, rom_path));
     if (!machine) {
-        fprintf(stderr, "%s: not a Game Boy, Game Boy Color or Game Boy Advance ROM\n", rom_path);
+        fprintf(stderr, "%s: not a Game Boy, Game Boy Color, Game Boy Advance or NES ROM\n", rom_path);
         return 1;
     }
     gba = machine_gba(machine);
+    if (machine_nes(machine)) {
+        const char *file = rom_path; /* the name's region tags, not its folders' */
+        for (const char *c = rom_path; *c; c++)
+            if (*c == '/' || *c == '\\') file = c + 1;
+        nes_set_timing(machine_nes(machine), !strcmp(tv, "pal")    ? NES_PAL
+                                             : !strcmp(tv, "ntsc") ? NES_NTSC
+                                                                   : nes_timing_auto(rom, rom_size, file));
+    }
     width = machine_width(machine);
     height = machine_height(machine);
     if (bios_path) {
@@ -366,7 +377,7 @@ int main(int argc, char **argv) {
     bool sound = !mute && audio_open();
     if (!mute && !sound) fprintf(stderr, "no audio device: running muted\n");
     timeBeginPeriod(1); /* 1 ms Sleep resolution */
-    const double frame_time = 1.0 / GBA_FPS;
+    const double frame_time = 1.0 / machine_fps(machine);
     double start = seconds_now(), next = start;
     long frames = 0;
     bool running = true;

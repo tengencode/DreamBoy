@@ -19,15 +19,9 @@ enum { SPR_BEHIND = 0x20, SPR_ZERO = 0x40 }; /* spr_line's flags beside the pale
 /* --- The address space ------------------------------------------------------------------------------------------ */
 
 static uint32_t nametable_at(const nes_t *n, uint16_t addr) {
-    uint32_t table = addr >> 10 & 3, page;
-    switch (n->mirroring) {
-    case MIRROR_H: page = table >> 1; break;
-    case MIRROR_V: page = table & 1; break;
-    case MIRROR_SINGLE0: page = 0; break;
-    case MIRROR_SINGLE1: page = 1; break;
-    default: page = table; break; /* four-screen: the cartridge's own 2 KiB as tables 2 and 3 */
-    }
-    return page << 10 | (addr & 0x3FF);
+    /* by mirror_t: H, V, one screen low / high, four-screen (the cartridge's own 2 KiB as tables 2 and 3) */
+    static const uint8_t pages[5][4] = {{0, 0, 1, 1}, {0, 1, 0, 1}, {0, 0, 0, 0}, {1, 1, 1, 1}, {0, 1, 2, 3}};
+    return (uint32_t)pages[n->mirroring][addr >> 10 & 3] << 10 | (addr & 0x3FF);
 }
 
 static unsigned palette_at(uint16_t addr) {
@@ -223,17 +217,16 @@ static uint8_t fetch(const nes_t *n) {
 /* One dot of the 8-dot fetch pipeline (dots 1-256, and the next line's first two tiles at 321-336): the name, the
  * attribute, the low and the high pattern byte, two dots each. The shift registers move one bit a dot and take the
  * fetched tile into their low byte at dots 9, 17 ... 257, 329 and 337. */
-static void bg_fetch(nes_t *n) {
+static inline __attribute__((always_inline)) void bg_fetch(nes_t *n, unsigned d) { /* d: 1-257 or 321-337 */
     nes_ppu_t *p = &n->ppu;
-    unsigned d = p->dot;
-    if ((d >= 2 && d <= 257) || (d >= 322 && d <= 337)) {
+    if (d != 1 && d != 321) {
         p->bg_lo <<= 1, p->bg_hi <<= 1, p->at_lo <<= 1, p->at_hi <<= 1;
         if ((d & 7) == 1) {
             p->bg_lo |= p->pt_lo, p->bg_hi |= p->pt_hi;
             p->at_lo |= p->at & 1 ? 0xFF : 0, p->at_hi |= p->at & 2 ? 0xFF : 0;
         }
+        if (d == 257 || d == 337) return;
     }
-    if (!((d >= 1 && d <= 256) || (d >= 321 && d <= 336))) return;
     uint16_t v = p->v;
     switch (d & 7) {
     case 1: addr_out(n, (uint16_t)(0x2000 | (v & 0x0FFF))); break;
@@ -358,7 +351,7 @@ static void sprite_fetch(nes_t *n) {
 }
 
 /* The pixel of dot x + 1 on a visible line. Rendering off: the backdrop, or the palette entry v points at. */
-static void draw(nes_t *n, unsigned x) {
+static inline __attribute__((always_inline)) void draw(nes_t *n, unsigned x) {
     nes_ppu_t *p = &n->ppu;
     unsigned colour;
     if (!rendering(n)) {
@@ -380,36 +373,59 @@ static void draw(nes_t *n, unsigned x) {
 
 /* --- Dots ------------------------------------------------------------------------------------------------------- */
 
+/* Dot d of a line that fetches (a visible one, or the pre-render line) with rendering on. */
+static void fetch_dot(nes_t *n, unsigned d, bool visible) {
+    nes_ppu_t *p = &n->ppu;
+    if (d == 0 || d >= 338) return;
+    if (d <= 256) {
+        bg_fetch(n, d);
+        if (visible) {
+            draw(n, d - 1u);
+            sprite_eval(n);
+        }
+        if (!(d & 7)) step_x(p);
+        if (d == 256) step_y(p);
+    } else if (d <= 320) {
+        if (d == 257) {
+            bg_fetch(n, d);
+            memset(p->spr_line, 0, sizeof p->spr_line);
+        }
+        sprite_fetch(n);
+        if (d == 257) p->v = (uint16_t)((p->v & ~0x041F) | (p->t & 0x041F));
+        if (!visible && d >= 280 && d <= 304) p->v = (uint16_t)((p->v & ~0x7BE0) | (p->t & 0x7BE0));
+    } else {
+        bg_fetch(n, d);
+        if (d == 328 || d == 336) step_x(p);
+    }
+}
+
 void nes_ppu_dot(nes_t *n) {
     nes_ppu_t *p = &n->ppu;
-    uint16_t pre = (uint16_t)(nes_regions[n->run_timing].lines - 1);
-    if (fetching(n)) bg_fetch(n);
-    if (p->line < 240 && p->dot >= 1 && p->dot <= 256) draw(n, p->dot - 1u);
-    if (p->dot == 257 && (p->line < 240 || p->line == pre)) memset(p->spr_line, 0, sizeof p->spr_line);
-    if (fetching(n)) {
-        unsigned d = p->dot;
-        if (p->line < 240 && d >= 1 && d <= 256) sprite_eval(n);
-        if (d >= 257 && d <= 320) sprite_fetch(n);
-        if (((d >= 1 && d <= 256) || (d >= 321 && d <= 336)) && !(d & 7)) step_x(p);
-        if (d == 256) step_y(p);
-        if (d == 257) p->v = (uint16_t)((p->v & ~0x041F) | (p->t & 0x041F));
-        if (p->line == pre && d >= 280 && d <= 304) p->v = (uint16_t)((p->v & ~0x7BE0) | (p->t & 0x7BE0));
+    unsigned d = p->dot, line = p->line, pre = nes_regions[n->run_timing].lines - 1u;
+    if (line < 240 || line == pre) {
+        if (rendering(n)) {
+            fetch_dot(n, d, line < 240);
+        } else {
+            if (line < 240 && d >= 1 && d <= 256) draw(n, d - 1u);
+            if (d == 257) memset(p->spr_line, 0, sizeof p->spr_line);
+        }
     }
-    if (p->dot == 1) {
-        if (p->line == 241) {
+    if (d == 1) {
+        if (line == 241) {
             if (!p->no_vbl) p->status |= STATUS_VBL;
             p->no_vbl = false;
             update_nmi(n);
-        } else if (p->line == pre) {
+        } else if (line == pre) {
             p->status = 0; /* VBlank, sprite 0 hit, overflow */
             update_nmi(n);
         }
     }
+    if (++p->dot <= 338) return;
     /* The odd frame's pre-render line ends one dot early with rendering on (NTSC only), as it was while dot 338
      * ran: a $2001 write after that is too late (ppu_vbl_nmi's 10-even_odd_timing). */
-    if (p->line == pre && p->dot == 338) p->skip = p->odd && rendering(n) && n->run_timing == NES_NTSC;
-    bool skip = p->line == pre && p->dot == 339 && p->skip;
-    if (++p->dot <= 340 && !skip) return;
+    if (d == 338 && line == pre) p->skip = p->odd && rendering(n) && n->run_timing == NES_NTSC;
+    bool skip = line == pre && d == 339 && p->skip;
+    if (p->dot <= 340 && !skip) return;
     p->dot = 0;
     if (++p->line == 240) {
         p->frames++;

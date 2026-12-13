@@ -609,19 +609,22 @@ numbers 19b's `Console.cheatTypes` uses), `nes_ra_peek`.
 **Files:** modify `tools/viewer/main.c`, `tools/bench/main.c`, `tests/bench/scenes.txt`, `tools/dev.sh` (help text:
 `.nes`, `--tv`).
 
-- [ ] **Step 1:** `gbaview` opens an NES ROM through `machine_*` (window sized to 256×224 × scale; the TV system auto
+- [x] **Step 1:** `gbaview` opens an NES ROM through `machine_*` (window sized to 256×224 × scale; the TV system auto
   from the file name, `--tv ntsc|pal` to force it); the no-sound timer uses `machine_fps` (not `GBA_FPS`); the sound
   path is unchanged (32,768 Hz paces the game). Claude's own check: `bash tools/dev.sh view tests/own_roms/nes_demo.nes`
   shows the picture; a homebrew NES game from Task 15's list plays with sound; the same with `--tv pal` runs at 50 Hz
   (the window's frame counter / the test runner's `--wav` length: frames ÷ 50.0070 seconds).
-- [ ] **Step 2:** `gbabench` runs NES scenes through `machine_*`: the TV system from the ROM name, "× real time" from
+- [x] **Step 2:** `gbabench` runs NES scenes through `machine_*`: the TV system from the ROM name, "× real time" from
   `machine_fps` (drop `GBA_FPS`; GBA and Game Boy numbers unchanged). Add two NES scenes to `tests/bench/scenes.txt`
   (`nes_demo` and one homebrew game from Task 15, fetched by then — else our demo alone until Task 15 adds the second).
 - [ ] **Step 3: The speed stand-in** (spec §5.7): `bash tools/dev.sh bench --runs 3` → every NES scene ≥ 1.5 × the
   slowest GBA scene's frames per second in the same run; GBA scenes within the 97 % floors. Record the numbers in
   PROGRESS.md. A miss: profile with what is already on the PC (ask before installing a profiler) and fix before
   going on.
-- [ ] **Step 4:** Commit `tools: the viewer and the bench play NES games at their own frame rate`.
+  **Not met (2026-12-13):** an exact optimisation pass (every picture and sound hash unchanged) took `nes_demo` from
+  540 to about 760 fps, about 1.0x the slowest GBA scene (game D) instead of 1.5x; the rest of the time is spread
+  over the dot-by-dot picture chip the spec chose. Recorded in `docs/PROGRESS.md` (Next) as a decision for the user.
+- [x] **Step 4:** Commit `tools: the viewer and the bench play NES games at their own frame rate`.
 
 ### Task 15: The game check — homebrew and the user's games; 19a exit
 

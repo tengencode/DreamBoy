@@ -196,6 +196,11 @@ struct nes {
     struct rewind_ring *rewind; /* rewind history (core_common), NULL while off */
     size_t rewind_budget;       /* as last configured: a new ROM changes the state's size */
     int rewind_interval;
+    float apu_mix;              /* nes_apu_mix() as last worked out (apu.c: the mixer only looks again when */
+    bool apu_dirty;             /* something it reads may have changed, or a written length or halt flag lands) */
+    uint16_t apu_fc_next;       /* the frame counter's next step after apu.fc (0: work it out again) */
+    uint32_t apu_quiet;         /* cycles ahead in which only the counters count (no step, timer or change due) */
+    uint32_t apu_lag;           /* quiet cycles not yet taken off the counters (nes_apu_sync) */
     nes_code_t cheats[NES_MAX_CHEATS]; /* the switched-on codes (the frontend's: a new ROM drops them) */
     size_t ncheats;
     void (*debug_hook)(nes_t *n, uint16_t addr, uint8_t v, bool write); /* tests: sees every bus access */
@@ -229,6 +234,8 @@ float nes_apu_mix(const nes_t *n);           /* the mixer's output now, 0-1 */
 float nes_apu_filter(nes_apu_t *a, float x);   /* the output filters, one CPU cycle */
 bool nes_apu_values_ok(const nes_t *n, const nes_apu_t *a); /* a save state's sound chip: safe to run */
 void nes_apu_dmc_fill(nes_t *n, uint8_t v);    /* the DMA's fetch of the sample byte at apu.dmc_addr */
+void nes_apu_changed(nes_t *n);                /* the sound chip was set from outside (a state load): look again */
+void nes_apu_sync(const nes_t *n, nes_apu_t *a); /* a's counters (a: n's sound chip or a copy) as they are now */
 
 nes_err_t nes_cart_load(nes_t *n, const uint8_t *rom, size_t size);
 void nes_cart_free(nes_t *n);

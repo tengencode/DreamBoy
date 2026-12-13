@@ -496,10 +496,14 @@ TEST(nes_audio_samples_per_frame) {
 
 TEST(nes_apu_power_on) {
     nes_t *n = boot();
+    nes_apu_sync(n, &n->apu); /* (quiet cycles count the frame counter later) */
+    n->apu_lag = 0;
     CHECK_EQ(n->apu.fc, n->cycles); /* the frame counter started as the reset sequence began */
     CHECK_EQ(n->apu.fc_delay, 0);
     CHECK_EQ(n->apu.ch[3].lfsr != 0, 1);
     nes_debug_press_reset(n);
+    nes_apu_sync(n, &n->apu);
+    n->apu_lag = 0;
     CHECK_EQ(n->apu.fc, 7);    /* again with the reset button's sequence */
     CHECK_EQ(n->cpu.irq & NES_IRQ_FRAME, 0);
     nes_destroy(n);

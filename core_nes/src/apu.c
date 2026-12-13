@@ -61,6 +61,28 @@ void nes_apu_reset(nes_t *n, bool power) {
     a->fc = 0;
     a->fc_delay = 0;
     nes_cpu_set_irq(n, NES_IRQ_FRAME, 0);
+    nes_apu_changed(n);
+}
+
+void nes_apu_changed(nes_t *n) {
+    n->apu_dirty = true;
+    n->apu_fc_next = 0;
+    n->apu_quiet = n->apu_lag = 0; /* (the counters were just set: nothing to take off) */
+}
+
+/* Quiet cycles (nes_apu_cycle) only count: the timers down, the frame counter up. They are taken off in one go
+ * before anything else looks at those counters. */
+void nes_apu_sync(const nes_t *n, nes_apu_t *a) {
+    uint32_t k = n->apu_lag;
+    if (!k) return;
+    for (int i = 0; i < 4; i++) a->ch[i].timer = (uint16_t)(a->ch[i].timer - k);
+    a->dmc_timer = (uint16_t)(a->dmc_timer - k);
+    a->fc = (uint16_t)(a->fc + k);
+}
+
+static void sync(nes_t *n) {
+    nes_apu_sync(n, &n->apu);
+    n->apu_quiet = n->apu_lag = 0;
 }
 
 /* --- The channels ---------------------------------------------------------------------------------------------- */
@@ -89,13 +111,14 @@ float nes_apu_mix(const nes_t *n) {
     return n->mix_pulse[p] + n->mix_tnd[3 * nes_apu_level(n, 2) + 2 * nes_apu_level(n, 3) + n->apu.dmc_level];
 }
 
-static void timers(nes_apu_t *a, nes_timing_t t) {
+static void timers(nes_t *n, nes_apu_t *a, nes_timing_t t) {
     for (int i = 0; i < 4; i++) {
         nes_apu_ch_t *c = &a->ch[i];
         if (c->timer) {
             c->timer--;
             continue;
         }
+        n->apu_dirty = true;
         if (i == 2) { /* the triangle: t + 1 cycles; ultrasonic periods keep running, as the chip does */
             c->timer = c->period;
             if (c->len && c->lin) c->step = (c->step + 1) & 31;
@@ -111,6 +134,7 @@ static void timers(nes_apu_t *a, nes_timing_t t) {
 }
 
 void nes_apu_quarter(nes_t *n) {
+    n->apu_dirty = true;
     for (int i = 0; i < 4; i++) {
         nes_apu_ch_t *c = &n->apu.ch[i];
         if (i == 2) {
@@ -134,6 +158,7 @@ void nes_apu_quarter(nes_t *n) {
 void nes_apu_half(nes_t *n) {
     nes_apu_t *a = &n->apu;
     a->half_now = true;
+    n->apu_dirty = true;
     for (int i = 0; i < 4; i++) {
         nes_apu_ch_t *c = &a->ch[i];
         c->len_pre = c->len;
@@ -184,6 +209,7 @@ static void dmc_clock(nes_t *n) {
         return;
     }
     a->dmc_timer = (uint16_t)(dmc_rates[n->run_timing][a->dmc[0] & 15] - 1);
+    n->apu_dirty = true;
     if (!a->dmc_silent) {
         if (a->dmc_shift & 1) {
             if (a->dmc_level <= 125) a->dmc_level += 2;
@@ -206,8 +232,9 @@ static void dmc_clock(nes_t *n) {
 static void frame_counter(nes_t *n) {
     nes_apu_t *a = &n->apu;
     const uint16_t *s = fc_steps[n->run_timing];
-    bool four = !(a->fc_value & 0x80), irq = false;
     uint32_t t = ++a->fc;
+    if (t < n->apu_fc_next && !a->fc_delay) return; /* (most cycles: no step) */
+    bool four = !(a->fc_value & 0x80), irq = false;
     if (t == s[FC_Q1] || t == s[FC_Q3]) {
         nes_apu_quarter(n);
     } else if (t == s[FC_H1] || t == s[FC_H2_5]) {
@@ -233,6 +260,9 @@ static void frame_counter(nes_t *n) {
             nes_apu_half(n);
         }
     }
+    int i = 0;
+    while (i < 7 && s[i] <= a->fc) i++;
+    n->apu_fc_next = s[i]; /* (the steps are in order; past the last, END5 wraps the count anyway) */
 }
 
 /* --- Output ---------------------------------------------------------------------------------------------------- */
@@ -256,30 +286,60 @@ static void put_sample(nes_apu_t *a, int16_t v) {
     a->count++;
 }
 
+static void busy_cycle(nes_t *n);
+static void sample(nes_apu_t *a, uint32_t hz);
+
+/* (the common case kept small: the rest is out of line, so this one inlines into nes_tick) */
 void nes_apu_cycle(nes_t *n) {
     nes_apu_t *a = &n->apu;
     a->half_now = false;
-    frame_counter(n);
-    /* A halt flag or length written in the cycle before a half-frame clock lands after it, and that clock makes a
-     * non-zero counter ignore the new length (blargg's len_halt_timing / len_reload_timing). */
-    for (int i = 0; i < 4; i++) {
-        nes_apu_ch_t *c = &a->ch[i];
-        c->halt = c->halt_new;
-        if (c->len_new && !(a->half_now && c->len_pre)) c->len = c->len_new;
-        c->len_new = 0;
+    if (n->apu_quiet) {
+        n->apu_quiet--;
+        n->apu_lag++;
+    } else {
+        busy_cycle(n);
     }
-    timers(a, n->run_timing);
-    dmc_clock(n);
-    a->box += nes_apu_filter(a, nes_apu_mix(n));
+    a->box += nes_apu_filter(a, n->apu_mix);
     a->box_n++;
     a->box_acc += NES_AUDIO_RATE;
     uint32_t hz = nes_regions[n->run_timing].cpu_hz;
-    if (a->box_acc < hz) return;
+    if (a->box_acc >= hz) sample(a, hz);
+}
+
+__attribute__((noinline)) static void sample(nes_apu_t *a, uint32_t hz) {
     a->box_acc -= hz;
     float v = a->box / (float)a->box_n * 32767.0f;
     put_sample(a, (int16_t)lrintf(v > 32767 ? 32767 : v < -32768 ? -32768 : v));
     a->box = 0;
     a->box_n = 0;
+}
+
+/* A cycle in which something may happen; afterwards, how many cycles nothing will (only the counters count). */
+__attribute__((noinline)) static void busy_cycle(nes_t *n) {
+    nes_apu_t *a = &n->apu;
+    sync(n);
+    frame_counter(n);
+    /* A halt flag or length written in the cycle before a half-frame clock lands after it, and that clock makes a
+     * non-zero counter ignore the new length (blargg's len_halt_timing / len_reload_timing). */
+    if (n->apu_dirty) {
+        for (int i = 0; i < 4; i++) {
+            nes_apu_ch_t *c = &a->ch[i];
+            c->halt = c->halt_new;
+            if (c->len_new && !(a->half_now && c->len_pre)) c->len = c->len_new;
+            c->len_new = 0;
+        }
+    }
+    timers(n, a, n->run_timing);
+    dmc_clock(n);
+    if (n->apu_dirty) {
+        n->apu_mix = nes_apu_mix(n);
+        n->apu_dirty = false;
+    }
+    if (a->fc_delay) return;
+    uint32_t quiet = (uint32_t)(n->apu_fc_next - a->fc - 1u); /* a timer at t runs out in the cycle after t more */
+    for (int i = 0; i < 4; i++)
+        if (a->ch[i].timer < quiet) quiet = a->ch[i].timer;
+    n->apu_quiet = a->dmc_timer < quiet ? a->dmc_timer : quiet;
 }
 
 /* A save state's sound chip (its bools already checked by state.c): every value that indexes a table, shifts, or
@@ -319,6 +379,7 @@ size_t nes_audio_read(nes_t *n, int16_t *out, size_t max_frames) {
 /* --- Registers ------------------------------------------------------------------------------------------------- */
 
 uint8_t nes_apu_read(nes_t *n) {
+    sync(n);
     uint8_t v = n->open_bus & 0x20;
     for (int i = 0; i < 4; i++)
         if (n->apu.ch[i].len) v |= (uint8_t)(1 << i);
@@ -332,6 +393,8 @@ uint8_t nes_apu_read(nes_t *n) {
 
 void nes_apu_write(nes_t *n, uint16_t addr, uint8_t v) {
     nes_apu_t *a = &n->apu;
+    sync(n);
+    n->apu_dirty = true; /* (a length or halt flag written lands in the next cycle) */
     if (addr >= 0x4010 && addr <= 0x4013) {
         a->dmc[addr & 3] = v;
         if (addr == 0x4010 && !(v & 0x80)) nes_cpu_set_irq(n, NES_IRQ_DMC, 0);

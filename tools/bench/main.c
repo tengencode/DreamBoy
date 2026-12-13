@@ -7,17 +7,20 @@
  *   name | rom file | save file or - | keys | warm-up frames | timed frames | picture hash | sound hash
  * keys: the testrunner's --keys syntax ("10:DOWN,12:-,14:A+B"), or - for none; CW / CCW also turn a rotation
  * sensor clockwise / counter-clockwise while held. The ROM and save are read from
- * --roms (default: the current folder); a ROM name starting with tonc/ is read from tests/roms/ instead when
- * --roms holds no such file. The save is only read, never written. The clock of every cartridge is fixed
- * (2026-01-01 12:00 UTC), so runs are identical.
- * Per scene it prints the timed part's best frames per second of --runs runs (default 3), as × real time,
+ * --roms (default: the current folder); a ROM name starting with tonc/ or homebrew/ is read from tests/roms/, one
+ * starting with own_roms/ from tests/, when --roms holds no such file. The save is only read, never written. The
+ * clock of every cartridge is fixed (2026-01-01 12:00 UTC), so runs are identical. An NES game runs at the TV
+ * system its NES 2.0 header or its file name's region tags name (else NTSC).
+ * Per scene it prints the timed part's best frames per second of --runs runs (default 3), as × real time (the
+ * console's own frame rate: 59.7275 for GBA and Game Boy, 60.0988 / 50.0070 for NES),
  * and the picture hash after the last frame + the hash of all the sound, with ok / DIFFERENT against the
  * list ("-" in the list: not checked). Every run of a scene must give the same hashes.
  * The warm-up is played once; every timed run starts from a save state of its end, in a new machine.
  * --check: exit 1 when any hash is DIFFERENT (or runs disagree). --shot (with --only): a PNG of that frame.
  * --cpu n (Linux/Android): the warm-up on any core, the timed runs on core n only.
- * --profile <file> (Linux/Android): samples of where the timed runs spend their time (code addresses in this
- * program's file, one per line; tools/dev.sh phone-profile looks them up).
+ * --profile <file> (Linux/Android, 64-bit Windows): samples of where the timed runs spend their time (code addresses
+ * in this program's file, one per line; tools/dev.sh phone-profile looks them up; on the PC run
+ * tools/bench/profile_report.py with llvm-symbolizer on a build with -g).
  * --ra n (milestones 14-15): n made-up RetroAchievements (2 conditions each, never met) and n/10 made-up leaderboards
  *   (never started) checked after every frame, as the app does.
  * Exit codes: 0 done, 1 a hash differs, 3 usage/load error.
@@ -36,6 +39,7 @@
 #include "gba.h"
 #include "machine.h"
 #include "key_script.h"
+#include "nes.h"
 #include "png.h"
 #include "ra.h"
 #include "ra_fake.h"
@@ -64,7 +68,6 @@ static double now_seconds(void) {
 }
 #endif
 
-#define GBA_FPS 59.7275
 #define CLOCK_SECONDS 1767268800LL /* 2026-01-01 12:00 UTC */
 #define MAX_SHOTS 16
 
@@ -151,8 +154,9 @@ static uint8_t *read_game_file(const char *roms, const char *name, size_t *size)
     char path[1024];
     snprintf(path, sizeof path, "%s/%s", roms, name);
     uint8_t *data = read_file(path, size);
-    if (!data && (!strncmp(name, "tonc/", 5) || !strncmp(name, "homebrew/", 9))) { /* public test files */
-        snprintf(path, sizeof path, "tests/roms/%s", name);
+    bool own = !strncmp(name, "own_roms/", 9);
+    if (!data && (own || !strncmp(name, "tonc/", 5) || !strncmp(name, "homebrew/", 9))) { /* public test files */
+        snprintf(path, sizeof path, own ? "tests/%s" : "tests/roms/%s", name);
         data = read_file(path, size);
     }
     if (!data) fprintf(stderr, "cannot read %s\n", path);
@@ -219,9 +223,48 @@ static void profile_stop(void) {
     struct itimerval it = {{0, 0}, {0, 0}};
     setitimer(ITIMER_PROF, &it, NULL);
 }
+#elif defined(_WIN32) && defined(__x86_64__)
+/* Windows: a second thread stops the main one every 250 us of wall time and notes where it was. */
+static uintptr_t exe_base;
+static HANDLE main_thread, sampler_thread;
+static volatile LONG sampling;
+
+static DWORD WINAPI sampler(LPVOID arg) {
+    (void)arg;
+    double next = now_seconds();
+    while (sampling) {
+        next += 0.00025;
+        while (now_seconds() < next) YieldProcessor();
+        if (SuspendThread(main_thread) == (DWORD)-1) continue;
+        CONTEXT ctx;
+        ctx.ContextFlags = CONTEXT_CONTROL;
+        if (GetThreadContext(main_thread, &ctx) && sample_count < MAX_SAMPLES)
+            samples[sample_count++] = (uintptr_t)ctx.Rip - exe_base;
+        ResumeThread(main_thread);
+    }
+    return 0;
+}
+
+static bool profile_start(void) {
+    if (!samples && !(samples = malloc(sizeof(uintptr_t) * MAX_SAMPLES))) return false;
+    exe_base = (uintptr_t)GetModuleHandleA(NULL);
+    if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &main_thread, 0, FALSE,
+                         DUPLICATE_SAME_ACCESS))
+        return false;
+    sampling = 1;
+    sampler_thread = CreateThread(NULL, 0, sampler, NULL, 0, NULL);
+    return sampler_thread != NULL;
+}
+
+static void profile_stop(void) {
+    sampling = 0;
+    WaitForSingleObject(sampler_thread, INFINITE);
+    CloseHandle(sampler_thread);
+    CloseHandle(main_thread);
+}
 #else
 static bool profile_start(void) {
-    fprintf(stderr, "--profile works on Linux/Android only\n");
+    fprintf(stderr, "--profile works on Linux/Android and 64-bit Windows only\n");
     return false;
 }
 static void profile_stop(void) {}
@@ -230,6 +273,12 @@ static void profile_stop(void) {}
 /* A new machine with the scene's game, its save and the fixed clock; NULL (printed) when it does not load. */
 static machine_t *new_machine(const scene_t *sc, const uint8_t *rom, size_t rom_size, const uint8_t *save, size_t save_size) {
     machine_t *m = machine_create(machine_detect(rom, rom_size, sc->rom));
+    if (m && machine_nes(m)) {
+        const char *file = sc->rom; /* the name's region tags, not its folders' */
+        for (const char *c = sc->rom; *c; c++)
+            if (*c == '/' || *c == '\\') file = c + 1;
+        nes_set_timing(machine_nes(m), nes_timing_auto(rom, rom_size, file));
+    }
     if (!m || machine_load_rom(m, rom, rom_size) != MACHINE_OK) {
         fprintf(stderr, "%s: cannot load %s\n", sc->name, sc->rom);
         machine_destroy(m);
@@ -322,7 +371,7 @@ static bool bench_ra_start(int n) {
 static void play(machine_t *m, const scene_t *sc, long from, long to, uint64_t *sound, const shot_t *shots, int shot_count) {
     int16_t buf[1024 * 2];
     size_t n;
-    gba_t *g = machine_gba(m); /* NULL: a Game Boy game (no rotation sensor; --ra's made-up achievements skip it) */
+    gba_t *g = machine_gba(m); /* NULL: a Game Boy or NES game (no rotation sensor; --ra's achievements skip it) */
     for (long frame = from; frame < to; frame++) {
         uint16_t keys = key_script_at(&sc->keys, frame);
         machine_set_keys(m, keys & 0x3FF);
@@ -409,6 +458,7 @@ int main(int argc, char **argv) {
         if (cpu >= 0) pin_to_cpu(-1);
         machine_t *g = new_machine(sc, rom, rom_size, save, save_size);
         if (!g) return 3;
+        double real_fps = machine_fps(g);
         uint64_t warm_sound = AUDIO_HASH_INIT;
         play(g, sc, 0, sc->warmup, &warm_sound, shots, shot_count);
         size_t state_size = machine_state_size(g);
@@ -448,10 +498,10 @@ int main(int argc, char **argv) {
         free(state);
         double fps = (double)sc->timed / best.seconds;
         printf("%-14s %7.1f fps %6.2fx   picture %016" PRIx64 "%s   sound %016" PRIx64 "%s\n", sc->name, fps,
-               fps / GBA_FPS, first.picture, verdict(sc->picture, first.picture, &bad), first.sound,
+               fps / real_fps, first.picture, verdict(sc->picture, first.picture, &bad), first.sound,
                verdict(sc->sound, first.sound, &bad));
         fflush(stdout);
-        sum_x += fps / GBA_FPS;
+        sum_x += fps / real_fps;
         timed_scenes++;
         free(rom);
         free(save);

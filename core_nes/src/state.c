@@ -162,6 +162,10 @@ size_t nes_state_save(const nes_t *n, void *buf, size_t cap) {
         if (i == C_MISC) {
             misc_t m = {n->cycles, n->dma_pending, n->dma_page, n->open_bus, n->pad_shift, n->pad_strobe, {0}};
             memcpy(p, &m, sizeof m);
+        } else if (i == C_APU) { /* its counters as they are now (nes_apu_sync) */
+            nes_apu_t apu = n->apu;
+            nes_apu_sync(n, &apu);
+            memcpy(p, &apu, sizeof apu);
         } else if (size) {
             memcpy(p, chunk_mem(n, i), size);
         }
@@ -204,6 +208,7 @@ static nes_err_t state_load(nes_t *n, const void *buf, size_t len) {
         }
     }
     nes_mapper_update(n); /* where the banks are is worked out from the registers, never taken from the file */
+    nes_apu_changed(n);
     return NES_OK;
 }
 
