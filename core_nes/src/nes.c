@@ -49,8 +49,8 @@ void nes_run_frame(nes_t *n) {
 }
 
 /* One CPU cycle before its bus access. The CPU looks at the NMI line after the cycle's first dot (that is where
- * ppu_vbl_nmi's NMI timing tests put it) and polls the interrupts from what it saw.
- * shortcut: 3 dots a cycle for both TV systems until Task 11 adds PAL's 16 dots every 5 cycles. */
+ * ppu_vbl_nmi's NMI timing tests put it) and polls the interrupts from what it saw. PAL: 16 dots every 5 cycles, as
+ * 3, 3, 3, 3, 4 (the 4 in every fifth cycle since power-on). */
 void nes_tick(nes_t *n) {
     nes_cpu_t *c = &n->cpu;
     n->cycles++;
@@ -60,6 +60,7 @@ void nes_tick(nes_t *n) {
     c->poll = c->nmi_edge || (c->irq && !(c->p & NES_FLAG_I));
     nes_ppu_dot(n);
     nes_ppu_dot(n);
+    if (n->run_timing == NES_PAL && n->cycles % 5 == 0) nes_ppu_dot(n);
     nes_apu_cycle(n);
 }
 

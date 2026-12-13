@@ -2,7 +2,7 @@
  * counter and its IRQ, the non-linear mixer, the console's output filters, and the box average down to 32,768 Hz.
  * Everything runs once a CPU cycle (nes_apu_cycle from nes_tick); timers count CPU cycles, so a pulse's period is
  * (t + 1) x 2 of them. The sample channel (DMC) asks the CPU for its bytes (nes_apu_dmc_fill; cpu.c's DMA).
- * shortcut: NTSC's noise, DMC rate and frame-counter tables only, until Task 11 adds PAL's. */
+ * The noise and DMC periods and the frame counter's steps have an NTSC and a PAL row (nes_timing_t). */
 #include <math.h>
 #include <string.h>
 
@@ -11,14 +11,25 @@
 static const uint8_t length_table[32] = {10, 254, 20, 2,  40, 4,  80, 6,  160, 8,  60, 10, 14, 12, 26, 14,
                                          12, 16,  24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30};
 static const uint8_t duty_table[4] = {0x80, 0xC0, 0xF0, 0x3F}; /* bit s: the output at sequencer step s */
-static const uint16_t noise_table[16] = {4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068};
-static const uint16_t dmc_rates[16] = {428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54};
+static const uint16_t noise_table[2][16] = {
+    {4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068},
+    {4, 8, 14, 30, 60, 88, 118, 148, 188, 236, 354, 472, 708, 944, 1890, 3778},
+};
+static const uint16_t dmc_rates[2][16] = {
+    {428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54},
+    {398, 354, 316, 298, 276, 236, 210, 198, 176, 148, 132, 118, 98, 78, 66, 50},
+};
 
-/* The frame counter's steps, in CPU cycles after its reset ("APU Frame Counter"). */
 #define TWO_PI 6.283185307179586
 
-enum { FC_Q1 = 7457, FC_H1 = 14913, FC_Q3 = 22371, FC_IRQ = 29828, FC_H2 = 29829, FC_END4 = 29830, FC_H2_5 = 37281,
-       FC_END5 = 37282 };
+/* The frame counter's steps, in CPU cycles after its reset ("APU Frame Counter": twice the APU cycle, + 1 for a
+ * PUT step): quarter, quarter + half, quarter, the 4-step IRQ, quarter + half + IRQ, IRQ + wrap; 5-step quarter +
+ * half, wrap. */
+enum { FC_Q1, FC_H1, FC_Q3, FC_IRQ, FC_H2, FC_END4, FC_H2_5, FC_END5 };
+static const uint16_t fc_steps[2][8] = {
+    {7457, 14913, 22371, 29828, 29829, 29830, 37281, 37282},
+    {8313, 16627, 24939, 33252, 33253, 33254, 41565, 41566},
+};
 
 void nes_apu_init(nes_t *n) {
     n->mix_pulse[0] = n->mix_tnd[0] = 0;
@@ -33,7 +44,7 @@ void nes_apu_reset(nes_t *n, bool power) {
         a->ch[3].lfsr = 1;
         a->dmc_bits = 8;
         a->dmc_silent = true;
-        a->dmc_timer = dmc_rates[0] - 1;
+        a->dmc_timer = dmc_rates[n->run_timing][0] - 1;
         /* first-order filters at the CPU rate: RC / (RC + dt) for the high-passes, dt / (RC + dt) for the low-pass */
         double dt = 1.0 / nes_regions[n->run_timing].cpu_hz, rc90 = 1 / (TWO_PI * 90), rc440 = 1 / (TWO_PI * 440),
                rc14k = 1 / (TWO_PI * 14000);
@@ -78,7 +89,7 @@ float nes_apu_mix(const nes_t *n) {
     return n->mix_pulse[p] + n->mix_tnd[3 * nes_apu_level(n, 2) + 2 * nes_apu_level(n, 3) + n->apu.dmc_level];
 }
 
-static void timers(nes_apu_t *a) {
+static void timers(nes_apu_t *a, nes_timing_t t) {
     for (int i = 0; i < 4; i++) {
         nes_apu_ch_t *c = &a->ch[i];
         if (c->timer) {
@@ -89,7 +100,7 @@ static void timers(nes_apu_t *a) {
             c->timer = c->period;
             if (c->len && c->lin) c->step = (c->step + 1) & 31;
         } else if (i == 3) {
-            c->timer = (uint16_t)(noise_table[c->period] - 1);
+            c->timer = (uint16_t)(noise_table[t][c->period] - 1);
             uint16_t fb = (c->lfsr ^ c->lfsr >> (c->noise_mode ? 6 : 1)) & 1;
             c->lfsr = (uint16_t)(c->lfsr >> 1 | fb << 14);
         } else { /* a pulse: (t + 1) x 2 cycles, the sequencer counting down */
@@ -172,7 +183,7 @@ static void dmc_clock(nes_t *n) {
         a->dmc_timer--;
         return;
     }
-    a->dmc_timer = (uint16_t)(dmc_rates[a->dmc[0] & 15] - 1);
+    a->dmc_timer = (uint16_t)(dmc_rates[n->run_timing][a->dmc[0] & 15] - 1);
     if (!a->dmc_silent) {
         if (a->dmc_shift & 1) {
             if (a->dmc_level <= 125) a->dmc_level += 2;
@@ -194,24 +205,25 @@ static void dmc_clock(nes_t *n) {
 
 static void frame_counter(nes_t *n) {
     nes_apu_t *a = &n->apu;
+    const uint16_t *s = fc_steps[n->run_timing];
     bool four = !(a->fc_value & 0x80), irq = false;
-    switch (++a->fc) {
-    case FC_Q1:
-    case FC_Q3: nes_apu_quarter(n); break;
-    case FC_H1: nes_apu_quarter(n); nes_apu_half(n); break;
-    case FC_IRQ: irq = four; break;
-    case FC_H2:
-        if (four) {
-            nes_apu_quarter(n);
-            nes_apu_half(n);
-            irq = true;
-        }
-        break;
-    case FC_END4:
-        if (four) a->fc = 0, irq = true;
-        break;
-    case FC_H2_5: nes_apu_quarter(n); nes_apu_half(n); break;
-    case FC_END5: a->fc = 0; break;
+    uint32_t t = ++a->fc;
+    if (t == s[FC_Q1] || t == s[FC_Q3]) {
+        nes_apu_quarter(n);
+    } else if (t == s[FC_H1] || t == s[FC_H2_5]) {
+        nes_apu_quarter(n);
+        nes_apu_half(n);
+    } else if (t == s[FC_IRQ]) {
+        irq = four;
+    } else if (t == s[FC_H2] && four) {
+        nes_apu_quarter(n);
+        nes_apu_half(n);
+        irq = true;
+    } else if (t == s[FC_END4] && four) {
+        a->fc = 0;
+        irq = true;
+    } else if (t == s[FC_END5]) {
+        a->fc = 0;
     }
     if (irq && !(a->fc_value & 0x40)) nes_cpu_set_irq(n, NES_IRQ_FRAME, 1);
     if (a->fc_delay && --a->fc_delay == 0) { /* the $4017 write takes effect */
@@ -256,7 +268,7 @@ void nes_apu_cycle(nes_t *n) {
         if (c->len_new && !(a->half_now && c->len_pre)) c->len = c->len_new;
         c->len_new = 0;
     }
-    timers(a);
+    timers(a, n->run_timing);
     dmc_clock(n);
     a->box += nes_apu_filter(a, nes_apu_mix(n));
     a->box_n++;

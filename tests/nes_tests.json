@@ -129,5 +129,17 @@
   {"name": "instr_test_v5_official_only", "rom": "instr_test-v5/official_only.nes", "mode": "memtext", "expect": "All 16 tests passed", "frames": 4000},
   {"name": "instr_misc", "rom": "instr_misc/instr_misc.nes", "mode": "memtext"},
   {"name": "cpu_exec_space_apu", "rom": "cpu_exec_space/test_cpu_exec_space_apu.nes", "mode": "memtext"},
-  {"name": "cpu_exec_space_ppuio", "rom": "cpu_exec_space/test_cpu_exec_space_ppuio.nes", "mode": "memtext"}
+  {"name": "cpu_exec_space_ppuio", "rom": "cpu_exec_space/test_cpu_exec_space_ppuio.nes", "mode": "memtext"},
+  {"name": "pal_apu_01_len_ctr", "rom": "pal_apu_tests/01.len_ctr.nes", "mode": "hash", "frames": 300, "hash": "e41af1a2a519eaf3", "tv": "pal"},
+  {"name": "pal_apu_02_len_table", "rom": "pal_apu_tests/02.len_table.nes", "mode": "hash", "frames": 300, "hash": "a4eb71839154599f", "tv": "pal"},
+  {"name": "pal_apu_03_irq_flag", "rom": "pal_apu_tests/03.irq_flag.nes", "mode": "hash", "frames": 300, "hash": "7c75ffc098cd10b5", "tv": "pal"},
+  {"name": "pal_apu_04_clock_jitter", "rom": "pal_apu_tests/04.clock_jitter.nes", "mode": "hash", "frames": 300, "hash": "1d3e79c060a71d45", "tv": "pal"},
+  {"name": "pal_apu_05_len_timing_mode0", "rom": "pal_apu_tests/05.len_timing_mode0.nes", "mode": "hash", "frames": 300, "hash": "0597aaaff2827081", "tv": "pal"},
+  {"name": "pal_apu_06_len_timing_mode1", "rom": "pal_apu_tests/06.len_timing_mode1.nes", "mode": "hash", "frames": 300, "hash": "5e89b545e6849f07", "tv": "pal"},
+  {"name": "pal_apu_07_irq_flag_timing", "rom": "pal_apu_tests/07.irq_flag_timing.nes", "mode": "hash", "frames": 300, "hash": "21729fa75257ffad", "tv": "pal"},
+  {"name": "pal_apu_08_irq_timing", "rom": "pal_apu_tests/08.irq_timing.nes", "mode": "hash", "frames": 300, "hash": "b498312bdb7f4de1", "tv": "pal"},
+  {"name": "pal_apu_10_len_halt_timing", "rom": "pal_apu_tests/10.len_halt_timing.nes", "mode": "hash", "frames": 300, "hash": "e2f1d352190cb68d", "tv": "pal"},
+  {"name": "pal_apu_11_len_reload_timing", "rom": "pal_apu_tests/11.len_reload_timing.nes", "mode": "hash", "frames": 300, "hash": "8e86ad9c1f6d2113", "tv": "pal"},
+  {"name": "holy_mapperel_M0_P32K_C8K_V_pal", "rom": "holy_mapperel/M0_P32K_C8K_V.nes", "mode": "hash", "frames": 600, "hash": "c37e1d1906fd2f1b", "tv": "pal"},
+  {"name": "holy_mapperel_M4_P128K_pal", "rom": "holy_mapperel/M4_P128K.nes", "mode": "hash", "frames": 600, "hash": "426b8a6cab7a86e1", "tv": "pal"}
 ]}

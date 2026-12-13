@@ -527,17 +527,17 @@ DMC period tables and the PAL frame-counter step cycles from the NESdev wiki's A
 **Interfaces — produces:** a PAL machine from `nes_set_timing(n, NES_PAL)` before the load (NTSC is unchanged by
 this task: every NTSC test and hash stays the same).
 
-- [ ] **Step 1: Failing tests:** `nes_pal_frame_cycles` (over 60 frames 60 × 33,247.5 ± 8 cycles, 60 × 106,392 dots,
+- [x] **Step 1: Failing tests:** `nes_pal_frame_cycles` (over 60 frames 60 × 33,247.5 ± 8 cycles, 60 × 106,392 dots,
   `nes_fps` 50.0070), `nes_pal_vblank_lines` (flag set at line 241 dot 1, cleared at line 311 dot 1),
   `nes_pal_no_odd_skip`, `nes_pal_noise_dmc_tables` (each period against the page's PAL column),
   `nes_pal_frame_counter` (the PAL step cycles), `nes_pal_samples_per_frame` (600 frames → 600 × 32768 / 50.0070
   ± 2), `nes_ntsc_unchanged` (a scene's frame and audio hashes equal those recorded before this task).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests (`"tv": "pal"` in `nes_tests.json`; testrunner `--tv pal`):** the PAL builds that exist —
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests (`"tv": "pal"` in `nes_tests.json`; testrunner `--tv pal`):** the PAL builds that exist —
   blargg's `pal_apu_tests` (all; their readme says how they report: memtext or by eye then hash) and any PAL
   `ppu_vbl_nmi` / `cpu_interrupts` build the collection has. List each in PROGRESS.md with its result. Also Holy
   Mapperel's first ROM run under PAL (it should still pass: it is timing-independent).
-- [ ] **Step 6:** Commit `nes: European (PAL) timing`.
+- [x] **Step 6:** Commit `nes: European (PAL) timing`.
 
 ### Task 12: The save file, save states and rewind; our own test ROM
 
