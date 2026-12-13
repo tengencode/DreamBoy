@@ -148,14 +148,15 @@ JNIEXPORT jobjectArray JNICALL JNI_FN(raUser)(JNIEnv *env, jobject self) {
     return out;
 }
 
-/* Identifies the game (the ROM's bytes, as given to loadRom) and starts loading its achievements. */
-JNIEXPORT void JNICALL JNI_FN(raLoadGame)(JNIEnv *env, jobject self, jobject rom) {
+/* Identifies the game (the ROM's bytes, as given to loadRom; console = NativeBridge.CONSOLE_*, which picks the hash
+ * rule) and starts loading its achievements. */
+JNIEXPORT void JNICALL JNI_FN(raLoadGame)(JNIEnv *env, jobject self, jobject rom, jint console) {
     (void)self;
     const uint8_t *data = (*env)->GetDirectBufferAddress(env, rom);
     jlong size = (*env)->GetDirectBufferCapacity(env, rom);
     if (!jni_ra() || !data || size <= 0) return;
     char hash[33];
-    ra_md5_hex(data, (size_t)size, hash);
+    ra_game_hash(data, (size_t)size, console, hash);
     ra_load_game(jni_ra(), hash);
 }
 

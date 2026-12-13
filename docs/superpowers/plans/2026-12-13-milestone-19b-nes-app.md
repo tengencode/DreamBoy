@@ -334,7 +334,7 @@ it, `Achievements.kt` (`Native.loadGame(rom: ByteBuffer, console: Int)`, `Achiev
 `tools/bench/main.c` (`--ra` also feeds Game Boy and NES scenes, through `ra_memory_t.peek` — today it skips them);
 tests `tests/unit/test_ra.c`, `AchievementsTest.kt` (the fake native), on-device `AchievementsDeviceTest.kt`.
 
-- [ ] **Step 1: Failing tests.** `test_ra.c`: `ra_nes_hash_skips_the_header` (a made-up 16-byte `NES\x1A` header +
+- [x] **Step 1: Failing tests.** `test_ra.c`: `ra_nes_hash_skips_the_header` (a made-up 16-byte `NES\x1A` header +
   64 bytes → the MD5 of the 64; with a 512-byte trainer bit set the trainer is hashed with the rest — the
   `rc_hash_nes` rule), `ra_nes_hash_of_a_headerless_file_is_the_whole` (no magic → MD5 of all; exactly 16 bytes with
   the magic → MD5 of all), `ra_other_consoles_hash_the_whole_file` (GBA / Game Boy unchanged),
@@ -343,12 +343,12 @@ tests `tests/unit/test_ra.c`, `AchievementsTest.kt` (the fake native), on-device
   the native fake. On-device `AchievementsDeviceTest`: `anNesGameLoadsASetAndUnlocks` (pretend server, the NES demo:
   a set loads; an unlock pop-up comes within the pretend set's 40 s), `hardcoreLimitsApplyToNesGames` (Hardcore on and
   a set loaded: state loading, rewind and cheats refused, as for GBA).
-- [ ] **Step 2:** `bash tools/dev.sh unit ra_`, `jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `bash tools/dev.sh unit`, `jvmtest`, `androidtest` pass. `bash tools/dev.sh bench --runs 3 --ra 300`
+- [x] **Step 2:** `bash tools/dev.sh unit ra_`, `jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `bash tools/dev.sh unit`, `jvmtest`, `androidtest` pass. `bash tools/dev.sh bench --runs 3 --ra 300`
   in the background: the NES scenes stay above 1.5× the slowest GBA scene of the same run (spec §5.7's stand-in) and
   the GBA scenes above their 97 % floors.
-- [ ] **Step 5:** Commit `RetroAchievements for NES games`.
+- [x] **Step 5:** Commit `RetroAchievements for NES games`.
 
 ### Task 7: Delta skins for NES games
 

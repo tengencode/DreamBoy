@@ -887,3 +887,96 @@ TEST(ra_a_game_boy_game_unlocks_from_its_own_memory) {
         gb_destroy(g);
     }
 }
+
+/* ---- an NES game (19b): rcheevos' NES hash and the core's own view ---- */
+
+#include "nes.h"
+
+nes_t *nestu_boot(const uint8_t *code, size_t n); /* nestestutil.h (its internals clash with the Game Boy's here) */
+
+/* A made-up NES file: the 16-byte header (with or without the trainer bit) and then `body` bytes of 0, 1, 2, … */
+static uint8_t *nes_file(size_t body, bool trainer, size_t *size) {
+    *size = 16 + body;
+    uint8_t *f = calloc(1, *size);
+    memcpy(f, "NES\x1A", 4);
+    f[4] = 1;
+    f[6] = trainer ? 0x04 : 0x00;
+    for (size_t i = 0; i < body; i++) f[16 + i] = (uint8_t)i;
+    return f;
+}
+
+TEST(ra_nes_hash_skips_the_header) {
+    size_t size;
+    uint8_t *f = nes_file(64, false, &size);
+    char want[33], got[33];
+    ra_md5_hex(f + 16, 64, want);
+    ra_game_hash(f, size, RA_CONSOLE_NES, got);
+    CHECK(strcmp(got, want) == 0);
+    free(f);
+    f = nes_file(512 + 64, true, &size); /* a trainer is hashed with the rest (rc_hash_nes skips 16 bytes only) */
+    ra_md5_hex(f + 16, 512 + 64, want);
+    ra_game_hash(f, size, RA_CONSOLE_NES, got);
+    CHECK(strcmp(got, want) == 0);
+    free(f);
+}
+
+TEST(ra_nes_hash_of_a_headerless_file_is_the_whole) {
+    uint8_t bare[64];
+    for (int i = 0; i < 64; i++) bare[i] = (uint8_t)(i * 3);
+    char want[33], got[33];
+    ra_md5_hex(bare, sizeof bare, want);
+    ra_game_hash(bare, sizeof bare, RA_CONSOLE_NES, got);
+    CHECK(strcmp(got, want) == 0);
+    uint8_t tiny[16] = {'N', 'E', 'S', 0x1A}; /* exactly 16 bytes with the magic: the whole file */
+    ra_md5_hex(tiny, sizeof tiny, want);
+    ra_game_hash(tiny, sizeof tiny, RA_CONSOLE_NES, got);
+    CHECK(strcmp(got, want) == 0);
+}
+
+TEST(ra_other_consoles_hash_the_whole_file) {
+    size_t size;
+    uint8_t *f = nes_file(64, false, &size); /* even bytes that start like an NES file */
+    char want[33], got[33];
+    ra_md5_hex(f, size, want);
+    for (int console = 0; console <= 2; console++) { /* GBA, Game Boy, Game Boy Color */
+        ra_game_hash(f, size, console, got);
+        CHECK(strcmp(got, want) == 0);
+    }
+    free(f);
+}
+
+static uint32_t nes_view(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
+    return nes_ra_peek(ctx, address, buffer, count);
+}
+
+TEST(ra_nes_set_unlocks_from_work_ram) {
+    static const char NES_SET[] = "[" ACH(3001, "Lives", "RAM byte $0010 is 9", 5, "0xH0010=9") "]";
+    static const uint8_t SPIN[] = {0x4C, 0x00, 0x80}; /* JMP $8000 */
+    ra_fake_t f = {0};
+    f.hash = HASH;
+    f.achievements = NES_SET;
+    f.console = 7;
+    nes_t *n = nestu_boot(SPIN, sizeof SPIN);
+    ra_memory_t m = {.peek = nes_view, .ctx = n};
+    ra_t *ra = new_ra();
+    ra_login_password(ra, "Tester", "secret");
+    ra_fake_serve(&f, ra);
+    ra_load_game(ra, HASH);
+    ra_fake_serve(&f, ra);
+    ra_idle(ra, &m);
+    CHECK_EQ(ra_game_status(ra, NULL), RA_OK);
+    ra_do_frame(ra, &m);
+    ra_do_frame(ra, &m);
+    drain(ra);
+    ra_event_t list[8];
+    CHECK_EQ(take_all(ra, list, 8), 0);
+    const char *code = "0010:09"; /* a raw cheat writes the byte at the frame's end */
+    const nes_cheat_type_t raw = NES_CHEAT_RAW;
+    CHECK_EQ(nes_cheats_set(n, &code, &raw, 1), NES_OK);
+    nes_run_frame(n);
+    ra_do_frame(ra, &m);
+    int count = take_all(ra, list, 8);
+    CHECK(find(list, count, RA_EVENT_UNLOCKED, 3001) != NULL);
+    ra_destroy(ra);
+    nes_destroy(n);
+}

@@ -36,6 +36,7 @@
 
 #include "file_util.h"
 #include "frame_hash.h"
+#include "gb.h"
 #include "gba.h"
 #include "machine.h"
 #include "key_script.h"
@@ -367,11 +368,21 @@ static bool bench_ra_start(int n) {
     return true;
 }
 
+/* --ra on a Game Boy or NES scene: the core's own view (gb_ra_peek / nes_ra_peek), and zeros where that console has
+ * nothing at a made-up GBA address — so every made-up achievement stays armed and costs what it costs on a GBA scene. */
+static uint32_t bench_peek(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
+    machine_t *m = ctx;
+    uint32_t got = machine_nes(m) ? nes_ra_peek(machine_nes(m), address, buffer, count)
+                                  : gb_ra_peek(machine_gb(m), address, buffer, count);
+    memset(buffer + got, 0, count - got);
+    return count;
+}
+
 /* Frames [from, to) of the scene: its keys, the sound into *sound, the screenshots asked for. */
 static void play(machine_t *m, const scene_t *sc, long from, long to, uint64_t *sound, const shot_t *shots, int shot_count) {
     int16_t buf[1024 * 2];
     size_t n;
-    gba_t *g = machine_gba(m); /* NULL: a Game Boy or NES game (no rotation sensor; --ra's achievements skip it) */
+    gba_t *g = machine_gba(m); /* NULL: a Game Boy or NES game (no rotation sensor; --ra peeks through bench_peek) */
     for (long frame = from; frame < to; frame++) {
         uint16_t keys = key_script_at(&sc->keys, frame);
         machine_set_keys(m, keys & 0x3FF);
@@ -380,6 +391,9 @@ static void play(machine_t *m, const scene_t *sc, long from, long to, uint64_t *
         if (bench_ra && g) {
             ra_memory_t m = {gba_iwram(g), gba_ewram(g), gba_saveram(g), gba_saveram_size(g)};
             ra_do_frame(bench_ra, &m);
+        } else if (bench_ra) {
+            ra_memory_t view = {.peek = bench_peek, .ctx = m};
+            ra_do_frame(bench_ra, &view);
         }
         while ((n = machine_audio_read(m, buf, 1024)) > 0) *sound = audio_hash_update(*sound, buf, n * 2);
         for (int i = 0; i < shot_count; i++)

@@ -24,7 +24,8 @@ class AchievementsTest {
         override fun loginStatus() = login
         override fun loginMessage() = message
         override fun user() = userInfo
-        override fun loadGame(rom: ByteBuffer) { calls += "load"; game = intArrayOf(NativeBridge.RA_BUSY, 0) }
+        var console = -1
+        override fun loadGame(rom: ByteBuffer, console: Int) { calls += "load"; this.console = console; game = intArrayOf(NativeBridge.RA_BUSY, 0) }
         override fun unloadGame() { calls += "unload"; game = intArrayOf(NativeBridge.RA_NOTHING, 0) }
         override fun poll() { calls += "poll" }
         override fun gameStatus() = game
@@ -92,7 +93,7 @@ class AchievementsTest {
         a.update()
         assertEquals(Achievements.SignIn.AGAIN, a.signIn)
         assertNull(account.load())
-        assertFalse(a.loadGame(rom)) // no game is identified until the user signs in again
+        assertFalse(a.loadGame(rom, Console.GBA.native)) // no game is identified until the user signs in again
     }
 
     @Test
@@ -104,7 +105,7 @@ class AchievementsTest {
         a.update()
         assertEquals(Achievements.SignIn.IN, a.signIn)
         assertEquals("Tester" to "TOKEN", account.load())
-        assertTrue(a.loadGame(rom))
+        assertTrue(a.loadGame(rom, Console.GBA.native))
         assertEquals(listOf("token Tester TOKEN", "token Tester TOKEN", "load"), native.calls)
     }
 
@@ -121,7 +122,7 @@ class AchievementsTest {
     @Test
     fun aGameWithASetSaysHowManyAreUnlocked() {
         val a = signedIn()
-        assertTrue(a.loadGame(rom))
+        assertTrue(a.loadGame(rom, Console.GBA.native))
         assertNull(a.gameStep(timedOut = false))
         assertTrue("poll" in native.calls)
         native.game = intArrayOf(NativeBridge.RA_OK, 0)
@@ -132,13 +133,13 @@ class AchievementsTest {
     @Test
     fun anUnknownGameHasNoSetAndAFailedLoadIsOffline() {
         val a = signedIn()
-        a.loadGame(rom)
+        a.loadGame(rom, Console.GBA.native)
         native.game = intArrayOf(NativeBridge.RA_FAILED, Achievements.RC_NO_GAME_LOADED)
         assertEquals(Achievements.Game.NoSet, a.gameStep(timedOut = false))
-        a.loadGame(rom)
+        a.loadGame(rom, Console.GBA.native)
         native.game = intArrayOf(NativeBridge.RA_FAILED, -32)
         assertEquals(Achievements.Game.Offline, a.gameStep(timedOut = false))
-        a.loadGame(rom)
+        a.loadGame(rom, Console.GBA.native)
         native.game = intArrayOf(NativeBridge.RA_OK, 0)
         native.summaryInfo = null // loaded, but no achievements
         assertEquals(Achievements.Game.NoSet, a.gameStep(timedOut = false))
@@ -147,14 +148,23 @@ class AchievementsTest {
     @Test
     fun noAnswerInTimeUnloadsAndSaysOffline() {
         val a = signedIn()
-        a.loadGame(rom)
+        a.loadGame(rom, Console.GBA.native)
         assertEquals(Achievements.Game.Offline, a.gameStep(timedOut = true))
         assertTrue("unload" in native.calls)
     }
 
     @Test
     fun signedOutIdentifiesNothing() {
-        assertFalse(Achievements(native, account).loadGame(rom))
+        assertFalse(Achievements(native, account).loadGame(rom, Console.GBA.native))
         assertFalse("load" in native.calls)
+    }
+
+    @Test
+    fun theConsoleNumberReachesTheNativeSide() { // 19b: it picks the hash rule (an NES file's header is left out)
+        val a = signedIn()
+        assertTrue(a.loadGame(rom, Console.NES.native))
+        assertEquals(NativeBridge.CONSOLE_NES, native.console)
+        assertTrue(a.loadGame(rom, Console.GB.native))
+        assertEquals(NativeBridge.CONSOLE_GB, native.console)
     }
 }

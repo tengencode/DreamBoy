@@ -10,7 +10,7 @@ interface RaNative {
     fun loginStatus(): IntArray // [status, code]
     fun loginMessage(): String
     fun user(): Array<String>? // [name, token]
-    fun loadGame(rom: ByteBuffer)
+    fun loadGame(rom: ByteBuffer, console: Int) // console: NativeBridge.CONSOLE_*, which picks the hash rule
     fun unloadGame()
     fun poll()
     fun gameStatus(): IntArray // [status, code]
@@ -26,7 +26,7 @@ object NativeRa : RaNative {
     override fun loginStatus() = NativeBridge.raLoginStatus()
     override fun loginMessage() = String(NativeBridge.raLoginMessage(), Charsets.UTF_8)
     override fun user() = NativeBridge.raUser()?.map { String(it, Charsets.UTF_8) }?.toTypedArray()
-    override fun loadGame(rom: ByteBuffer) = NativeBridge.raLoadGame(rom)
+    override fun loadGame(rom: ByteBuffer, console: Int) = NativeBridge.raLoadGame(rom, console)
     override fun unloadGame() = NativeBridge.raUnloadGame()
     override fun poll() = NativeBridge.raPoll()
     override fun gameStatus() = NativeBridge.raGameStatus()
@@ -108,8 +108,9 @@ class Achievements(private val native: RaNative, private val account: RaAccount)
         return true
     }
 
-    /** A game was loaded ([rom]): starts identifying it when signed in; false when there is nothing to wait for. */
-    fun loadGame(rom: ByteBuffer): Boolean {
+    /** A game was loaded ([rom], for [console] = NativeBridge.CONSOLE_*): starts identifying it when signed in; false
+     * when there is nothing to wait for. */
+    fun loadGame(rom: ByteBuffer, console: Int): Boolean {
         if (signIn != SignIn.IN && signIn != SignIn.BUSY) return false
         if (signIn == SignIn.IN && native.loginStatus()[0] != NativeBridge.RA_OK) {
             account.load()?.let { (user, token) ->
@@ -118,7 +119,7 @@ class Achievements(private val native: RaNative, private val account: RaAccount)
                 native.loginToken(user, token)
             }
         }
-        native.loadGame(rom)
+        native.loadGame(rom, console)
         return true
     }
 

@@ -195,8 +195,9 @@ object NativeBridge {
     external fun raLoginMessage(): ByteArray
     /** [name, token], or null when signed out. */
     external fun raUser(): Array<ByteArray>?
-    /** The ROM given to [loadRom]: its MD5 identifies the game. */
-    external fun raLoadGame(rom: ByteBuffer)
+    /** The ROM given to [loadRom] and its console (CONSOLE_*): their hash identifies the game (an NES file's MD5 leaves its
+     * 16-byte header out, as rcheevos does). */
+    external fun raLoadGame(rom: ByteBuffer, console: Int)
     external fun raUnloadGame()
     /** While waiting for [raLoadGame]: lets the load finish. */
     external fun raPoll()

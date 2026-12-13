@@ -917,8 +917,9 @@ class MainActivity : ComponentActivity() {
         raBoards = emptyList()
         openBoard = null
         hardcoreOn = false
-        FakeRaServer.console = console.raId // (only the pretend server, in tests and a debug build, reads this)
-        if (ra.loadGame(rom)) waitForAchievements { game -> useAchievements(game); continueOpen(st, resumeAuto) }
+        val running = played.console ?: console // what the core runs it as
+        FakeRaServer.console = running.raId // (only the pretend server, in tests and a debug build, reads this)
+        if (ra.loadGame(rom, running.native)) waitForAchievements { game -> useAchievements(game); continueOpen(st, resumeAuto) }
         else continueOpen(st, resumeAuto)
     }
 
