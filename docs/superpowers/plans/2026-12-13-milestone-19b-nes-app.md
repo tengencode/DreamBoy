@@ -211,7 +211,7 @@ compiler names (for now: the NES branch does what the GBA one does where nothing
 **Interfaces — produces:**
 - `Console.NES(native = 3, frameWidth = 256, frameHeight = 224, hasShoulders = false, mark = "NES")`;
   `raId` 7; `family` `"nes"`; `cheatTypes` = `NES_CHEAT_TYPES = listOf("Auto", "Game Genie", "Raw")`
-  (`nes_cheat_type_t`); `cheatKinds` = "Game Genie or raw codes"; `Console.FAMILIES = listOf("gba", "gb", "nes")`;
+  (`nes_cheat_type_t`); `cheatKinds` = "Game Genie or raw" (the empty list adds "codes"); `Console.FAMILIES = listOf("gba", "gb", "nes")`;
   `Console.ofFamily(family: String): Console` (GBA, GB, NES; unknown → GBA).
 - `Console.of(rom, fileName)`: the `NES\x1A` magic at 0 (size ≥ 16) → NES, checked first, as `machine_detect`;
   `ofName(".nes", any case)` → NES; the name fallback keeps NES as NES.
@@ -310,19 +310,19 @@ NES games by the whole-file id — Task 9 adds the headerless one), `BoxArtHelpe
 `ChtFile.kt` only if a libretro NES `.cht` line does not read; `jni_bridge.c` only if `checkCheat` does not yet use
 the loaded game's console for NES; tests `ConsoleTest`, `ChtFileTest`, `BoxArtHelperTest`, on-device `NesDeviceTest`.
 
-- [ ] **Step 1: Failing tests.** JVM: `BoxArtHelperTest.theNesCheatFolderUrl` (the list and file URLs with the NES
+- [x] **Step 1: Failing tests.** JVM: `BoxArtHelperTest.theNesCheatFolderUrl` (the list and file URLs with the NES
   system name); `ChtFileTest.anNesChtFileMerges` (a made-up `.cht` with a Game Genie cheat `"SXIOPO"`, an 8-letter one
   and a raw one `"0011:05+0012?00:06"`: three cheats added, `readable` asked per code). On-device `NesDeviceTest`:
   `aRawCodeHoldsMemory` (`setCheats(["6000:02"], [2])` — `tests/own_roms/nes_demo_cheat.txt` — then 200 frames:
   `debugSaveRam()!![0] == 2`), `cheatsAreReadAsTheLoadedGamesConsoleReadsThem` (`checkCheat("SXIOPO", 0)` reads as
   Game Genie (1) in the NES demo and is refused in a GBA game; `"6000:02"` reads as raw (2) in the NES demo),
   `cheatsSurviveAStateLoad` (the raw code still holds after a state load).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement. Hardcore switches cheats off as for every console (no new code expected; the
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement. Hardcore switches cheats off as for every console (no new code expected; the
   `AchievementsDeviceTest` hardcore case covers it in Task 6).
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: type a raw code in the NES demo's
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: type a raw code in the NES demo's
   cheat panel; the panel's empty text names "Game Genie or raw codes".
-- [ ] **Step 5:** Commit `app: Game Genie and raw cheats for NES games`.
+- [x] **Step 5:** Commit `app: Game Genie and raw cheats for NES games`.
 
 ### Task 6: RetroAchievements for NES games
 

@@ -245,4 +245,47 @@ class NesDeviceTest {
         assertEquals(KeyMap.A, seen and KeyMap.A)
         assertEquals(0, seen and (KeyMap.L or KeyMap.R))
     }
+
+    /** 19b Task 5: a raw code (tests/own_roms/nes_demo_cheat.txt) holds the demo's seconds counter at $6000. */
+    @Test
+    fun aRawCodeHoldsMemory() {
+        assertEquals(0, NativeBridge.loadRom(demo()))
+        val code = TestRoms.text("own_roms/nes_demo_cheat.txt").trim()
+        assertEquals("6000:02", code)
+        assertEquals(0, NativeBridge.setCheats(arrayOf(code), intArrayOf(2)))
+        runFrames(200) // over three seconds of play: the counter would have gone past 2
+        assertEquals(2.toByte(), NativeBridge.debugSaveRam()!![0])
+    }
+
+    @Test
+    fun cheatsAreReadAsTheLoadedGamesConsoleReadsThem() {
+        assertEquals(0, NativeBridge.loadRom(demo()))
+        assertArrayEquals(intArrayOf(1, 0), NativeBridge.checkCheat("SXIOPO", NativeBridge.CHEAT_AUTO)) // 1 = Game Genie
+        assertArrayEquals(intArrayOf(2, 0), NativeBridge.checkCheat("6000:02", NativeBridge.CHEAT_AUTO)) // 2 = raw
+        assertEquals(1, NativeBridge.checkCheat("02000000:12", NativeBridge.CHEAT_AUTO)[1]) // a GBA code: line 1 is bad
+        assertEquals(0, NativeBridge.loadRom(TestRoms.rom("tonc/m7_demo.gba")))
+        assertEquals(1, NativeBridge.checkCheat("SXIOPO", NativeBridge.CHEAT_AUTO)[1]) // refused in a GBA game
+    }
+
+    @Test
+    fun cheatsSurviveAStateLoad() {
+        assertEquals(0, NativeBridge.loadRom(demo()))
+        val state = File(dir, "cheat.state")
+        assertTrue(NativeBridge.saveState(state.path))
+        assertEquals(0, NativeBridge.setCheats(arrayOf("6000:02"), intArrayOf(2)))
+        runFrames(10)
+        assertEquals(0, NativeBridge.loadState(state.path))
+        runFrames(200)
+        assertEquals(2.toByte(), NativeBridge.debugSaveRam()!![0])
+    }
+
+    /** Runs the paused (or not started) game [n] more frames and pauses it again. */
+    private fun runFrames(n: Int) {
+        NativeBridge.start()
+        NativeBridge.resume()
+        val from = NativeBridge.debugFrameCount()
+        val until = SystemClock.elapsedRealtime() + 10_000
+        while (NativeBridge.debugFrameCount() < from + n && SystemClock.elapsedRealtime() < until) Thread.sleep(5)
+        NativeBridge.pause()
+    }
 }

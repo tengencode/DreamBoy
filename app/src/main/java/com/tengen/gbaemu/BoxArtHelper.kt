@@ -165,8 +165,9 @@ class BoxArtHelper(
 
         /** libretro's name for each console's lists and pictures, and the file each list is kept in (the GBA's as in 1.0). */
         private val SYSTEMS = mapOf(Console.GBA to SYSTEM, Console.GB to "Nintendo%20-%20Game%20Boy",
-            Console.GBC to "Nintendo%20-%20Game%20Boy%20Color")
-        private val NAMES_FILE = mapOf(Console.GBA to "names.tsv", Console.GB to "names-gb.tsv", Console.GBC to "names-gbc.tsv")
+            Console.GBC to "Nintendo%20-%20Game%20Boy%20Color", Console.NES to "Nintendo%20-%20Nintendo%20Entertainment%20System")
+        private val NAMES_FILE = mapOf(Console.GBA to "names.tsv", Console.GB to "names-gb.tsv", Console.GBC to "names-gbc.tsv",
+            Console.NES to "names-nes.tsv")
 
         fun namesUrl(console: Console) =
             "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/${SYSTEMS.getValue(console)}.dat"
@@ -177,7 +178,7 @@ class BoxArtHelper(
 
         /** libretro's cheat files for each console (17c), and the file each list of them is kept in (the GBA's as before). */
         private val CHEAT_FILES = mapOf(Console.GBA to "cheat-files.txt", Console.GB to "cheat-files-gb.txt",
-            Console.GBC to "cheat-files-gbc.txt")
+            Console.GBC to "cheat-files-gbc.txt", Console.NES to "cheat-files-nes.txt")
 
         fun cheatListUrl(console: Console) =
             "https://api.github.com/repos/libretro/libretro-database/contents/cht/${SYSTEMS.getValue(console)}"

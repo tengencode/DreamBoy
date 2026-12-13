@@ -45,7 +45,7 @@ enum class Console(val native: Int, val frameWidth: Int, val frameHeight: Int, v
     val cheatKinds: String get() = when (this) {
         GBA -> "Action Replay, GameShark or CodeBreaker"
         GB, GBC -> "Game Genie or GameShark"
-        NES -> "Game Genie or raw codes"
+        NES -> "Game Genie or raw" // "No cheats yet. Add Game Genie or raw codes."
     }
 
     /** Game Boy and Game Boy Color games share their buttons and layouts: one family; GBA and NES are the others. */

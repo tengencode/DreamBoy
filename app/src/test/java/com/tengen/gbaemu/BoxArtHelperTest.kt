@@ -200,4 +200,18 @@ class BoxArtHelperTest {
         assertEquals("cheat0_desc = \"y\"", helper(dir, net).cheatFile(gbc, Console.GBC))
         assertNull(helper(dir, net).cheatFile(gbc, Console.GB))
     }
+
+    @Test
+    fun theNesCheatFolderUrl() { // 19b: libretro's NES folders
+        val nes = "Nintendo%20-%20Nintendo%20Entertainment%20System"
+        assertEquals("https://api.github.com/repos/libretro/libretro-database/contents/cht/$nes", BoxArtHelper.cheatListUrl(Console.NES))
+        assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/cht/$nes/", BoxArtHelper.cheatUrl(Console.NES))
+        assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/$nes.dat",
+            BoxArtHelper.namesUrl(Console.NES))
+        val dir = tmp()
+        val file = "Sky Quest (USA) (Game Genie).cht"
+        val net = FakeNet(mutableMapOf(BoxArtHelper.cheatListUrl(Console.NES) to Net.Got("""[{"name": "$file", "type": "file"}]""".toByteArray())))
+        assertEquals(listOf("Game Genie" to file), helper(dir, net).cheatFiles("Sky Quest (USA)", Console.NES))
+        assertTrue(File(dir, "cheat-files-nes.txt").isFile) // kept in its own file
+    }
 }

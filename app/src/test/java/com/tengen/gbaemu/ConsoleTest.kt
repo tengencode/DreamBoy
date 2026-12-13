@@ -1,6 +1,7 @@
 package com.tengen.gbaemu
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -129,7 +130,9 @@ class ConsoleTest {
         assertEquals(NativeBridge.CONSOLE_NES, Console.NES.native)
         assertEquals(Console.NES, Console.ofNative(3))
         assertEquals(listOf("Auto", "Game Genie", "Raw"), Console.NES.cheatTypes) // nes_cheat_type_t
-        assertEquals("Game Genie or raw codes", Console.NES.cheatKinds)
+        assertEquals("Game Genie or raw", Console.NES.cheatKinds)
+        // the empty cheat list says "No cheats yet. Add <kinds> codes.": no kind may end in "codes" itself
+        for (c in Console.entries) assertFalse(c.cheatKinds, c.cheatKinds.endsWith("codes"))
     }
 
     @Test

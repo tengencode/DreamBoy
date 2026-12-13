@@ -142,4 +142,16 @@ class ChtFileTest {
         """.trimIndent())
         assertEquals(listOf("Lives" to "00A-17B-C49\n3EA-17B", "Energy" to "01AA23C1 01BB24C1"), found)
     }
+
+    @Test
+    fun anNesChtFileMerges() { // 19b: a made-up libretro-style NES file: 6- and 8-letter Game Genie codes and a raw one
+        val text = "cheats = 3\n\ncheat0_desc = \"Many lives\"\ncheat0_code = \"SXIOPO\"\ncheat0_enable = false\n\n" +
+            "cheat1_desc = \"Jump higher\"\ncheat1_code = \"AAEAULPA\"\ncheat1_enable = false\n\n" +
+            "cheat2_desc = \"Full power\"\ncheat2_code = \"0011:05+0012?00:06\"\ncheat2_enable = false\n"
+        val asked = ArrayList<String>()
+        val m = ChtFile.merge(emptyList(), ChtFile.parse(text)) { asked += it; true }
+        assertEquals(3, m.added)
+        assertEquals(listOf("SXIOPO", "AAEAULPA", "0011:05\n0012?00:06"), asked)
+        assertEquals(listOf("Many lives", "Jump higher", "Full power"), m.cheats.map { it.name })
+    }
 }
