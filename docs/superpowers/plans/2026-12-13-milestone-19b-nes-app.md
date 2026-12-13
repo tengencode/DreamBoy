@@ -434,12 +434,12 @@ free NES, Game Boy, Game Boy Color and Game Boy Advance emulator for Android", t
 `famicom`; §5's post drafts and new "Release notes and a short post for 1.5.0"), `docs/BUILDING.md` if it lists the
 cores; tests `AboutTextTest`, `UiTextTest`, the version / User-Agent tests.
 
-- [ ] **Step 1:** Update the tests that pin the About line and the version; `bash tools/dev.sh jvmtest` — they fail.
-- [ ] **Step 2:** Write the words. The release notes name the supported chips in plain words ("the common cartridge
+- [x] **Step 1:** Update the tests that pin the About line and the version; `bash tools/dev.sh jvmtest` — they fail.
+- [x] **Step 2:** Write the words. The release notes name the supported chips in plain words ("the common cartridge
   types: NROM, MMC1, UxROM, CNROM, MMC3, AxROM and a few homebrew boards"), the 50 Hz / 60 Hz automatic choice and
   where to change it, and that other chips get a message.
-- [ ] **Step 3:** `bash tools/dev.sh jvmtest` passes; `python tools/public_scan.py` clean.
-- [ ] **Step 4:** Commit `1.5.0: the words and the version`.
+- [x] **Step 3:** `bash tools/dev.sh jvmtest` passes; `python tools/public_scan.py` clean.
+- [x] **Step 4:** Commit `1.5.0: the words and the version`.
 
 ### Task 11: Claude's check on the phone emulator, all tests, the reviews
 

@@ -31,7 +31,7 @@ gitignored, and their format is described in `tests/games/games.txt` and `tests/
   BIOS, save states, cheats), plain C11 with ARM64 fast paths in `core/arch/arm64`, each with a plain-C twin it is
   tested against
 - `core_gb/`: the Game Boy and Game Boy Color emulator (in the app since 1.1.0), plain C11
-- `core_nes/`: the NES emulator (milestone 19; on the PC for now, in the app from 1.5.0), plain C11
+- `core_nes/`: the NES emulator (in the app since 1.5.0), plain C11
 - `core_common/`: what the cores share (the rewind history); `machine/`: one set of calls over all the emulators
 - `platform/android/`: OpenGL ES, AAudio, threads and JNI; `platform/ra/`: the RetroAchievements glue
 - `app/`: the Kotlin app

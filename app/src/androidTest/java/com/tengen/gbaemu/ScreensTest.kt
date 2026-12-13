@@ -162,6 +162,9 @@ class ScreensTest {
         settingsAt(SettingsPage.MAIN) { github++ }
         compose.onNodeWithText("About DreamBoy").performScrollTo().performClick()
         compose.onNodeWithText("Version 1.0.0").assertIsDisplayed()
+        compose.onNodeWithText("An NES, Game Boy, Game Boy Color and Game Boy Advance emulator for Android.").assertIsDisplayed()
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        assertEquals("1.5.0", ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName) // 19b: DreamBoy 1.5.0
         for (row in listOf("GitHub page", "Open-source licences", "Privacy policy")) compose.onNodeWithText(row).assertIsDisplayed()
         compose.onNodeWithText("GitHub page").performClick()
         assertEquals(1, github)
