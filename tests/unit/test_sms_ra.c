@@ -1,5 +1,5 @@
 /* The RetroAchievements memory view (rcheevos' consoleinfo.c): Master System (11) and Game Gear (15) - 0x0000-0x1FFF
- * the system RAM at $C000, 0x2000-0x9FFF the cartridge RAM as one 32 KiB block; SG-1000 (33) - 0x0000-0x03FF the
+ * the system RAM at $C000, 0x2000-0x9FFF the cartridge RAM as one 32 KiB block (always); SG-1000 (33) - 0x0000-0x03FF the
  * system RAM, 0x0400-0x1FFF the rest of an 8 KiB RAM at $C000, 0x2000-0x3FFF RAM at $2000, 0x4000-0x5FFF RAM at $8000,
  * each only when the machine has that RAM. A read stops at the first address not served. */
 #include <stdlib.h>
@@ -28,8 +28,11 @@ TEST(sms_ra_peek_map) {
         CHECK_EQ(buf[0], 0x5A);
         CHECK_EQ(sms_ra_peek(s, 0x1FFF, buf, 1), 1);
         CHECK_EQ(buf[0], 0xA5);
-        CHECK_EQ(sms_ra_peek(s, 0x2000, buf, 1), 0); /* no cartridge RAM yet */
-        CHECK_EQ(sms_ra_peek(s, 0x1FF0, buf, 0x20), 0x10);
+        /* served from the start, zeros until written: rcheevos checks every address once as the game loads and turns
+         * off for good the achievements whose address is not served (final review, 2026-12-14) */
+        CHECK_EQ(sms_ra_peek(s, 0x2000, buf, 1), 1);
+        CHECK_EQ(buf[0], 0);
+        CHECK_EQ(sms_ra_peek(s, 0x1FF0, buf, 0x20), 0x20);
         sms_mem_write(s, 0xFFFC, 0x08); /* the game switches its RAM on and writes it */
         sms_mem_write(s, 0x8000, 0x77);
         sms_mem_write(s, 0xFFFC, 0x0C); /* the second half */

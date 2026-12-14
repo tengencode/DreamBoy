@@ -32,7 +32,7 @@ static void mode4_line(sms_t *s, int line, uint8_t idx[256]) {
     unsigned rows = h == 192 ? 224 : 256;
     int hscroll = (r[0] & 0x40) && line < 16 ? 0 : r[8]; /* the top two rows keep still sideways */
     for (int x = 0; x < 256; x++) {
-        int vscroll = (r[0] & 0x80) && x >= 192 ? 0 : r[9]; /* the right eight columns keep still up and down */
+        int vscroll = (r[0] & 0x80) && x >= 192 ? 0 : v->vscroll; /* the right eight columns keep still up and down */
         unsigned bx = (unsigned)(x - hscroll) & 0xFF, by = (unsigned)(line + vscroll) % rows;
         unsigned at = names + (by >> 3) * 64 + (bx >> 3) * 2;
         unsigned entry = v->vram[at & 0x3FFF] | v->vram[(at + 1) & 0x3FFF] << 8;

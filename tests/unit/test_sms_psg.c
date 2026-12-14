@@ -221,10 +221,37 @@ TEST(gg_stereo_register) {
     run_audio(s, 10, &same, &quiet, &l, &r);
     CHECK_EQ(l, 0);
     CHECK(r > 0);
-    sms_debug_out(s, 0x06, 0x10); /* left only (the sample being made when it changed has both) */
-    run_audio(s, 1, &same, &quiet, &l, &r);
+    sms_debug_out(s, 0x06, 0x10); /* left only (the right side's DC block settles first) */
+    run_audio(s, 30, &same, &quiet, &l, &r);
     run_audio(s, 10, &same, &quiet, &l, &r);
     CHECK(l > 0);
     CHECK_EQ(r, 0);
+    sms_destroy(s);
+}
+
+/* The output has no steady offset: a channel parked at period 0 (a steady half level, as sample playback uses) settles
+ * to 0 within a few frames, like the hardware's output capacitor makes it (final review, 2026-12-14: a game parking
+ * channels left an offset of thousands, so every pause or rewind popped). A tone still swings both ways. */
+TEST(sms_audio_no_dc) {
+    sms_t *s = plain(SMS_CONSOLE_SMS, SMS_NTSC);
+    psg(s, 0x80), psg(s, 0x00); /* tone 0: period 0 */
+    psg(s, 0x90);               /* full volume */
+    int16_t buf[4096];
+    for (int f = 0; f < 30; f++) sms_run_frame(s), sms_audio_read(s, buf, 2048);
+    sms_run_frame(s);
+    size_t n = sms_audio_read(s, buf, 2048);
+    long sum = 0;
+    for (size_t i = 0; i < n; i++) sum += buf[2 * i];
+    CHECK(n > 500);
+    CHECK(labs(sum / (long)n) < 40);
+    psg(s, 0x80 | 0x0F), psg(s, 0x0F); /* a tone of period $FF */
+    for (int f = 0; f < 30; f++) sms_run_frame(s), sms_audio_read(s, buf, 2048);
+    sms_run_frame(s);
+    n = sms_audio_read(s, buf, 2048);
+    int lo = 0, hi = 0;
+    sum = 0;
+    for (size_t i = 0; i < n; i++) sum += buf[2 * i], lo = buf[2 * i] < lo ? buf[2 * i] : lo, hi = buf[2 * i] > hi ? buf[2 * i] : hi;
+    CHECK(lo < -3000 && hi > 3000);
+    CHECK(labs(sum / (long)n) < 200);
     sms_destroy(s);
 }

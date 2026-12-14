@@ -256,7 +256,7 @@ TEST(sms_state_bad_values_safe) {
             {psg + offsetof(sms_psg_t, vol), 4, 0},        {psg + offsetof(sms_psg_t, noise), 1, 0},
             {psg + offsetof(sms_psg_t, latch), 1, 0},      {psg + offsetof(sms_psg_t, lfsr), 2, 1},
             {psg + offsetof(sms_psg_t, acc), 4, 0},        {psg + offsetof(sms_psg_t, n), 4, 0},
-            {psg + offsetof(sms_psg_t, at), 8, 0},         {psg + offsetof(sms_psg_t, sum_l), 4, 1},
+            {psg + offsetof(sms_psg_t, at), 8, 0},         {psg + offsetof(sms_psg_t, sum_l), 4, 0},
             {mapr + offsetof(sms_mapper_t, type), 4, 0},   {mapr + offsetof(sms_mapper_t, bank), 3, 1},
             {mapr + offsetof(sms_mapper_t, ctrl), 1, 1},   {cpu + offsetof(sms_z80_t, im), 1, 0},
             {cpu + offsetof(sms_z80_t, halted), 1, 0},     {cpu + offsetof(sms_z80_t, sp), 2, 1},
@@ -329,5 +329,41 @@ TEST(sms_save_survives_reset) {
     CHECK_EQ(sms_load_rom(s, rom, len), SMS_OK);
     free(rom);
     CHECK_EQ(sms_save_size(s), 0);
+    sms_destroy(s);
+}
+
+/* Rewind switched on before a game is loaded takes the state size of the game when it loads (final review,
+ * 2026-12-14: the ring was made for a 0-byte state and the first snapshot overran it). */
+TEST(sms_rewind_before_load) {
+    sms_t *s = sms_create(SMS_CONSOLE_SMS);
+    CHECK_EQ(sms_rewind_configure(s, 4u * 1024 * 1024, 4), SMS_OK);
+    size_t len;
+    uint8_t *rom = busy_rom(SEGA, &len);
+    CHECK_EQ(sms_load_rom(s, rom, len), SMS_OK);
+    free(rom);
+    run(s, 9);
+    CHECK_EQ(sms_rewind_step_back(s), 1);
+    CHECK_EQ(sms_rewind_step_back(s), 1);
+    sms_destroy(s);
+}
+
+/* The PSG's sample-sum fields from a state file are bounded too: a huge sum would overflow on the next clock. */
+TEST(sms_state_psg_sums_bounded) {
+    sms_t *s = busy(SMS_CONSOLE_SMS, SEGA, SMS_NTSC);
+    run(s, 5);
+    size_t size = sms_state_size(s);
+    uint8_t *state = malloc(size), *bad = malloc(size);
+    sms_state_save(s, state, size);
+    size_t psg = chunk_at(state, size, "PSG ");
+    static const int32_t sums[] = {0x7FFFFFF0, -0x7FFFFFF0};
+    for (int i = 0; i < 2; i++) {
+        for (size_t f = 0; f < 2; f++) {
+            memcpy(bad, state, size);
+            memcpy(bad + psg + (f ? offsetof(sms_psg_t, sum_r) : offsetof(sms_psg_t, sum_l)), &sums[i], 4);
+            CHECK_EQ(sms_state_load(s, bad, size), SMS_ERR_STATE);
+        }
+    }
+    free(state);
+    free(bad);
     sms_destroy(s);
 }

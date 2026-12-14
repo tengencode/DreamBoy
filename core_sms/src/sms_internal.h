@@ -58,6 +58,7 @@ typedef struct {
     uint32_t acc;       /* the 32,768 Hz sample clock against the CPU clock */
     int32_t sum_l, sum_r; /* the box average of the sample being made */
     uint32_t n;
+    int32_t hp_x[2], hp_y[2]; /* the output's DC block, left and right: the last input, the output x 256 */
     uint64_t at;        /* the CPU cycle the chip has run to */
 } sms_psg_t;
 
@@ -88,6 +89,7 @@ typedef struct {
     uint8_t status;   /* bit 7 frame, 6 sprite overflow / fifth sprite, 5 collision; TMS9918 bits 0-4 its number */
     uint8_t counter;  /* the line counter */
     uint8_t hcount;   /* the latched H counter */
+    uint8_t vscroll;  /* register 9 as the frame's active picture began (it holds for the frame) */
     bool latch;       /* the first control byte came */
     bool line_pending;
     bool frame_ready; /* the frame's shown lines are done: sms_run_frame stops at the next instruction boundary */
@@ -129,6 +131,8 @@ struct sms {
     uint64_t cycles;    /* T-states since power-on; during a port access, the access's own T-state */
     sms_tv_t run_tv;    /* the TV system the machine was powered on with */
     struct rewind_ring *rewind; /* NULL: rewind off */
+    size_t rewind_budget;       /* as configured: the ring is made again when a game loads */
+    int rewind_interval;
     sms_code_t cheats[SMS_MAX_CHEATS]; /* the frontend's: never in a state */
     size_t ncheats, npatches;          /* npatches: the read patches among them */
 };

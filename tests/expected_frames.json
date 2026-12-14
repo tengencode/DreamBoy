@@ -32,7 +32,7 @@
       "rom": "../own_roms/sms_demo.sms",
       "frames": 200,
       "hash": "feafd7f6b4bb32c5",
-      "audio": "f9ae6e5dce40a391"
+      "audio": "f000140f08e2a259"
     },
     {
       "name": "own_sms_codemasters",
@@ -53,7 +53,7 @@
       "rom": "../own_roms/gg_demo.gg",
       "frames": 200,
       "hash": "27b4f123da707625",
-      "audio": "fb94bf0ea43a6bd1"
+      "audio": "a779a91545d96219"
     },
     {
       "name": "gb_cgb_acid2",

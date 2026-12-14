@@ -208,3 +208,22 @@ TEST(gg_window) {
     CHECK_EQ(smstu_px(s, 0, 1), 0);
     sms_destroy(s);
 }
+
+/* The vertical scroll is taken once a frame, as the active picture starts (Charles MacDonald's VDP notes: register 9
+ * cannot change during the active display; a write shows from the next frame) - final review, 2026-12-14. */
+TEST(sms_vdp_vscroll_latched) {
+    sms_t *s = plain(SMS_CONSOLE_SMS);
+    stripes(s);
+    frames(s, 1);
+    int line, cycle;
+    sms_debug_vdp_pos(s, &line, &cycle);
+    while (line != 4) sms_debug_step(s), sms_debug_vdp_pos(s, &line, &cycle);
+    sms_debug_out(s, 0xBF, 8), sms_debug_out(s, 0xBF, 0x89); /* register 9 = 8 at line 4 */
+    frames(s, 1);
+    CHECK_EQ(smstu_px(s, 0, 8), sms_colour(4));  /* row 1 still at lines 8-15 this frame */
+    CHECK_EQ(smstu_px(s, 0, 16), sms_colour(2)); /* row 2 */
+    frames(s, 1);
+    CHECK_EQ(smstu_px(s, 0, 0), sms_colour(4));  /* the next frame: scrolled by 8, row 1 at the top */
+    CHECK_EQ(smstu_px(s, 0, 8), sms_colour(2));
+    sms_destroy(s);
+}

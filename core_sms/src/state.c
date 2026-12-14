@@ -104,6 +104,15 @@ static bool psg_ok(const uint8_t *p, uint64_t cycles) {
             if (period > 0x3FF) return false;
         }
     }
+    int32_t sum[2], hp_x[2], hp_y[2];
+    memcpy(&sum[0], p + offsetof(sms_psg_t, sum_l), 4);
+    memcpy(&sum[1], p + offsetof(sms_psg_t, sum_r), 4);
+    memcpy(hp_x, p + offsetof(sms_psg_t, hp_x), sizeof hp_x);
+    memcpy(hp_y, p + offsetof(sms_psg_t, hp_y), sizeof hp_y);
+    for (int i = 0; i < 2; i++) /* a sample's sum is at most 64 clocks of four channels at full volume */
+        if (sum[i] < 0 || sum[i] > 64 * 32764 || hp_x[i] < 0 || hp_x[i] > 32764 || hp_y[i] < -(1 << 24) ||
+            hp_y[i] > (1 << 24))
+            return false;
     uint64_t at = FIELD(p, sms_psg_t, at);
     return FIELD(p, sms_psg_t, noise) <= 7 && FIELD(p, sms_psg_t, latch) <= 7 && FIELD(p, sms_psg_t, toggle) <= 1 &&
            FIELD(p, sms_psg_t, lfsr) != 0 && at <= cycles && cycles - at < 16 * 4096 &&
@@ -203,7 +212,9 @@ sms_err_t sms_state_load(sms_t *s, const void *buf, size_t len) {
 sms_err_t sms_rewind_configure(sms_t *s, size_t budget_bytes, int interval_frames) {
     rewind_ring_free(s->rewind);
     s->rewind = NULL;
-    if (budget_bytes == 0 || interval_frames < 1) return SMS_OK;
+    s->rewind_budget = budget_bytes;
+    s->rewind_interval = interval_frames;
+    if (budget_bytes == 0 || interval_frames < 1 || !s->rom) return SMS_OK; /* (no game: made when one loads) */
     s->rewind = rewind_ring_new(sms_state_size(s), budget_bytes, interval_frames);
     return s->rewind ? SMS_OK : SMS_ERR_NOMEM;
 }

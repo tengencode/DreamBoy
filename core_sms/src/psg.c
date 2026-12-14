@@ -2,7 +2,9 @@
  * the CPU clock / 16, the latch / data writes, a period of 0 (1 on Sega's chips, $400 on TI's), the noise shift
  * registers (Sega: 16 bits, taps 0 and 3, reset $8000; TI, the SG-1000: 15 bits, taps 0 and 1, reset $4000), the
  * 2 dB volume steps (15 off); the Game Gear's $06 (bit n: channel n on the right, bit n + 4 on the left). The output
- * is box-averaged to 32,768 Hz; a channel's output is its volume while its level is 1, else 0. */
+ * is box-averaged to 32,768 Hz; a channel's output is its volume while its level is 1, else 0, and the sum goes through
+ * a DC block (a one-pole high-pass at about 10 Hz, as the console's output capacitor) so a channel parked at a steady
+ * level leaves no offset. */
 #include <string.h>
 
 #include "sms_internal.h"
@@ -49,6 +51,16 @@ void sms_psg_write(sms_t *s, uint8_t v) {
     }
 }
 
+/* The DC block on one side: y = x - x_prev + y_prev * (1 - 1/512), y kept x 256; the decay rounds away from 0, so a
+ * steady input ends at exactly 0. */
+static int16_t dc_block(sms_psg_t *p, int side, int32_t x) {
+    int32_t prev = p->hp_y[side];
+    int32_t y = (x - p->hp_x[side]) * 256 + prev - (prev > 0 ? prev + 511 : prev < 0 ? prev - 511 : 0) / 512;
+    p->hp_x[side] = x, p->hp_y[side] = y;
+    y /= 256;
+    return (int16_t)(y > 32767 ? 32767 : y < -32768 ? -32768 : y);
+}
+
 static void push(sms_t *s, int16_t l, int16_t r) {
     unsigned at = (s->audio.head + s->audio.count) % SMS_AUDIO_BUF;
     s->audio.buf[at * 2] = l, s->audio.buf[at * 2 + 1] = r;
@@ -88,7 +100,7 @@ static void clock(sms_t *s) {
     p->acc += SMS_AUDIO_RATE * 16u;
     if (p->acc >= sms_timings[s->run_tv].cpu_hz) {
         p->acc -= sms_timings[s->run_tv].cpu_hz;
-        push(s, (int16_t)(p->sum_l / p->n), (int16_t)(p->sum_r / p->n));
+        push(s, dc_block(p, 0, p->sum_l / (int32_t)p->n), dc_block(p, 1, p->sum_r / (int32_t)p->n));
         p->sum_l = p->sum_r = 0, p->n = 0;
     }
 }

@@ -133,6 +133,6 @@ TEST(sms_ntsc_unchanged) {
         snd = fnv(snd, buf, n * 4);
     }
     CHECK_EQ(pic, 0xa00d2d3deb375c25ull); /* recorded before Task 11 (commit 3bcb3e1) */
-    CHECK_EQ(snd, 0xf310661adae9443dull);
+    CHECK_EQ(snd, 0x768c040f4c25629dull); /* re-pinned after the output's DC block (final review, 2026-12-14) */
     sms_destroy(s);
 }

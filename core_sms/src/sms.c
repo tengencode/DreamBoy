@@ -36,6 +36,7 @@ sms_err_t sms_load_rom(sms_t *s, const uint8_t *rom, size_t size) {
     s->save_used = 0;
     s->save_dirty = false;
     sms_reset(s);
+    sms_rewind_configure(s, s->rewind_budget, s->rewind_interval); /* rewind set up before the first game */
     return SMS_OK;
 }
 
