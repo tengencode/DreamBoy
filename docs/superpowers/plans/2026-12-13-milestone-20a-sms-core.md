@@ -658,7 +658,7 @@ State format: magic `"SMSS"`, format version 1, the console, ROM CRC-32, the TV 
 tagged versioned chunks as `core_nes/src/state.c` does (one per component struct; the system RAM, VRAM, CRAM and the
 cartridge RAM as their own chunks sized from the machine; never the ROM; never cheats).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `sms_state_round_trip` (save → load into a new machine → save: identical bytes; then 30 frames each: identical
     frame and audio hashes) for a Sega-mapper, a Codemasters and a Korean program, Master System NTSC and PAL, Game
     Gear and SG-1000;
@@ -671,8 +671,8 @@ cartridge RAM as their own chunks sized from the machine; never the ROM; never c
   - `sms_rewind_steps_back` (as `test_nes_state.c` does);
   - `sms_save_survives_reset` (the cartridge RAM is the save: `sms_reset` keeps it, `sms_load_rom` of another ROM
     clears it).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: Our own ROMs.** `tools/build_sms_test_roms.py` (Z80 machine code with labels — a small `Code` class as
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: Our own ROMs.** `tools/build_sms_test_roms.py` (Z80 machine code with labels — a small `Code` class as
   `build_nes_test_roms.py` has: `op`, `abs` for 16-bit addresses, `rel` for `JR` / `DJNZ`; no assembler). Each ROM
   ends with a `TMR SEGA` header (region nibble 4, or 7 for the Game Gear one).
   - `sms_demo.sms` — 64 KiB, Sega mapper: mode 4; a still bar on the top 32 lines and a background below that
@@ -689,7 +689,7 @@ cartridge RAM as their own chunks sized from the machine; never the ROM; never c
   `tools/wav_probe.py` (the tone's pitch from its period; for `gg_demo` the left / right energy per second), lock them
   in `expected_frames.json` (picture and audio) and the three CTests above. `bash tools/dev.sh test` → the new
   `frame_` / `state_` / `rewind_own_*` pass; every old one unchanged.
-- [ ] **Step 6:** Commit `sms: save states, rewind and the save file; our own test ROMs`.
+- [x] **Step 6:** Commit `sms: save states, rewind and the save file; our own test ROMs`.
 
 ### Task 13: Cheats and the RetroAchievements memory view
 

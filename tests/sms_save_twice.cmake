@@ -1,0 +1,11 @@
+# own_sms_demo_save (CTest): our demo runs twice on one save file. The first run starts with none and leaves the
+# cartridge RAM's seconds counter in it; the second starts from it, so its picture (the counter's colour block)
+# differs from the first's. Run with -DTR=<testrunner> -DROM=<sms_demo.sms> -DSAVE=<file> -DFIRST=<hash> -DSECOND=<hash>.
+file(REMOVE ${SAVE})
+foreach(want ${FIRST} ${SECOND})
+    execute_process(COMMAND ${TR} ${ROM} --frames 300 --save ${SAVE} --expect-hash ${want} RESULT_VARIABLE result)
+    if(NOT result EQUAL 0)
+        message(FATAL_ERROR "run expecting ${want} failed (${result})")
+    endif()
+endforeach()
+file(REMOVE ${SAVE})

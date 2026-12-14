@@ -516,9 +516,21 @@ TEST(machine_sms_state_kind_mismatch) {
     CHECK_EQ(machine_load_rom(gg, rom, size), MACHINE_OK);
     free(rom);
     size_t n = machine_state_size(sms);
+    CHECK(n > 0);
     uint8_t *state = malloc(n ? n : 1);
     size_t saved = machine_state_save(sms, state, n);
+    CHECK_EQ(saved, n);
     CHECK_EQ(machine_state_load(gg, state, saved), MACHINE_ERR_STATE);
+    machine_t *twin = machine_create(MACHINE_SMS); /* and into its own kind it goes */
+    rom = smstu_rom(32, &size);
+    CHECK_EQ(machine_load_rom(twin, rom, size), MACHINE_OK);
+    free(rom);
+    CHECK_EQ(machine_state_load(twin, state, saved), MACHINE_OK);
+    CHECK_EQ(machine_rewind_configure(twin, 1u << 20, 1), MACHINE_OK);
+    machine_run_frame(twin);
+    machine_run_frame(twin);
+    CHECK_EQ(machine_rewind_step_back(twin), 1);
+    machine_destroy(twin);
     free(state);
     machine_destroy(sms);
     machine_destroy(gg);

@@ -262,37 +262,39 @@ void machine_set_look(machine_t *m, int look) {
     if (m->gb) gb_set_look(m->gb, look);
 }
 
-/* shortcut: a Master System family machine has no save states or rewind until 20a Task 12 (size 0, refused). */
 size_t machine_state_size(const machine_t *m) {
-    if (m->sms) return 0;
-    return m->gba ? gba_state_size(m->gba) : m->gb ? gb_state_size(m->gb) : nes_state_size(m->nes);
+    return m->gba ? gba_state_size(m->gba) : m->gb ? gb_state_size(m->gb) : m->nes ? nes_state_size(m->nes)
+                                                                                  : sms_state_size(m->sms);
 }
 
 size_t machine_state_save(const machine_t *m, void *buf, size_t cap) {
-    if (m->sms) return 0;
-    return m->gba ? gba_state_save(m->gba, buf, cap) : m->gb ? gb_state_save(m->gb, buf, cap)
-                                                               : nes_state_save(m->nes, buf, cap);
+    return m->gba  ? gba_state_save(m->gba, buf, cap)
+           : m->gb  ? gb_state_save(m->gb, buf, cap)
+           : m->nes ? nes_state_save(m->nes, buf, cap)
+                    : sms_state_save(m->sms, buf, cap);
 }
 
 int machine_state_load(machine_t *m, const void *buf, size_t len) {
-    if (m->sms) return MACHINE_ERR_STATE;
     bool ok = m->gba  ? gba_state_load(m->gba, buf, len) == GBA_OK
-              : m->gb ? gb_state_load(m->gb, buf, len) == GB_OK
-                      : nes_state_load(m->nes, buf, len) == NES_OK;
+              : m->gb  ? gb_state_load(m->gb, buf, len) == GB_OK
+              : m->nes ? nes_state_load(m->nes, buf, len) == NES_OK
+                       : sms_state_load(m->sms, buf, len) == SMS_OK;
     return ok ? MACHINE_OK : MACHINE_ERR_STATE;
 }
 
 int machine_rewind_configure(machine_t *m, size_t budget_bytes, int interval_frames) {
-    if (m->sms) return MACHINE_OK;
     bool ok = m->gba  ? gba_rewind_configure(m->gba, budget_bytes, interval_frames) == GBA_OK
-              : m->gb ? gb_rewind_configure(m->gb, budget_bytes, interval_frames) == GB_OK
-                      : nes_rewind_configure(m->nes, budget_bytes, interval_frames) == NES_OK;
+              : m->gb  ? gb_rewind_configure(m->gb, budget_bytes, interval_frames) == GB_OK
+              : m->nes ? nes_rewind_configure(m->nes, budget_bytes, interval_frames) == NES_OK
+                       : sms_rewind_configure(m->sms, budget_bytes, interval_frames) == SMS_OK;
     return ok ? MACHINE_OK : MACHINE_ERR_NOMEM;
 }
 
 int machine_rewind_step_back(machine_t *m) {
-    if (m->sms) return 0;
-    return m->gba ? gba_rewind_step_back(m->gba) : m->gb ? gb_rewind_step_back(m->gb) : nes_rewind_step_back(m->nes);
+    return m->gba  ? gba_rewind_step_back(m->gba)
+           : m->gb  ? gb_rewind_step_back(m->gb)
+           : m->nes ? nes_rewind_step_back(m->nes)
+                    : sms_rewind_step_back(m->sms);
 }
 
 struct gba *machine_gba(machine_t *m) {

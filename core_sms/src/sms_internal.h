@@ -62,6 +62,10 @@ typedef struct {
 } sms_psg_t;
 
 #define SMS_AUDIO_BUF 2048 /* stereo frames kept for sms_audio_read */
+typedef struct {
+    int16_t buf[SMS_AUDIO_BUF * 2]; /* the sound not yet read, oldest at head */
+    uint32_t head, count;
+} sms_audio_t;
 
 /* The picture chip (vdp.c). */
 typedef struct {
@@ -112,10 +116,10 @@ struct sms {
     sms_z80_t z80;
     sms_vdp_t vdp;
     sms_psg_t psg;
-    int16_t audio[SMS_AUDIO_BUF * 2]; /* the sound not yet read, oldest at audio_head */
-    unsigned audio_head, audio_count;
+    sms_audio_t audio; /* the sound not yet read (part of a state, as in the other cores: a rewind reads it next) */
     uint64_t cycles;    /* T-states since power-on; during a port access, the access's own T-state */
     sms_tv_t run_tv;    /* the TV system the machine was powered on with */
+    struct rewind_ring *rewind; /* NULL: rewind off */
 };
 
 sms_err_t sms_cart_load(sms_t *s, const uint8_t *rom, size_t size);
@@ -141,6 +145,9 @@ void sms_vdp_draw_line(sms_t *s, int line);          /* vdp_draw.c: one line int
  * Master System's. */
 extern const uint16_t sms_tms_palette[16];
 extern const uint16_t sms_legacy_palette[16];
+
+/* state.c */
+void sms_rewind_after_frame(sms_t *s);
 
 /* psg.c */
 extern const int16_t sms_psg_volume[16]; /* each volume step's level: 2 dB a step, 15 off */

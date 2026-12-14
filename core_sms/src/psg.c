@@ -20,7 +20,7 @@ void sms_psg_reset(sms_t *s) {
     for (int i = 0; i < 4; i++) s->psg.vol[i] = 15; /* off until a game sets it */
     s->psg.lfsr = ti(s) ? 0x4000 : 0x8000;
     s->psg.at = s->cycles;
-    s->audio_head = s->audio_count = 0;
+    s->audio.head = s->audio.count = 0;
 }
 
 void sms_psg_shift(sms_t *s) {
@@ -50,10 +50,10 @@ void sms_psg_write(sms_t *s, uint8_t v) {
 }
 
 static void push(sms_t *s, int16_t l, int16_t r) {
-    unsigned at = (s->audio_head + s->audio_count) % SMS_AUDIO_BUF;
-    s->audio[at * 2] = l, s->audio[at * 2 + 1] = r;
-    if (s->audio_count < SMS_AUDIO_BUF) s->audio_count++;
-    else s->audio_head = (s->audio_head + 1) % SMS_AUDIO_BUF; /* nobody reads: the oldest go */
+    unsigned at = (s->audio.head + s->audio.count) % SMS_AUDIO_BUF;
+    s->audio.buf[at * 2] = l, s->audio.buf[at * 2 + 1] = r;
+    if (s->audio.count < SMS_AUDIO_BUF) s->audio.count++;
+    else s->audio.head = (s->audio.head + 1) % SMS_AUDIO_BUF; /* nobody reads: the oldest go */
 }
 
 /* One clock of CPU / 16. */
@@ -103,12 +103,12 @@ void sms_psg_run(sms_t *s) {
 
 size_t sms_audio_read(sms_t *s, int16_t *out, size_t max_frames) {
     sms_psg_run(s);
-    size_t n = s->audio_count < max_frames ? s->audio_count : max_frames;
+    size_t n = s->audio.count < max_frames ? s->audio.count : max_frames;
     for (size_t i = 0; i < n; i++) {
-        unsigned at = (s->audio_head + (unsigned)i) % SMS_AUDIO_BUF;
-        out[i * 2] = s->audio[at * 2], out[i * 2 + 1] = s->audio[at * 2 + 1];
+        unsigned at = (s->audio.head + (unsigned)i) % SMS_AUDIO_BUF;
+        out[i * 2] = s->audio.buf[at * 2], out[i * 2 + 1] = s->audio.buf[at * 2 + 1];
     }
-    s->audio_head = (s->audio_head + (unsigned)n) % SMS_AUDIO_BUF;
-    s->audio_count -= (unsigned)n;
+    s->audio.head = (s->audio.head + (unsigned)n) % SMS_AUDIO_BUF;
+    s->audio.count -= (unsigned)n;
     return n;
 }

@@ -93,6 +93,21 @@ if(NOT ANDROID)
                      --cheat ${PROJECT_SOURCE_DIR}/tests/own_roms/nes_demo_cheat.txt
                      --expect-hash ee384115fc1a31bf --expect-audio-hash 93583e08da126ab9)
 
+    # Our own Master System demo (20a Task 12) on the European TV system through a save state half-way, on a Japanese
+    # console (its region block), and twice on one save file (the seconds counter in the cartridge RAM carries on).
+    # Its NTSC picture and sound, and the other own ROMs', are in expected_frames.json.
+    set(SMS_DEMO ${PROJECT_SOURCE_DIR}/tests/own_roms/sms_demo.sms)
+    add_test(NAME own_sms_demo_pal_state
+             COMMAND testrunner ${SMS_DEMO} --tv pal --state-at 100 --frames 200
+                     --expect-hash feafd7f6b4bb32c5 --expect-audio-hash 7042eeaebdc38f09)
+    add_test(NAME own_sms_demo_japan
+             COMMAND testrunner ${SMS_DEMO} --region japan --frames 200
+                     --expect-hash adefbd8fc25242c5 --expect-audio-hash 812bdc635c607681)
+    add_test(NAME own_sms_demo_save
+             COMMAND ${CMAKE_COMMAND} -DTR=$<TARGET_FILE:testrunner> -DROM=${SMS_DEMO}
+                     -DSAVE=${CMAKE_CURRENT_BINARY_DIR}/own_sms_demo_save.sav -DFIRST=6f16fe3067e934b5
+                     -DSECOND=51a15b50311ab3b5 -P ${PROJECT_SOURCE_DIR}/tests/sms_save_twice.cmake)
+
     # Approved frame fingerprints; each runs a ROM for N frames and compares the picture hash.
     set(FRAMES_FILE ${PROJECT_SOURCE_DIR}/tests/expected_frames.json)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${FRAMES_FILE})

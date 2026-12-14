@@ -76,6 +76,16 @@ const uint16_t *sms_framebuffer(const sms_t *s); /* sms_width x sms_height BGR55
 /* Up to max_frames stereo frames (left, right) at SMS_AUDIO_RATE into out; returns how many. The core keeps the last
  * 2,048 (older ones go when nobody reads). */
 size_t sms_audio_read(sms_t *s, int16_t *out, size_t max_frames);
+
+/* Save states: the whole machine but the ROM; they load only into the same console of this core running the same ROM
+ * on the same TV system. Loading a state, a reset or a new ROM forgets the rewind history. sms_state_size is 0 until
+ * a ROM is loaded. */
+size_t sms_state_size(const sms_t *s);
+size_t sms_state_save(const sms_t *s, void *buf, size_t cap); /* bytes written; 0 if cap is too small */
+sms_err_t sms_state_load(sms_t *s, const void *buf, size_t len); /* SMS_ERR_STATE: refused, the machine unchanged */
+/* Rewind: a snapshot every interval_frames frames into budget_bytes of history (0: off). */
+sms_err_t sms_rewind_configure(sms_t *s, size_t budget_bytes, int interval_frames);
+int sms_rewind_step_back(sms_t *s); /* 1: stepped back one snapshot; 0: nothing to go back to */
 uint32_t sms_rom_crc32(const sms_t *s); /* of the whole file, a copier header included */
 
 /* The save file: the cartridge RAM a game has used (no header says a cartridge has a battery). 0 until the game

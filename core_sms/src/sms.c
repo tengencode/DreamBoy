@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "rewind_ring.h"
 #include "sms_internal.h"
 
 const sms_timing_t sms_timings[2] = {
@@ -18,6 +19,7 @@ sms_t *sms_create(sms_console_t console) {
 
 void sms_destroy(sms_t *s) {
     if (!s) return;
+    rewind_ring_free(s->rewind);
     sms_cart_free(s);
     free(s);
 }
@@ -38,6 +40,7 @@ sms_err_t sms_load_rom(sms_t *s, const uint8_t *rom, size_t size) {
 
 void sms_reset(sms_t *s) {
     if (!s->rom) return;
+    rewind_ring_clear(s->rewind);
     memset(s->ram, 0, sizeof s->ram); /* power-on memory: all zero, the same every time */
     s->cycles = 0;
     if (s->console == SMS_CONSOLE_SG) memset(s->cart_ram, 0, sizeof s->cart_ram); /* work RAM, not a save */
@@ -61,6 +64,7 @@ void sms_run_frame(sms_t *s) {
         if (s->cycles - s->vdp.line_start >= 228) sms_sync(s);
     }
     sms_psg_run(s); /* the frame's sound, to its last cycle */
+    sms_rewind_after_frame(s);
 }
 
 void sms_set_keys(sms_t *s, uint8_t pressed) {
