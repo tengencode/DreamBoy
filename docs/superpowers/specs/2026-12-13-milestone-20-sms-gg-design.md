@@ -6,7 +6,7 @@ reviewed once by a builder-check agent, its points folded in (a broken file's me
 RAM at $C000, tags naming several regions). With the approval the user also gave **the OK for the test-ROM and
 homebrew downloads** (§13 step 2) and **the OK to publish 1.6.0** (§13 step 3). 20a's plan written 2026-12-13
 (`docs/superpowers/plans/2026-12-13-milestone-20a-sms-core.md`, 15 tasks; no 240p Test Suite build exists for these
-consoles, so the SMS Test Suite stands in for it). 20a Tasks 1–14 done 2026-12-13 to 2026-12-14 on branch `milestone-20` (the Z80 with ZEXDOC and ZEXALL passing, memory and the cartridge types, the machine layer, the picture chip's timing and mode 4 backgrounds). Next: 20a Task 15.
+consoles, so the SMS Test Suite stands in for it). **20a done 2026-12-14** on branch `milestone-20` (Tasks 1–7 on 2026-12-13, 8–15 on 2026-12-14): the Z80 with ZEXDOC and ZEXALL passing, memory and the cartridge types, the machine layer, the picture chip (mode 4 with sprites, the TMS9918 modes, both TV systems), the sound chip, states / rewind / the save file, cheats and the RetroAchievements view, the viewer and the bench; FluBBa's VDP test and the SMS Test Suite locked (time-boxed results in PROGRESS.md), our own test ROMs, 7 homebrew games in the game check, the PC speed stand-in met (§10.1 below). Next: 20b's plan.
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones).
 **Roadmap:** milestone 18 spec §2 (`docs/superpowers/specs/2026-12-09-milestone-18-player-kit-design.md`): 18 the
 player kit ✅ → 19 NES ✅ → **20 Master System / Game Gear** → 21 SNES → 22 the hack maker's kit → 23 link cable over
@@ -365,6 +365,8 @@ Z80 here is light).
 - The speed stand-in of §5.7 met.
 - Every GBA, Game Boy and NES test, fingerprint and locked game unchanged; GBA PC speed within the 97 % floors, NES
   within 97 % of its last bench.
+
+**20a result (2026-12-14):** met, with these gaps recorded in PROGRESS.md: no 240p Test Suite build exists for these consoles (the SMS Test Suite stands in, run as Master System, as Game Gear and under PAL); FluBBa's VDP test passes all but four timing checks after its time-box (the line interrupt's H counter, two first-Master-System-only flag behaviours, the collision flag's pixel timing); the Waternet games are in the game check but not bench scenes (the bench reads plain ROM files, they come as zips); phone speed is 20b's.
 
 ### 10.2 Part 20b
 - All tests pass (unit, CTest, Kotlin, on-device, `games --check`), with new ones for these consoles.

@@ -757,11 +757,11 @@ for the three consoles use them (read while planning: `Sega - Master System - Ma
 **Files:** modify `tools/game_check.py`, `tools/test_game_check.py`, `tests/games/games.txt`,
 `tools/fetch_test_roms.py`, `tests/bench/scenes.txt`; docs.
 
-- [ ] **Step 1:** `game_check.py` accepts `.sms`, `.gg` and `.sg` (and a zip holding one; extra non-game files in the
+- [x] **Step 1:** `game_check.py` accepts `.sms`, `.gg` and `.sg` (and a zip holding one; extra non-game files in the
   zip are fine, two game files are not); these games keep their own file name in the run (`run_file_name`), so the TV
   system and region come from it; L / R / CW / CCW are refused for them as for Game Boy games; contact sheets keep the
   console's shape (160×144 for the Game Gear). Tool tests first (`python tools/test_game_check.py`).
-- [ ] **Step 2: Homebrew.** Pin in `fetch_test_roms.py`'s `HOMEBREW` (URL, size, SHA-256, downloaded twice) every
+- [x] **Step 2: Homebrew.** Pin in `fetch_test_roms.py`'s `HOMEBREW` (URL, size, SHA-256, downloaded twice) every
   homebrew game of the table above not pinned yet — local names `Waternet.Sega.Master.System.zip`,
   `Waternet.Sega.Game.Gear.zip`, `river_strike.0.10.sms.zip`, `scorched_(Europe).sms`, `tunnel.gg`,
   `cheril_perils_ntsc.sg`, `jet_paco_ntsc.sg` — with a comment naming each licence (MIT, GPL-3.0, LGPL-3.0). List them
@@ -769,18 +769,18 @@ for the three consoles use them (read while planning: `Sega - Master System - Ma
   `sg_cheril_perils`, `sg_jet_paco`) with the standard button script (`200-5400/40:A,900-5400/700:START,…` as the NES
   entries; check that START does not keep a Master System game paused: it is the Pause button there — use button 1 / 2
   to start those games). No commercial titles.
-- [ ] **Step 3:** `bash tools/dev.sh games` → look at every new contact sheet (status bars steady, no garbage lines,
+- [x] **Step 3:** `bash tools/dev.sh games` → look at every new contact sheet (status bars steady, no garbage lines,
   sprites where expected; Game Gear pictures 160×144) and probe every sound file with `tools/wav_probe.py` (no silence
   or clipping; the length = frames ÷ the game's fps; Scorched at 49.7015). Anything wrong is a core bug: fix it
   test-first. Then `games --lock` each new game; `games --check` → all pass (47 + 7).
-- [ ] **Step 4: Exit checks:** `bash tools/dev.sh test` (all, the slow exercisers included), `games --check`, `bench
+- [x] **Step 4: Exit checks:** `bash tools/dev.sh test` (all, the slow exercisers included), `games --check`, `bench
   --runs 3` (the 1.5× stand-in, the GBA floors, NES within 97 %), `bash tools/dev.sh apk`, `python
   tools/public_scan.py --history` clean, `ponytail-review` of the whole branch diff, fix what it finds.
-- [ ] **Step 5: Documents:** PROGRESS.md (20a done; a results table of every test-ROM group: passed / time-boxed and
+- [x] **Step 5: Documents:** PROGRESS.md (20a done; a results table of every test-ROM group: passed / time-boxed and
   why; the speed numbers; Next = write 20b's plan), this plan's boxes, the spec's status line and §10.1, `CLAUDE.md` key
   files, the parent spec §10 row 20, `docs/BUILDING.md` layout (`core_sms/`), `third_party/README.md` untouched. README
   is **not** changed yet (the app cannot play these games until 20b).
-- [ ] **Step 6:** Commit `milestone 20a done: the Master System, Game Gear and SG-1000 core on the PC`. Stay on branch
+- [x] **Step 6:** Commit `milestone 20a done: the Master System, Game Gear and SG-1000 core on the PC`. Stay on branch
   `milestone-20` (20b continues there; it merges into `main` with 1.6.0).
 
 ## Self-review notes

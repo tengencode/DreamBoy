@@ -11,8 +11,9 @@ own error messages), the log and the game's own messages (mGBA's debug-print reg
 locked in the list ("-" = not locked yet); exit 1 when any differs.
 --lock plays the named game (or all) the same way and writes its SHA-256, hashes and log into the list.
 Games come from --games (source "user"), tests/roms/ (source "test") or tests/roms/homebrew/ (a download URL); a
-.zip is unpacked (its one .gba, .gb, .gbc or .nes). An NES game keeps its file name in the run, so the test runner
-picks its TV system from the NES 2.0 header or the name's region tags, as the app does. A save file is copied into
+.zip is unpacked (its one .gba, .gb, .gbc, .nes, .sms, .gg or .sg). An NES, Master System, Game Gear or SG-1000 game
+keeps its file name in the run, so the test runner picks its TV system (and region) from the NES 2.0 header or the
+name's region tags, as the app does. A save file is copied into
 build/check/work/ first, so the user's file is never written; what the game saves during the run is left there
 (game.sav). Run it through tools/dev.sh games (which builds build/check and passes --runner and --games).
 """
@@ -204,11 +205,12 @@ def folder(game, games_dir):
     return HOMEBREW
 
 
-GAME_ENDINGS = (".gba", ".gb", ".gbc", ".nes")
+GAME_ENDINGS = (".gba", ".gb", ".gbc", ".nes", ".sms", ".gg", ".sg")
+OWN_NAME_ENDINGS = (".nes", ".sms", ".gg", ".sg")  # the test runner reads the TV system / region from the name
 
 
 def game_member(names):
-    """The one game file (.gba, .gb, .gbc or .nes) among a zip's member names."""
+    """The one game file (.gba, .gb, .gbc, .nes, .sms, .gg or .sg) among a zip's member names."""
     members = [n for n in names if n.lower().endswith(GAME_ENDINGS) and not n.startswith("__MACOSX/")]
     if len(members) != 1:
         raise ValueError(f"{len(members)} game files inside, expected 1")
@@ -216,16 +218,17 @@ def game_member(names):
 
 
 def check_keys(file_name, masks):
-    """A Game Boy, Game Boy Color or NES game has no L, R or rotation sensor: a script using them is a mistake."""
+    """Only a GBA game has L, R and a rotation sensor: a script using them for another console's game is a mistake."""
     extra = (1 << KEY_BITS["R"]) | (1 << KEY_BITS["L"]) | (1 << KEY_BITS["CW"]) | (1 << KEY_BITS["CCW"])
     if not file_name.lower().endswith(".gba") and any(m & extra for m in masks):
         raise ValueError(f"{file_name}: L, R, CW and CCW are only Game Boy Advance buttons")
 
 
 def run_file_name(rom_name):
-    """The game's file name in its work folder: game.<ending>, but an NES game keeps its own (its region tags)."""
+    """The game's file name in its work folder: game.<ending>, but an NES, Master System, Game Gear or SG-1000 game
+    keeps its own (its region tags)."""
     name = Path(rom_name).name
-    return name if name.lower().endswith(".nes") else "game" + Path(name).suffix.lower()
+    return name if name.lower().endswith(OWN_NAME_ENDINGS) else "game" + Path(name).suffix.lower()
 
 
 def rom_bytes(game, games_dir):
