@@ -5,6 +5,8 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -571,6 +573,24 @@ class ScreensTest {
         }
         compose.onNodeWithText("Game settings").performClick()
         assertEquals(1, opened)
+    }
+
+    /** 20b: Game settings only where there is something to set (an SMS game's TV system; nothing for GG, SG, GBC). */
+    @Test
+    fun theGameSheetOffersSettingsOnlyWhereThereAreSome() {
+        var console by mutableStateOf(Console.SMS)
+        compose.setContent {
+            AppTheme {
+                GameHoldMenu(GameEntry("s", "u:s", "Demo", console = console), onStartFresh = {}, onImport = {},
+                    onExport = {}, onGameSettings = {}, onRemove = null, onClose = {}, onPlayWithPatch = {})
+            }
+        }
+        compose.onNodeWithText("Game settings").assertExists()
+        for (c in listOf(Console.GG, Console.SG, Console.GBC)) {
+            console = c
+            compose.waitForIdle()
+            compose.onNodeWithText("Game settings").assertDoesNotExist()
+        }
     }
 
     @Test

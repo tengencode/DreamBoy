@@ -51,7 +51,7 @@ class BoxArtHelper(
         val other = when (console) {
             Console.GB -> Console.GBC
             Console.GBC -> Console.GB
-            Console.GBA, Console.NES -> return null
+            else -> return null
         }
         return list(other)?.names?.find(id, "")?.let { it to other }
     }
@@ -66,6 +66,7 @@ class BoxArtHelper(
         for (g in games) {
             if (stopped) return
             val console = g.console ?: Console.GBA
+            if (!hasLists(console)) continue // shortcut: no libretro lists for Sega games yet, until 20b Tasks 5 and 9
             val own = list(console) ?: continue
             if (g.id.isNotEmpty() && !boxArt.needsLookup(g.id, own.time)) continue
             var id = g.id
@@ -169,6 +170,9 @@ class BoxArtHelper(
             Console.GBC to "Nintendo%20-%20Game%20Boy%20Color", Console.NES to "Nintendo%20-%20Nintendo%20Entertainment%20System")
         private val NAMES_FILE = mapOf(Console.GBA to "names.tsv", Console.GB to "names-gb.tsv", Console.GBC to "names-gbc.tsv",
             Console.NES to "names-nes.tsv")
+
+        /** Whether libretro's lists are known for [console]'s games. */
+        fun hasLists(console: Console) = console in SYSTEMS
 
         fun namesUrl(console: Console) =
             "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/${SYSTEMS.getValue(console)}.dat"

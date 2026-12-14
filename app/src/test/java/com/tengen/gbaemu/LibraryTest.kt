@@ -71,6 +71,15 @@ class LibraryTest {
     }
 
     @Test
+    fun segaFilesAreListedAndNamed() {
+        assertTrue(Library.isGameFile("x.SMS") && Library.isGameFile("y.gg") && Library.isGameFile("z.Sg"))
+        assertFalse(Library.isGameFile(".sms") || Library.isGameFile("x.smsx") || Library.isGameFile("x.g"))
+        assertEquals("Demo (Europe)", Library.nameOf("Demo (Europe).sms"))
+        assertEquals("Gear Plus", Library.nameOf("Gear Plus.GG"))
+        assertEquals("Peril", Library.nameOf("Peril.sg"))
+    }
+
+    @Test
     fun patchFilesAreListedAndNamed() {
         assertTrue(Library.isGameFile("x.UPS") && Library.isGameFile("y.ips") && Library.isGameFile("z.Bps"))
         assertFalse(Library.isGameFile(".ips"))

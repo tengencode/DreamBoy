@@ -16,6 +16,9 @@ class StatesTest {
     fun anNesThumbnailIs256By224() = assertEquals(256 to 224, States.sizeOf(256 * 224))
 
     @Test
+    fun aMasterSystemThumbnailIs256By192() = assertEquals(256 to 192, States.sizeOf(256 * 192))
+
+    @Test
     fun filesPerGameAndSlot() {
         val s = States(File("files"), "1a2b3c4d")
         assertEquals(File("files/states/1a2b3c4d/slot3.state"), s.state(3))

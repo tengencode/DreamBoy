@@ -3,6 +3,7 @@ package com.tengen.gbaemu
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Which console a ROM is for: the same cases as the C side's tests (tests/unit/test_machine.c). */
@@ -86,7 +87,7 @@ class ConsoleTest {
 
     @Test
     fun eachConsoleHasItsRetroAchievementsNumber() { // 17c
-        assertEquals(listOf(5, 4, 6, 7), Console.entries.map { it.raId })
+        assertEquals(listOf(5, 4, 6, 7, 11, 15, 33), Console.entries.map { it.raId })
     }
 
     /** A made-up NES file: the iNES magic, 16 KiB of PRG and 8 KiB of CHR. */
@@ -137,11 +138,92 @@ class ConsoleTest {
 
     @Test
     fun familiesAreKnown() {
-        assertEquals(listOf("gba", "gb", "nes"), Console.FAMILIES)
+        assertEquals(listOf("gba", "gb", "nes", "sms", "gg"), Console.FAMILIES)
+        assertEquals(Console.SMS, Console.ofFamily("sms"))
+        assertEquals(Console.GG, Console.ofFamily("gg"))
         assertEquals(Console.GBA, Console.ofFamily("gba"))
         assertEquals(Console.GB, Console.ofFamily("gb"))
         assertEquals(Console.NES, Console.ofFamily("nes"))
         assertEquals(Console.GBA, Console.ofFamily("snes"))
         for (f in Console.FAMILIES) assertEquals(f, Console.ofFamily(f).family)
+    }
+
+    /** A made-up Sega file of [kib] KiB: zeros, so no header of any console. */
+    private fun segaRom(kib: Int = 32) = ByteArray(kib * 1024)
+
+    @Test
+    fun segaEndingsMakeSegaGames() {
+        assertEquals(Console.SMS, Console.of(segaRom(), "x.sms"))
+        assertEquals(Console.GG, Console.of(segaRom(), "X.GG"))
+        assertEquals(Console.SG, Console.of(segaRom(), "x.Sg"))
+        assertEquals(Console.GG, Console.of(segaRom(), "dir/x.Gg"))
+        assertEquals(Console.SMS, Console.ofName("a.SMS"))
+        assertEquals(Console.GG, Console.ofName("a.gg"))
+        assertEquals(Console.SG, Console.ofName("a.sG"))
+        assertNull(Console.of(segaRom(), null))
+        assertNull(Console.of(segaRom(), "x.bin"))
+    }
+
+    /** Review focus 4 (the same cases as tests/unit/test_machine.c's machine_detect_sms_family): under a Sega ending
+     * a GBA or Game Boy header counts only with its logo. */
+    @Test
+    fun segaEndingsNeedTheLogoToBeAnotherConsole() {
+        val rom = segaRom()
+        rom[0x14D] = 0xE7.toByte() // passes the Game Boy size and checksum test, no logo
+        assertEquals(Console.GB, Console.of(rom, null))
+        assertEquals(Console.SMS, Console.of(rom, "x.sms"))
+        byteArrayOf(0xCE.toByte(), 0xED.toByte(), 0x66, 0x66, 0xCC.toByte(), 0x0D, 0x00, 0x0B).copyInto(rom, 0x104)
+        assertEquals(Console.GB, Console.of(rom, "x.gg")) // a real Game Boy ROM under a Game Gear name
+        val gba = gbaRom()
+        assertEquals(Console.SMS, Console.of(gba, "x.sms")) // no GBA logo
+        assertEquals(Console.GBA, Console.of(gba, "x.gba"))
+        byteArrayOf(0x24, 0xFF.toByte(), 0xAE.toByte(), 0x51, 0x69, 0x9A.toByte(), 0xA2.toByte(), 0x21).copyInto(gba, 4)
+        assertEquals(Console.GBA, Console.of(gba, "x.sms"))
+        assertEquals(Console.NES, Console.of(nesRom(), "x.sms")) // the NES magic still wins
+    }
+
+    @Test
+    fun theSegaHeaderDecidesAnOddName() {
+        for (at in listOf(0x7FF0, 0x3FF0, 0x1FF0)) {
+            for ((nibble, console) in listOf(3 to Console.SMS, 4 to Console.SMS, 5 to Console.GG, 6 to Console.GG,
+                7 to Console.GG, 1 to null, 2 to null, 0xF to null)) {
+                val rom = segaRom()
+                "TMR SEGA".toByteArray().copyInto(rom, at)
+                rom[at + 15] = (nibble shl 4 or 0x0C).toByte()
+                assertEquals("$nibble at $at", console, Console.of(rom, "x.bin"))
+                assertEquals("$nibble at $at", console, Console.of(rom, null))
+                assertEquals("$nibble at $at, 8 KiB", if (at < 0x2000) console else null, Console.of(rom.copyOf(0x2000), null))
+            }
+        }
+    }
+
+    @Test
+    fun segaConsolesHaveTheirOwnFamilies() {
+        assertEquals("sms", Console.SMS.family)
+        assertEquals("gg", Console.GG.family)
+        assertEquals("sms", Console.SG.family)
+        assertEquals(listOf(11, 15, 33), listOf(Console.SMS, Console.GG, Console.SG).map { it.raId })
+        assertEquals(listOf(4, 5, 6), listOf(Console.SMS, Console.GG, Console.SG).map { it.native })
+        assertEquals(listOf(NativeBridge.CONSOLE_SMS, NativeBridge.CONSOLE_GG, NativeBridge.CONSOLE_SG),
+            listOf(Console.SMS, Console.GG, Console.SG).map { it.native })
+        assertEquals(256 to 192, Console.SMS.frameWidth to Console.SMS.frameHeight)
+        assertEquals(160 to 144, Console.GG.frameWidth to Console.GG.frameHeight)
+        assertEquals(256 to 192, Console.SG.frameWidth to Console.SG.frameHeight)
+        assertEquals(listOf("SMS", "GG", "SG-1000"), listOf(Console.SMS, Console.GG, Console.SG).map { it.mark })
+        for (c in listOf(Console.SMS, Console.GG, Console.SG)) {
+            assertEquals(listOf("Auto", "Pro Action Replay", "Game Genie", "Raw"), c.cheatTypes) // sms_cheat_type_t
+            assertFalse(c.hasShoulders)
+            assertFalse(c.hasSelect)
+            assertFalse(c.hasDeltaSkins)
+            assertEquals("2" to "1", c.buttonLabels)
+        }
+        assertEquals("Pro Action Replay or raw", Console.SMS.cheatKinds)
+        assertEquals("Pro Action Replay, Game Genie or raw", Console.GG.cheatKinds)
+        assertEquals("raw", Console.SG.cheatKinds)
+        for (c in listOf(Console.GBA, Console.GB, Console.GBC, Console.NES)) {
+            assertTrue(c.hasSelect)
+            assertTrue(c.hasDeltaSkins)
+            assertEquals("A" to "B", c.buttonLabels)
+        }
     }
 }

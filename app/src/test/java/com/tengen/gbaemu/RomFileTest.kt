@@ -67,6 +67,15 @@ class RomFileTest {
     }
 
     @Test
+    fun aZipHoldingAGgGameIsRead() {
+        val z = zip("readme.txt" to other, "Gear Demo.GG" to game)
+        assertArrayEquals(game, read(z))
+        assertEquals("Gear Demo.GG", RomFile.zipGameName(ByteArrayInputStream(z)))
+        assertTrue(RomFile.zipHasGame(ByteArrayInputStream(zip("a.sms" to game))))
+        assertTrue(RomFile.zipHasGame(ByteArrayInputStream(zip("a.sg" to game))))
+    }
+
+    @Test
     fun aZipWithoutAGameIsRefused() {
         val z = zip("readme.txt" to other, "game.sav" to other)
         assertNotAGame(z, "a zip without a .gba")

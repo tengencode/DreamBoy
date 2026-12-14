@@ -236,7 +236,7 @@ and 9, since `SYSTEMS` has no entry yet); tests `ConsoleTest`, `RomFileTest`, `L
 - `RomFile.GAME_ENDINGS` gains `".sms", ".gg", ".sg"`; `Library.nameOf` strips them; `FolderScan` lists them.
 - `States.sizeOf(256 * 192) == 256 to 192`; `SaveFiles.validSize(16384) == true`.
 
-- [ ] **Step 1: Failing JVM tests:** `ConsoleTest`: `segaEndingsMakeSegaGames` (`x.sms`, `X.GG`, `x.Sg` with made-up
+- [x] **Step 1: Failing JVM tests:** `ConsoleTest`: `segaEndingsMakeSegaGames` (`x.sms`, `X.GG`, `x.Sg` with made-up
   bytes), `segaEndingsNeedTheLogoToBeAnotherConsole` (a valid Game Boy header without the logo named `x.sms` → SMS;
   with the logo → GB; the same for GBA — Review Focus 4), `theSegaHeaderDecidesAnOddName` (`TMR SEGA` at 0x7FF0 with
   region 4 named `x.bin` → SMS; region 7 → GG; at 0x1FF0 → found; region 2 → null), `segaConsolesHaveTheirOwnFamilies`
@@ -246,13 +246,13 @@ and 9, since `SYSTEMS` has no entry yet); tests `ConsoleTest`, `RomFileTest`, `L
   `StatesTest`: `aMasterSystemThumbnailIs256By192`. `SaveFilesTest`: `segaSaveSizesAreValid` (8192, 16384, 32768 —
   Review Focus 5). `UiTextTest` passes on the new first-start text. On-device `ScreensTest`:
   `theGameSheetOffersSettingsOnlyWhereThereAreSome` (SMS yes; GG, SG, GBC no).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement; the first-start and empty-folder texts: "Put .gba, .gb, .gbc, .nes, .sms, .gg, .sg or
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement; the first-start and empty-folder texts: "Put .gba, .gb, .gbc, .nes, .sms, .gg, .sg or
   .zip files there, or pick another folder." (impeccable may shorten it, keeping every ending).
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest` passes. On-device `LibraryDeviceTest.segaGamesFromTheFolderAreListedAndOpen`
+- [x] **Step 4:** `bash tools/dev.sh jvmtest` passes. On-device `LibraryDeviceTest.segaGamesFromTheFolderAreListedAndOpen`
   (`sms_demo.sms` and a zip holding `gg_demo.gg` copied into the test folder: listed, opened, `console == SMS` / `GG`
   after opening). `bash tools/dev.sh androidtest` passes.
-- [ ] **Step 5:** Commit `app: Master System, Game Gear and SG-1000 games in the game list`.
+- [x] **Step 5:** Commit `app: Master System, Game Gear and SG-1000 games in the game list`.
 
 ### Task 3: The TV system setting for Master System games
 

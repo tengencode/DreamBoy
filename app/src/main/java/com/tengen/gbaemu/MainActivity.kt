@@ -892,7 +892,7 @@ class MainActivity : ComponentActivity() {
         NativeBridge.setBios(bios)
         val own = gameSettings.of(gameId)
         NativeBridge.setGameOverrides(own.saveType, own.clock, own.tv)
-        NativeBridge.setGameName(entry.name) // an NES game's TV system on Auto reads it (a "(Europe)" tag)
+        NativeBridge.setGameName(entry.name) // the TV system on Auto reads it (a "(Europe)" tag), and a Sega game's region
         NativeBridge.setLook(Looks.forGame(settings, own))
         val console = entry.console ?: Console.GBA
         val loadError = NativeBridge.loadGame(rom, File(saves, "$gameId.sav").path, console.native)
@@ -901,7 +901,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (own.detects) NativeBridge.cartSetup().let { gameSettings.remember(gameId, it[0], it[1]) }
-        if (own.tv == GameSettings.AUTO) gameSettings.rememberTv(gameId, NativeBridge.tvSystem()) // (NES games only)
+        if (own.tv == GameSettings.AUTO) gameSettings.rememberTv(gameId, NativeBridge.tvSystem()) // (NES and Master System games only)
         hardware = NativeBridge.cartHardware()
         manualLight = null
         val played = entry.copy(id = gameId, lastPlayed = System.currentTimeMillis(),
@@ -1266,6 +1266,10 @@ class MainActivity : ComponentActivity() {
             val h = newBoxHelper()
             val known = boxArt.entry(g.id)?.name?.ifEmpty { null }
             val console = g.console ?: Console.GBA
+            if (!BoxArtHelper.hasLists(console)) { // shortcut: Sega games get their cheat lists in 20b Task 5
+                runOnUiThread { if (onlineCheats != null) onlineCheats = OnlineCheats.Message(CheatSources.NONE_FOUND) }
+                return@thread
+            }
             val names = if (known == null) h.names(console) else null
             val name = known ?: names?.find(g.id, if (console == Console.GBA) code else "") // (only GBA headers carry a game code)
                 ?: bare?.let { names?.find(it, "") }

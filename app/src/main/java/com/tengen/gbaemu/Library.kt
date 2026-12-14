@@ -106,7 +106,7 @@ class Library(filesDir: File) {
 
         fun isGameFile(fileName: String): Boolean = EXTENSIONS.any { fileName.endsWith(it, ignoreCase = true) && fileName.length > it.length }
 
-        /** The name shown: the file name without its `.gba` / `.gb` / `.gbc` / `.nes` / `.ips` / `.ups` / `.bps` / `.zip`. */
+        /** The name shown: the file name without its game ending ([RomFile.GAME_ENDINGS]), `.ips` / `.ups` / `.bps` or `.zip`. */
         fun nameOf(fileName: String): String =
             EXTENSIONS.firstOrNull { fileName.endsWith(it, ignoreCase = true) }?.let { fileName.dropLast(it.length) } ?: fileName
 
