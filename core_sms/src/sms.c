@@ -39,21 +39,24 @@ sms_err_t sms_load_rom(sms_t *s, const uint8_t *rom, size_t size) {
 void sms_reset(sms_t *s) {
     if (!s->rom) return;
     memset(s->ram, 0, sizeof s->ram); /* power-on memory: all zero, the same every time */
-    s->cycles = s->frame_end = 0;
+    s->cycles = 0;
     if (s->console == SMS_CONSOLE_SG) memset(s->cart_ram, 0, sizeof s->cart_ram); /* work RAM, not a save */
     s->run_tv = s->tv;
     s->run_region = s->region;
     s->io_ctrl = 0xFF; /* SMS Power!, "Peripheral ports": every line an input at power-on */
     s->gg_stereo = 0xFF;
     sms_mapper_reset(s);
+    sms_vdp_reset(s);
     sms_z80_reset(s);
 }
 
 void sms_run_frame(sms_t *s) {
     if (!s->rom) return;
-    const sms_timing_t *t = &sms_timings[s->run_tv];
-    s->frame_end += (uint64_t)t->lines * t->cycles_per_line;
-    while (s->cycles < s->frame_end) sms_z80_step(s);
+    s->vdp.frame_ready = false;
+    while (!s->vdp.frame_ready) {
+        sms_z80_step(s);
+        if (s->cycles - s->vdp.line_start >= 228) sms_sync(s);
+    }
 }
 
 void sms_set_keys(sms_t *s, uint8_t pressed) {

@@ -137,6 +137,11 @@ static uint8_t port_dd(const sms_t *s) {
     return v;
 }
 
+/* The two TH lines' levels as $3F sets them: an input floats high, an output is its level bit. */
+static unsigned th_levels(uint8_t io) {
+    return ((io & 0x02) || (io & 0x20) ? 1u : 0u) | ((io & 0x08) || (io & 0x80) ? 2u : 0u);
+}
+
 uint8_t sms_port_in(sms_t *s, uint8_t port) {
     if (s->console == SMS_CONSOLE_GG && port <= 0x06) {
         /* $00: bit 7 Start (0 = pressed), bit 6 the region (1 = overseas), bit 5 0 = NTSC; $01-$05 the idle link
@@ -146,9 +151,8 @@ uint8_t sms_port_in(sms_t *s, uint8_t port) {
         return (uint8_t)((s->start ? 0 : 0x80) | (s->run_region == SMS_REGION_JAPAN ? 0 : 0x40));
     }
     switch (port & 0xC1) {
-    case 0x40: case 0x41:
-        return s->console == SMS_CONSOLE_SG ? 0xFF : 0x00; /* the V / H counters: the VDP comes in Task 6 */
-    case 0x80: case 0x81: return 0x00;                     /* the VDP's data / control: Task 6 */
+    case 0x40: case 0x41: return s->console == SMS_CONSOLE_SG ? 0xFF : sms_vdp_in(s, port); /* the V / H counters */
+    case 0x80: case 0x81: return sms_vdp_in(s, port);
     case 0xC0: return port_dc(s);
     case 0xC1: return port_dd(s);
     default: return 0xFF;
@@ -160,5 +164,13 @@ void sms_port_out(sms_t *s, uint8_t port, uint8_t v) {
         if (port == 0x06) s->gg_stereo = v;
         return;
     }
-    if ((port & 0xC1) == 0x01 && s->console != SMS_CONSOLE_SG) s->io_ctrl = v; /* $3F; $3E (memory control): no BIOS */
+    switch (port & 0xC1) {
+    case 0x01: /* $3F; $3E (memory control) does nothing without a BIOS */
+        if (s->console == SMS_CONSOLE_SG) return;
+        if (th_levels(s->io_ctrl) != th_levels(v)) sms_vdp_latch_h(s); /* a TH line changes: the H counter latches */
+        s->io_ctrl = v;
+        return;
+    case 0x80: case 0x81: sms_vdp_out(s, port, v); return;
+    default: return; /* $40-$7F: the sound chip (Task 10) */
+    }
 }

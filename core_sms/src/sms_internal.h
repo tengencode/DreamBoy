@@ -44,6 +44,26 @@ typedef struct {
 
 #define SMS_CART_RAM 0x8000u
 
+/* The picture chip (vdp.c). */
+typedef struct {
+    uint8_t vram[0x4000];
+    uint8_t cram[64]; /* Master System 32 bytes of 6-bit colours; Game Gear 64 (32 12-bit colours, low byte first) */
+    uint8_t reg[16];
+    uint16_t addr;    /* 14 bits */
+    uint8_t code;     /* the control port's top 2 bits: 0 VRAM read, 1 VRAM write, 2 register, 3 CRAM */
+    uint8_t buffer;   /* the read buffer */
+    uint8_t cram_latch;
+    uint8_t status;   /* bit 7 frame, 6 sprite overflow / fifth sprite, 5 collision; TMS9918 bits 0-4 its number */
+    uint8_t counter;  /* the line counter */
+    uint8_t hcount;   /* the latched H counter */
+    bool latch;       /* the first control byte came */
+    bool line_pending;
+    bool frame_ready; /* the frame's shown lines are done: sms_run_frame stops at the next instruction boundary */
+    uint16_t line;    /* the line now, 0 to 261 / 312 */
+    uint64_t line_start; /* the CPU cycle the line began at */
+    uint64_t frames;
+} sms_vdp_t;
+
 struct sms {
     sms_console_t console;
     sms_tv_t tv;         /* for the next load / reset */
@@ -70,8 +90,8 @@ struct sms {
     sms_region_t run_region;
     uint16_t frame[256 * 192]; /* the shown picture, sms_width x sms_height (drawn from 20a Task 7 on) */
     sms_z80_t z80;
+    sms_vdp_t vdp;
     uint64_t cycles;    /* T-states since power-on; during a port access, the access's own T-state */
-    uint64_t frame_end; /* the T-state the running frame ends at */
     sms_tv_t run_tv;    /* the TV system the machine was powered on with */
 };
 
@@ -83,6 +103,15 @@ void sms_z80_reset(sms_t *s);
 int sms_z80_step(sms_t *s);              /* one instruction or interrupt entry; returns its T-states */
 void sms_z80_irq(sms_t *s, int level);   /* the /INT line, level-triggered */
 void sms_z80_nmi(sms_t *s);              /* an NMI edge */
+
+/* vdp.c. sms_sync catches the picture chip up to s->cycles (before every port access and at each line's end). */
+void sms_vdp_reset(sms_t *s);
+void sms_sync(sms_t *s);
+void sms_vdp_line_end(sms_t *s);
+int sms_vdp_height(const sms_t *s);
+uint8_t sms_vdp_in(sms_t *s, uint8_t port);         /* $40-$BF: the counters, data, status */
+void sms_vdp_out(sms_t *s, uint8_t port, uint8_t v); /* $80-$BF: data, control */
+void sms_vdp_latch_h(sms_t *s);                      /* a TH line changed: the H counter is latched */
 
 /* bus.c: the CPU's memory and ports, the cartridge types. A port access happens at s->cycles (the CPU sets it to the access's T-state). */
 void sms_mapper_reset(sms_t *s);

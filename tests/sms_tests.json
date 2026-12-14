@@ -1,1 +1,4 @@
-{"tests": []}
+{"tests": [
+  {"name": "zexdoc", "rom": "zexall/zexdoc.sms", "mode": "sramtext", "expect": "Tests complete", "frames": 334300, "slow": true},
+  {"name": "zexall", "rom": "zexall/zexall.sms", "mode": "sramtext", "expect": "Tests complete", "frames": 396000, "slow": true}
+]}

@@ -238,6 +238,6 @@ TEST(sms_z80_prefix_flood) {
     sms_t *s = smstu_boot(SMS_CONSOLE_SMS, code, sizeof code);
     for (int i = 0; i < 0x2000; i++) s->ram[i] = 0xDD;
     sms_run_frame(s);
-    CHECK(sms_debug_cycles(s) >= 59736 && sms_debug_cycles(s) < 59736 + 20);
+    CHECK(sms_debug_cycles(s) >= 192 * 228 && sms_debug_cycles(s) < 192 * 228 + 20);
     sms_destroy(s);
 }

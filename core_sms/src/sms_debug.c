@@ -55,7 +55,9 @@ uint8_t sms_debug_peek(const sms_t *s, uint16_t addr) {
 }
 
 void sms_debug_step(sms_t *s) {
-    if (s->rom) sms_z80_step(s);
+    if (!s->rom) return;
+    sms_z80_step(s);
+    sms_sync(s);
 }
 
 uint64_t sms_debug_cycles(const sms_t *s) {
@@ -72,4 +74,25 @@ void sms_debug_out(sms_t *s, uint8_t port, uint8_t v) {
 
 int sms_debug_mapper(const sms_t *s) {
     return s->mapper.type;
+}
+
+void sms_debug_vdp_pos(const sms_t *s, int *line, int *cycle) {
+    *line = s->vdp.line;
+    *cycle = (int)(s->cycles - s->vdp.line_start);
+}
+
+uint64_t sms_debug_frames(const sms_t *s) {
+    return s->vdp.frames;
+}
+
+const uint8_t *sms_debug_vram(const sms_t *s) {
+    return s->vdp.vram;
+}
+
+const uint8_t *sms_debug_cram(const sms_t *s) {
+    return s->vdp.cram;
+}
+
+uint8_t sms_debug_vdp_reg(const sms_t *s, int r) {
+    return s->vdp.reg[r & 15];
 }

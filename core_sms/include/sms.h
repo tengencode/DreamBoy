@@ -61,8 +61,9 @@ sms_region_t sms_region_auto(const char *name);
 /* Copies the ROM (a 512-byte copier header skipped) and powers the machine on; on an error the machine is unchanged. */
 sms_err_t sms_load_rom(sms_t *s, const uint8_t *rom, size_t size);
 void sms_reset(sms_t *s); /* power off and on; nothing without a game */
-/* One frame: runs until the frame's T-states are used (59,736 NTSC, 71,364 PAL), ending on an instruction boundary;
- * the next frame ends that many T-states after the last one's end, so the overshoot never adds up. */
+/* One frame: runs until the first instruction boundary at or after the picture chip reaches line 192 (the picture
+ * finished; the frame interrupt comes in the next call, after the keys are set). A 224- or 240-line picture ends
+ * after the middle 192 lines the app shows (line 208 / 216). 59,736 T-states a frame NTSC, 71,364 PAL. */
 void sms_run_frame(sms_t *s);
 /* Player 1, SMS_KEY_*. Start is the Game Gear's Start; on the Master System and the SG-1000 the console's Pause
  * button: an NMI when it goes down, not while it is held. */

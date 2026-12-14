@@ -97,9 +97,9 @@ TEST(sms_z80_interrupts) {
 /* Review Focus 4: a frame always ends with its cycles, whatever the game does. */
 TEST(sms_cpu_halt_frame_returns) {
     sms_t *s = BOOT(0xF3, 0x76); /* DI; HALT */
-    sms_run_frame(s);
+    sms_run_frame(s); /* power-on to the picture chip's line 192 */
     uint64_t last = sms_debug_cycles(s);
-    CHECK(last >= 59736 && last < 59736 + 4);
+    CHECK(last >= 192 * 228 && last < 192 * 228 + 4);
     for (int i = 0; i < 3; i++) {
         sms_run_frame(s);
         CHECK_EQ(sms_debug_cycles(s) - last, 59736);
@@ -110,9 +110,16 @@ TEST(sms_cpu_halt_frame_returns) {
     for (int i = 1; i <= 3; i++) {
         sms_run_frame(s);
         uint64_t now = sms_debug_cycles(s);
-        CHECK(now >= 59736u * i && now < 59736u * i + 12);
+        CHECK(now >= 192 * 228 + 59736u * (i - 1) && now < 192 * 228 + 59736u * (i - 1) + 12);
     }
     sms_destroy(s);
+}
+
+/* /INT held low by the picture chip: the frame flag set and frame interrupts on, the status never read. */
+static void hold_int(sms_t *s) {
+    s->vdp.status = 0x80;
+    s->vdp.reg[1] = 0x20;
+    sms_z80_irq(s, 1);
 }
 
 TEST(sms_z80_ei_chain) {
@@ -121,7 +128,7 @@ TEST(sms_z80_ei_chain) {
     code[4000] = 0x00, code[4001] = 0x76;
     sms_t *s = smstu_boot(SMS_CONSOLE_SMS, code, sizeof code);
     smstu_step(s); /* JP $0100 */
-    sms_z80_irq(s, 1);
+    hold_int(s);
     for (int i = 0; i < 4000; i++) {
         smstu_step(s);
         CHECK_EQ(REG(s, PC), 0x0101 + i);
@@ -133,10 +140,11 @@ TEST(sms_z80_ei_chain) {
     sms_destroy(s);
     /* the line held all along: a frame still ends once a frame */
     s = smstu_boot(SMS_CONSOLE_SMS, code, sizeof code);
-    sms_z80_irq(s, 1);
+    hold_int(s);
     for (int i = 1; i <= 3; i++) {
         sms_run_frame(s);
-        CHECK(sms_debug_cycles(s) >= 59736u * i && sms_debug_cycles(s) < 59736u * i + 20);
+        uint64_t end = 192 * 228 + 59736u * (i - 1);
+        CHECK(sms_debug_cycles(s) >= end && sms_debug_cycles(s) < end + 20);
     }
     sms_destroy(s);
 }

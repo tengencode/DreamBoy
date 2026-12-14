@@ -450,7 +450,7 @@ the exercisers' several billion T-states). Say this in `dev.sh`'s help.
   zip (its `.sms` files into `zexall/`), the VDP test zip (its `.sms` into `vdptest/`), `SMSTestSuite.sms` — the URLs
   and sizes in the table above, each pinned by SHA-256 after two matching downloads. Update the module's docstring. Run
   it.
-- [ ] **Step 6:** `zexdoc` and `zexall` in `sms_tests.json` (check the zip's file names). They need the VDP only to
+- [x] **Step 6:** `zexdoc` and `zexall` in `sms_tests.json` (check the zip's file names). They need the VDP only to
   the point of not hanging (their text also goes to cartridge RAM); if they wait on a frame interrupt that Task 6
   brings, mark them in PROGRESS.md and finish this step after Task 6. `ctest --test-dir build/release -R sms_zex` →
   every group `OK` in both. Every failing group is a CPU bug: fix it test-first with superpowers:systematic-debugging.
@@ -497,11 +497,11 @@ All numbers from Charles MacDonald's VDP notes (SMS Power!'s "Sega Master System
 - **The SG-1000 (TMS9918)** has the same ports with the TMS rules: status bit 7 frame flag, bit 6 the fifth-sprite
   flag with bits 0–4 its number, bit 5 collision; no line counter; no H counter; registers 0–7 only.
 
-- [ ] **Step 1: Failing register tests:** `sms_vdp_control_latch` (each code; reading status between the bytes resets
+- [x] **Step 1: Failing register tests:** `sms_vdp_control_latch` (each code; reading status between the bytes resets
   it), `sms_vdp_read_buffer`, `sms_vdp_vram_wrap`, `sms_vdp_cram_sms` (6-bit; the address wraps at 32),
   `gg_vdp_cram_latch` (an odd write alone with no even before writes the latch's old byte; 12-bit values read back
   from `sms_debug_cram`), `sms_vdp_status_clears`, `sms_vdp_register_write`, `sg_vdp_status_bits`.
-- [ ] **Step 2: Failing timing tests:** `sms_vdp_frame_lines` (NTSC 262 × 228, PAL 313 × 228, `sms_debug_vdp_pos`
+- [x] **Step 2: Failing timing tests:** `sms_vdp_frame_lines` (NTSC 262 × 228, PAL 313 × 228, `sms_debug_vdp_pos`
   after `sms_run_frame` = line 192 ± 1 instruction), `sms_vdp_vcounter_jumps` (every mode above, NTSC and PAL: the
   sequence read with `IN A,($7E)` at a known cycle of each line), `sms_vdp_hcounter_latch`, `sms_vdp_line_irq` (register
   10 = 0 → every line; 31 → lines 31, 63, …; reloaded in the blank area; changing register 10 mid-frame takes effect at
@@ -511,9 +511,9 @@ All numbers from Charles MacDonald's VDP notes (SMS Power!'s "Sega Master System
   every `sms_run_frame` returns, one frame each, 59,736 cycles ± 1 instruction), `sms_vdp_port_access_synced` (a
   status read whose I/O cycle falls one CPU cycle before the frame flag's cycle sees it clear, one at that cycle sees
   it set: the catch-up is exact).
-- [ ] **Step 3–4:** fail; implement; pass.
-- [ ] **Step 5:** if Task 5 Step 6 waited for this task, finish it now (both exercisers pass).
-- [ ] **Step 6:** Commit `sms: the picture chip's registers, counters and interrupts`.
+- [x] **Step 3–4:** fail; implement; pass.
+- [x] **Step 5:** if Task 5 Step 6 waited for this task, finish it now (both exercisers pass).
+- [x] **Step 6:** Commit `sms: the picture chip's registers, counters and interrupts`.
 
 ### Task 7: The picture — mode 4 backgrounds, the palettes, the Game Gear window
 

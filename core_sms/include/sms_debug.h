@@ -23,6 +23,12 @@ uint8_t sms_debug_in(sms_t *s, uint8_t port);
 void sms_debug_out(sms_t *s, uint8_t port, uint8_t v);
 enum { SMS_MAPPER_NONE, SMS_MAPPER_SEGA, SMS_MAPPER_CODEMASTERS, SMS_MAPPER_KOREAN };
 int sms_debug_mapper(const sms_t *s); /* SMS_MAPPER_*: the cartridge type picked so far */
+/* The picture chip: its line (0-261 / 0-312) and the CPU cycle within it (0-227). */
+void sms_debug_vdp_pos(const sms_t *s, int *line, int *cycle);
+uint64_t sms_debug_frames(const sms_t *s); /* frames finished (sms_run_frame's end point reached) since power-on */
+const uint8_t *sms_debug_vram(const sms_t *s); /* 16 KiB */
+const uint8_t *sms_debug_cram(const sms_t *s); /* 32 bytes (Game Gear 64) */
+uint8_t sms_debug_vdp_reg(const sms_t *s, int r);
 
 #ifdef __cplusplus
 }
