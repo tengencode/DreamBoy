@@ -34,6 +34,16 @@ typedef struct {
     bool nmi;      /* an NMI edge not yet taken */
 } sms_z80_t;
 
+/* The cartridge type and its registers (bus.c). */
+typedef struct {
+    int type;        /* SMS_MAPPER_*: Sega until a Codemasters header or a write says otherwise */
+    bool decided;    /* the type can no longer change */
+    uint8_t ctrl;    /* the Sega mapper's $FFFC */
+    uint8_t bank[3]; /* the three 16 KiB slots' banks */
+} sms_mapper_t;
+
+#define SMS_CART_RAM 0x8000u
+
 struct sms {
     sms_console_t console;
     sms_tv_t tv;         /* for the next load / reset */
@@ -47,6 +57,17 @@ struct sms {
     uint32_t crc32;     /* of the whole file */
 
     uint8_t ram[SMS_RAM_SIZE];
+    uint8_t cart_ram[SMS_CART_RAM]; /* the cartridge's RAM (saved); the SG-1000's 8 KiB of work RAM at $8000 */
+    uint32_t save_used;             /* one past the highest cartridge RAM byte written since the game loaded */
+    bool save_dirty;
+    sms_mapper_t mapper;
+    uint8_t *page[6];  /* $0000-$BFFF in 8 KiB pages */
+    uint8_t page_ram;  /* bit n: page n is cartridge RAM (writes land) */
+    uint8_t pad;       /* player 1 as $DC's bits: up, down, left, right, 1, 2 (1 = pressed) */
+    bool start;        /* Start / Pause held */
+    uint8_t io_ctrl;   /* $3F: the TR / TH lines' directions and levels */
+    uint8_t gg_stereo; /* the Game Gear's $06 */
+    sms_region_t run_region;
     sms_z80_t z80;
     uint64_t cycles;    /* T-states since power-on; during a port access, the access's own T-state */
     uint64_t frame_end; /* the T-state the running frame ends at */
@@ -62,7 +83,9 @@ int sms_z80_step(sms_t *s);              /* one instruction or interrupt entry; 
 void sms_z80_irq(sms_t *s, int level);   /* the /INT line, level-triggered */
 void sms_z80_nmi(sms_t *s);              /* an NMI edge */
 
-/* bus.c: the CPU's memory and ports. A port access happens at s->cycles (the CPU sets it to the access's T-state). */
+/* bus.c: the CPU's memory and ports, the cartridge types. A port access happens at s->cycles (the CPU sets it to the access's T-state). */
+void sms_mapper_reset(sms_t *s);
+void sms_map(sms_t *s);
 uint8_t sms_mem_read(sms_t *s, uint16_t addr);
 void sms_mem_write(sms_t *s, uint16_t addr, uint8_t v);
 uint8_t sms_mem_peek(const sms_t *s, uint16_t addr);

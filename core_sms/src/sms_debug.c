@@ -61,3 +61,15 @@ void sms_debug_step(sms_t *s) {
 uint64_t sms_debug_cycles(const sms_t *s) {
     return s->cycles;
 }
+
+uint8_t sms_debug_in(sms_t *s, uint8_t port) {
+    return sms_port_in(s, port);
+}
+
+void sms_debug_out(sms_t *s, uint8_t port, uint8_t v) {
+    sms_port_out(s, port, v);
+}
+
+int sms_debug_mapper(const sms_t *s) {
+    return s->mapper.type;
+}

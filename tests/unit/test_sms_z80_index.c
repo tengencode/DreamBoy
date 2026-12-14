@@ -220,12 +220,12 @@ TEST(sms_z80_prefix_chains) {
 
 TEST(sms_z80_ed_io_undocumented) {
     sms_t *s = boot();
-    SET(s, BC, 0x12BE), SET(s, AF, 0x7701), SET(s, HL, 0x4444);
-    CHECK_EQ(EXEC(s, 0xED, 0x70), 12); /* IN (C): flags only ($FF read here: S Y X P/V, C kept) */
+    SET(s, BC, 0x123E), SET(s, AF, 0x7701), SET(s, HL, 0x4444); /* port $3E reads $FF */
+    CHECK_EQ(EXEC(s, 0xED, 0x70), 12); /* IN (C): flags only (S Y X P/V from $FF, C kept) */
     CHECK_EQ(REG(s, AF), 0x77AD);
     CHECK_EQ(REG(s, HL), 0x4444);
-    CHECK_EQ(REG(s, BC), 0x12BE);
-    CHECK_EQ(REG(s, WZ), 0x12BF);
+    CHECK_EQ(REG(s, BC), 0x123E);
+    CHECK_EQ(REG(s, WZ), 0x123F);
     CHECK_EQ(EXEC(s, 0xED, 0x71), 12); /* OUT (C),0 */
     CHECK_EQ(REG(s, AF), 0x77AD);
     sms_destroy(s);

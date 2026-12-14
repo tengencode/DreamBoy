@@ -392,7 +392,7 @@ port control" pages and the Game Gear's "GG ports" notes); `sms_set_keys`; the s
   Power!'s "Region detection" page says a Japanese console reads them (pin the page's values in the test). Game Gear
   — port $00 bit 6. **No FM unit:** port $F2 behaves as any other even port in $C0–$FF (it reads `$DC`).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `sms_sega_mapper_banks` (each slot, the fixed first 1 KiB of slot 0, the RAM halves at $8000, RAM written through
     the mapper registers' mirror at $DFFC–$DFFF reads back), `sms_mapper_banks_wrap` (Review Focus 2: every register
     0x00 / 0xFF on a 32 KiB, a 40 KiB and a 64 KiB ROM; read all of $0000–$FFFF — no sanitizer error),
@@ -406,8 +406,8 @@ port control" pages and the Game Gear's "GG ports" notes); `sms_set_keys`; the s
     (`sms_set_keys` → `$DC` bits; Select does nothing), `sms_pause_nmi_edge` (Review Focus 4: held 600 frames → one NMI;
     released and pressed → a second), `gg_start_port`, `sms_region_answers` (overseas / Japan, Master System and Game
     Gear), `sms_no_fm_unit` (writes 0–7 to $F2, each read returns `$DC`'s value).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `sms: memory, ports, the cartridge types, controllers and the region`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `sms: memory, ports, the cartridge types, controllers and the region`.
 
 ### Task 5: The machine layer, the test runner, ZEXDOC and ZEXALL
 

@@ -29,6 +29,9 @@ sms_console_t sms_console(const sms_t *s) {
 sms_err_t sms_load_rom(sms_t *s, const uint8_t *rom, size_t size) {
     sms_err_t err = sms_cart_load(s, rom, size);
     if (err != SMS_OK) return err;
+    memset(s->cart_ram, 0, sizeof s->cart_ram); /* the new game's RAM; sms_save_read may fill it */
+    s->save_used = 0;
+    s->save_dirty = false;
     sms_reset(s);
     return SMS_OK;
 }
@@ -37,7 +40,12 @@ void sms_reset(sms_t *s) {
     if (!s->rom) return;
     memset(s->ram, 0, sizeof s->ram); /* power-on memory: all zero, the same every time */
     s->cycles = s->frame_end = 0;
+    if (s->console == SMS_CONSOLE_SG) memset(s->cart_ram, 0, sizeof s->cart_ram); /* work RAM, not a save */
     s->run_tv = s->tv;
+    s->run_region = s->region;
+    s->io_ctrl = 0xFF; /* SMS Power!, "Peripheral ports": every line an input at power-on */
+    s->gg_stereo = 0xFF;
+    sms_mapper_reset(s);
     sms_z80_reset(s);
 }
 
@@ -46,6 +54,19 @@ void sms_run_frame(sms_t *s) {
     const sms_timing_t *t = &sms_timings[s->run_tv];
     s->frame_end += (uint64_t)t->lines * t->cycles_per_line;
     while (s->cycles < s->frame_end) sms_z80_step(s);
+}
+
+void sms_set_keys(sms_t *s, uint8_t pressed) {
+    bool start = (pressed & SMS_KEY_START) != 0;
+    if (start && !s->start && s->console != SMS_CONSOLE_GG) sms_z80_nmi(s); /* Pause */
+    s->start = start;
+    s->pad = (uint8_t)((pressed & SMS_KEY_UP ? 0x01 : 0) | (pressed & SMS_KEY_DOWN ? 0x02 : 0) |
+                       (pressed & SMS_KEY_LEFT ? 0x04 : 0) | (pressed & SMS_KEY_RIGHT ? 0x08 : 0) |
+                       (pressed & SMS_KEY_1 ? 0x10 : 0) | (pressed & SMS_KEY_2 ? 0x20 : 0));
+}
+
+const uint8_t *sms_ram(const sms_t *s) {
+    return s->ram;
 }
 
 void sms_set_tv(sms_t *s, sms_tv_t tv) {

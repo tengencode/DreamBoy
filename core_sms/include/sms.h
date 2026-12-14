@@ -64,9 +64,21 @@ void sms_reset(sms_t *s); /* power off and on; nothing without a game */
 /* One frame: runs until the frame's T-states are used (59,736 NTSC, 71,364 PAL), ending on an instruction boundary;
  * the next frame ends that many T-states after the last one's end, so the overshoot never adds up. */
 void sms_run_frame(sms_t *s);
+/* Player 1, SMS_KEY_*. Start is the Game Gear's Start; on the Master System and the SG-1000 the console's Pause
+ * button: an NMI when it goes down, not while it is held. */
+void sms_set_keys(sms_t *s, uint8_t pressed);
+const uint8_t *sms_ram(const sms_t *s); /* the 8 KiB system RAM (SG-1000: its 1 KiB in the first bytes) */
 int sms_width(const sms_t *s);  /* 256, or 160 (Game Gear) */
 int sms_height(const sms_t *s); /* 192, or 144 (Game Gear) */
 uint32_t sms_rom_crc32(const sms_t *s); /* of the whole file, a copier header included */
+
+/* The save file: the cartridge RAM a game has used (no header says a cartridge has a battery). 0 until the game
+ * switched its RAM on and wrote it; then 8, 16 or 32 KiB, as far as its writes reached. The SG-1000: never. */
+size_t sms_save_size(const sms_t *s);
+size_t sms_save_write(const sms_t *s, uint8_t *buf, size_t cap); /* bytes written; 0 if cap is too small */
+/* Puts a save file back (after sms_load_rom). Any length is taken: what fits is copied, the rest is 0. */
+void sms_save_read(sms_t *s, const uint8_t *data, size_t size);
+int sms_save_dirty(sms_t *s); /* 1 if the game wrote its cartridge RAM since the last call (then clears it) */
 
 #ifdef __cplusplus
 }
