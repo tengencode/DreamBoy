@@ -434,7 +434,7 @@ complete","frames":2000000,"slow":true}, {"name":"…","rom":"…","mode":"hash"
 `build_release && ctest --test-dir build/release -L slow "$@"` (the Debug + sanitizer build is about 10× too slow for
 the exercisers' several billion T-states). Say this in `dev.sh`'s help.
 
-- [ ] **Step 1: Failing unit tests** (`test_machine.c`): `machine_detect_sms_family` (Review Focus 1: `.sms` / `.gg` /
+- [x] **Step 1: Failing unit tests** (`test_machine.c`): `machine_detect_sms_family` (Review Focus 1: `.sms` / `.gg` /
   `.sg` in any case; an `NES\x1A` file named `x.sms` → NES; a real-shaped Game Boy file (logo + checksum) named
   `x.gg` → Game Boy; a `.sms` file that passes the Game Boy size + checksum test but has no logo → SMS; a nameless
   file with `TMR SEGA` at $7FF0 and region nibble 4 → SMS, 6 → GG, 1 → NONE; at $3FF0 and $1FF0 likewise; a nameless
@@ -443,10 +443,10 @@ the exercisers' several billion T-states). Say this in `dev.sh`'s help.
   59.9227 (± 0.0001); `machine_sms_no_extras`; `machine_kind_numbers_unchanged` gains `MACHINE_SMS == 5`,
   `MACHINE_GG == 6`, `MACHINE_SG == 7`; `machine_state_kind_mismatch` gains a Master System state into a Game Gear
   machine (refused).
-- [ ] **Step 2–3:** fail; implement (`struct machine` gets a fourth pointer).
-- [ ] **Step 4: Port the tools.** `bash tools/dev.sh test` → every existing CTest test passes unchanged.
+- [x] **Step 2–3:** fail; implement (`struct machine` gets a fourth pointer).
+- [x] **Step 4: Port the tools.** `bash tools/dev.sh test` → every existing CTest test passes unchanged.
   `bash tools/dev.sh apk` → the app still builds (it links `machine`).
-- [ ] **Step 5: Fetch.** Add to `tools/fetch_test_roms.py` (`fetch_sms()`, into `tests/roms/sms/`): the ZEXALL-SMS
+- [x] **Step 5: Fetch.** Add to `tools/fetch_test_roms.py` (`fetch_sms()`, into `tests/roms/sms/`): the ZEXALL-SMS
   zip (its `.sms` files into `zexall/`), the VDP test zip (its `.sms` into `vdptest/`), `SMSTestSuite.sms` — the URLs
   and sizes in the table above, each pinned by SHA-256 after two matching downloads. Update the module's docstring. Run
   it.
@@ -455,7 +455,7 @@ the exercisers' several billion T-states). Say this in `dev.sh`'s help.
   brings, mark them in PROGRESS.md and finish this step after Task 6. `ctest --test-dir build/release -R sms_zex` →
   every group `OK` in both. Every failing group is a CPU bug: fix it test-first with superpowers:systematic-debugging.
   Record the frames each took in `sms_tests.json`'s `frames` (rounded up by 25 %) and the run times in PROGRESS.md.
-- [ ] **Step 7:** Commit `machine: the Master System, Game Gear and SG-1000 join the machine layer; ZEXALL passes`.
+- [x] **Step 7:** Commit `machine: the Master System, Game Gear and SG-1000 join the machine layer; ZEXALL passes`.
 
 ### Task 6: The picture chip — registers, counters and interrupts
 

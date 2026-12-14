@@ -68,6 +68,7 @@ struct sms {
     uint8_t io_ctrl;   /* $3F: the TR / TH lines' directions and levels */
     uint8_t gg_stereo; /* the Game Gear's $06 */
     sms_region_t run_region;
+    uint16_t frame[256 * 192]; /* the shown picture, sms_width x sms_height (drawn from 20a Task 7 on) */
     sms_z80_t z80;
     uint64_t cycles;    /* T-states since power-on; during a port access, the access's own T-state */
     uint64_t frame_end; /* the T-state the running frame ends at */

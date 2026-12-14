@@ -45,6 +45,14 @@
  * --nes-memtext <text>: blargg's NES ROMs, which write DE B0 61 to $6001 and their status to $6000 (0x80 while
  *   running, 0x81 = press reset in 100 ms, else done; 0 = passed) and their text from $6004: PASS on status 0 with
  *   <text> in the text. Within --frames (default 3600).
+ * Master System, Game Gear and SG-1000 ROMs run through the same options as NES ones (not the --nes-... ones or
+ * --cheat), plus:
+ * --tv auto|ntsc|pal (auto: the file name's region tags), --region auto|japan|overseas (auto: the file name's tags),
+ * --console sms|gg|sg (run the ROM as that console's game, whatever its file name says; also for --state-at's new
+ *   machine).
+ * --sms-sramtext <text>: ZEXALL's Master System port, which writes its text to the cartridge RAM too: run until that
+ *   RAM holds <text>; PASS when its text has no "expected" (a failing group's line), else FAIL with the text. Within
+ *   --frames (default 3600).
  * Exit codes: 0 pass/done, 1 fail, 2 timeout, 3 usage/load error, 77 ROM missing (CTest skip).
  */
 #include <inttypes.h>
@@ -64,6 +72,8 @@
 #include "nes.h"
 #include "nes_debug.h"
 #include "png.h"
+#include "sms.h"
+#include "sms_debug.h"
 #include "wav.h"
 
 #define REWIND_BUDGET (64u * 1024 * 1024)
@@ -204,6 +214,10 @@ static bool switch_machine(machine_t **m, const uint8_t *bios, size_t bios_size,
     uint8_t *state = malloc(size ? size : 1);
     machine_t *fresh = machine_create(machine_kind(*m));
     if (fresh && machine_nes(fresh)) nes_set_timing(machine_nes(fresh), nes_timing(machine_nes(*m)));
+    if (fresh && machine_sms(fresh)) {
+        sms_set_tv(machine_sms(fresh), sms_tv(machine_sms(*m)));
+        sms_set_region(machine_sms(fresh), sms_region(machine_sms(*m)));
+    }
     bool ok = state && fresh && size && machine_state_save(*m, state, size) == size &&
               (!bios || gba_load_bios(machine_gba(fresh), bios, bios_size) == GBA_OK) &&
               machine_load_rom(fresh, rom, rom_size) == MACHINE_OK &&
@@ -352,6 +366,30 @@ static int run_nes_memtext(machine_t *m, const char *expect, long frames, audio_
     return EXIT_TIMEOUT;
 }
 
+/* ZEXALL's Master System port: its text in the cartridge RAM (see the top of this file). */
+static int run_sms_sramtext(machine_t *m, const char *expect, long frames, audio_out_t *audio, const char *rom) {
+    sms_t *s = machine_sms(m);
+    static uint8_t ram[0x8001];
+    size_t n = 0;
+    for (long frame = 0; frame < frames; frame++) {
+        run_frame(m, audio);
+        if (!sms_save_dirty(s)) continue;
+        n = sms_save_write(s, ram, sizeof ram - 1);
+        ram[n] = 0;
+        const char *text = (const char *)ram;
+        if (!strstr(text, expect)) continue;
+        if (!strstr(text, "expected")) {
+            printf("PASS %s (%ld frames)\n", rom, frame + 1);
+            return EXIT_PASS;
+        }
+        printf("FAIL %s:\n%s\n", rom, text);
+        return EXIT_FAILED;
+    }
+    printf("TIMEOUT %s after %ld frames (pc=%04X); the text so far:\n%s\n", rom, frames,
+           sms_debug_reg(s, SMS_REG_PC), (const char *)ram);
+    return EXIT_TIMEOUT;
+}
+
 /* A cheat file: an optional type line ("type: auto|ar|gs|cb|raw" for a Game Boy Advance game, "type: auto|gg|raw"
  * for an NES one), then the codes. */
 typedef struct {
@@ -430,7 +468,8 @@ static int usage(void) {
                     "                  [--load-state <file>] [--write-state <file>] [--cheat <file>]...\n"
                     "                  [--shots-every <n> --shots-dir <dir>] [--notes] [--keys @<file>]\n"
                     "                  [--gb-serial <text> | --gb-memtext <text> | --gb-mooneye]\n"
-                    "                  [--tv auto|ntsc|pal] [--nes-log <file> | --nes-memtext <text>]\n");
+                    "                  [--tv auto|ntsc|pal] [--nes-log <file> | --nes-memtext <text>]\n"
+                    "                  [--region auto|japan|overseas] [--console sms|gg|sg] [--sms-sramtext <text>]\n");
     return EXIT_USAGE;
 }
 
@@ -457,6 +496,7 @@ int main(int argc, char **argv) {
     int gb_test = GB_TEST_NONE;
     const char *gb_expect = "";
     const char *tv_arg = NULL, *nes_log = NULL, *nes_memtext = NULL;
+    const char *region_arg = NULL, *console_arg = NULL, *sms_sramtext = NULL;
     uint8_t *bios = NULL; /* kept for --state-at's new machine */
     size_t bios_size = 0;
     for (int i = 1; i < argc; i++) {
@@ -491,6 +531,9 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--tv") && i + 1 < argc) tv_arg = argv[++i];
         else if (!strcmp(argv[i], "--nes-log") && i + 1 < argc) nes_log = argv[++i];
         else if (!strcmp(argv[i], "--nes-memtext") && i + 1 < argc) nes_memtext = argv[++i];
+        else if (!strcmp(argv[i], "--region") && i + 1 < argc) region_arg = argv[++i];
+        else if (!strcmp(argv[i], "--console") && i + 1 < argc) console_arg = argv[++i];
+        else if (!strcmp(argv[i], "--sms-sramtext") && i + 1 < argc) sms_sramtext = argv[++i];
         else if (!strcmp(argv[i], "--cheat") && i + 1 < argc && cheat_count < MAX_CHEATS) cheat_paths[cheat_count++] = argv[++i];
         else if (!strcmp(argv[i], "--rewind-at") && i + 1 < argc) {
             char *end;
@@ -507,6 +550,10 @@ int main(int argc, char **argv) {
     if (hardware && !parse_hardware(hardware, &hw_flags)) return usage();
     if (tv_arg && strcmp(tv_arg, "auto") && strcmp(tv_arg, "ntsc") && strcmp(tv_arg, "pal")) return usage();
     if (nes_log && nes_memtext) return usage();
+    if (region_arg && strcmp(region_arg, "auto") && strcmp(region_arg, "japan") && strcmp(region_arg, "overseas"))
+        return usage();
+    if (console_arg && strcmp(console_arg, "sms") && strcmp(console_arg, "gg") && strcmp(console_arg, "sg"))
+        return usage();
     /* The snapshot the steps reach: snapshots are taken after frames 4, 8, ...; from between two, the first
      * step goes to the newer one. */
     long rewind_to = rewind_at - rewind_at % REWIND_EVERY -
@@ -553,13 +600,19 @@ int main(int argc, char **argv) {
         return EXIT_SKIP;
     }
 
-    machine_t *m = machine_create(machine_detect(rom, rom_size, rom_path));
-    gba_t *g = m ? machine_gba(m) : NULL; /* NULL: a Game Boy or NES game */
+    machine_kind_t kind = machine_detect(rom, rom_size, rom_path);
+    bool sega_kind = kind >= MACHINE_SMS && kind <= MACHINE_SG;
+    if (console_arg && sega_kind)
+        kind = !strcmp(console_arg, "gg") ? MACHINE_GG : !strcmp(console_arg, "sg") ? MACHINE_SG : MACHINE_SMS;
+    machine_t *m = machine_create(kind);
+    gba_t *g = m ? machine_gba(m) : NULL; /* NULL: a Game Boy, NES or Master System family game */
     nes_t *nes = m ? machine_nes(m) : NULL;
+    sms_t *sms = m ? machine_sms(m) : NULL;
     audio_out_t audio = {AUDIO_HASH_INIT, {NULL, 0, 0}, false};
     int code = EXIT_USAGE;
     if (!m) {
-        fprintf(stderr, "%s: not a Game Boy, Game Boy Color, Game Boy Advance or NES ROM\n", rom_path);
+        fprintf(stderr, "%s: not a Game Boy, Game Boy Color, Game Boy Advance, NES, Master System, Game Gear or SG-1000 ROM\n",
+                rom_path);
         goto done;
     }
     if (!g && (bios_path || result_reg >= 0 || suite_group >= 0 || hardware || print_notes)) {
@@ -571,26 +624,42 @@ int main(int argc, char **argv) {
         fprintf(stderr, "%s: --cheat is for Game Boy Advance and NES ROMs\n", rom_path);
         goto done;
     }
-    if (gb_test != GB_TEST_NONE && (g || nes || state_at >= 0 || rewind_at >= 0 || shots_every > 0)) {
+    if (gb_test != GB_TEST_NONE && (g || nes || sms || state_at >= 0 || rewind_at >= 0 || shots_every > 0)) {
         fprintf(stderr, "%s: the --gb-... test options are for Game Boy ROMs, without --state-at, --rewind-at or --shots-every\n",
                 rom_path);
         goto done;
     }
-    if (!nes && (tv_arg || nes_log || nes_memtext)) {
-        fprintf(stderr, "%s: --tv, --nes-log and --nes-memtext are for NES ROMs\n", rom_path);
+    if (!nes && (nes_log || nes_memtext)) {
+        fprintf(stderr, "%s: --nes-log and --nes-memtext are for NES ROMs\n", rom_path);
         goto done;
     }
-    bool nes_test = nes_log || nes_memtext;
+    if (!nes && !sms && tv_arg) {
+        fprintf(stderr, "%s: --tv is for NES, Master System, Game Gear and SG-1000 ROMs\n", rom_path);
+        goto done;
+    }
+    if (!sms && (region_arg || console_arg || sms_sramtext)) {
+        fprintf(stderr, "%s: --region, --console and --sms-sramtext are for Master System, Game Gear and SG-1000 ROMs\n",
+                rom_path);
+        goto done;
+    }
+    bool nes_test = nes_log || nes_memtext || sms_sramtext;
     if (nes_test && (state_at >= 0 || rewind_at >= 0 || shots_every > 0)) {
-        fprintf(stderr, "%s: the --nes-... test options go without --state-at, --rewind-at or --shots-every\n", rom_path);
+        fprintf(stderr, "%s: the --nes-... and --sms-... test options go without --state-at, --rewind-at or --shots-every\n",
+                rom_path);
         goto done;
     }
     if ((gb_test != GB_TEST_NONE || nes_test) && !frames_given) frames = 3600;
-    if (!g) frames_given = true; /* no idle-loop detection for the Game Boy or NES: always a fixed number of frames */
+    if (!g) frames_given = true; /* no idle-loop detection but for the GBA: always a fixed number of frames */
+    const char *file = rom_path; /* the name's tags decide the TV system and the region on auto */
+    for (const char *c = rom_path; *c; c++)
+        if (*c == '/' || *c == '\\') file = c + 1;
+    if (sms) {
+        sms_set_tv(sms, !tv_arg || !strcmp(tv_arg, "auto") ? sms_tv_auto(file) : !strcmp(tv_arg, "pal") ? SMS_PAL : SMS_NTSC);
+        sms_set_region(sms, !region_arg || !strcmp(region_arg, "auto") ? sms_region_auto(file)
+                            : !strcmp(region_arg, "japan")             ? SMS_REGION_JAPAN
+                                                                       : SMS_REGION_OVERSEAS);
+    }
     if (nes) {
-        const char *file = rom_path;
-        for (const char *c = rom_path; *c; c++)
-            if (*c == '/' || *c == '\\') file = c + 1;
         nes_set_timing(nes, !tv_arg || !strcmp(tv_arg, "auto") ? nes_timing_auto(rom, rom_size, file)
                             : !strcmp(tv_arg, "pal")             ? NES_PAL
                                                                  : NES_NTSC);
@@ -652,6 +721,8 @@ int main(int argc, char **argv) {
         code = run_nes_log(nes, nes_log, rom_path);
     } else if (nes_memtext) {
         code = run_nes_memtext(m, nes_memtext, frames, &audio, rom_path);
+    } else if (sms_sramtext) {
+        code = run_sms_sramtext(m, sms_sramtext, frames, &audio, rom_path);
     } else {
         if (exact) {
             uint64_t *hash_before = NULL; /* the audio hash before each frame's sound was read */

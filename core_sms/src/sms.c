@@ -98,6 +98,10 @@ int sms_height(const sms_t *s) {
     return s->console == SMS_CONSOLE_GG ? 144 : 192;
 }
 
+const uint16_t *sms_framebuffer(const sms_t *s) {
+    return s->frame;
+}
+
 uint32_t sms_rom_crc32(const sms_t *s) {
     return s->crc32;
 }

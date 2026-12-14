@@ -70,6 +70,7 @@ void sms_set_keys(sms_t *s, uint8_t pressed);
 const uint8_t *sms_ram(const sms_t *s); /* the 8 KiB system RAM (SG-1000: its 1 KiB in the first bytes) */
 int sms_width(const sms_t *s);  /* 256, or 160 (Game Gear) */
 int sms_height(const sms_t *s); /* 192, or 144 (Game Gear) */
+const uint16_t *sms_framebuffer(const sms_t *s); /* sms_width x sms_height BGR555 */
 uint32_t sms_rom_crc32(const sms_t *s); /* of the whole file, a copier header included */
 
 /* The save file: the cartridge RAM a game has used (no header says a cartridge has a battery). 0 until the game

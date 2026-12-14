@@ -13,6 +13,9 @@
   (blargg's ROMs, nestest and its log, and more), checked against a pinned SHA-256; and Holy Mapperel (tepples'
   mapper test, zlib licence) in tests/roms/nes/holy_mapperel/, its pinned release .7z unpacked with bsdtar (Windows'
   own tar.exe; elsewhere install bsdtar / libarchive-tools).
+- Master System test ROMs (milestone 20), in tests/roms/sms/: ZEXDOC and ZEXALL in Maxim's Master System port (the
+  zip's .sms files into zexall/; GPL-2.0), FluBBa's SMS VDP Test (its .sms into vdptest/) and sverx's SMS Test Suite
+  (SMSTestSuite.sms). Each download is checked against a pinned SHA-256.
 Files that are already present with the right size are not downloaded again.
 """
 import hashlib
@@ -196,6 +199,18 @@ HOMEBREW.update({
         "https://github.com/tfdsoft/famidash/releases/download/Demo5/famidash.nes",
         786448, "128910cf18ed312d9623249e32751329cd2696f5f870bbd65cd7ca50cece859d"),
 })
+
+
+# Master System test ROMs (milestone 20), downloaded with the user's OK on 2026-12-13; each was downloaded twice and
+# the copies matched before pinning. URL, size in bytes, SHA-256, and the .sms files kept from a zip (into a folder).
+SMS_TESTS = {
+    "zexall": ("https://github.com/maxim-zhao/zexall-sms/releases/download/v0.21/ZEXALL-SMS-0.21.zip", 52991,
+               "704e39402516fba832b923395c7579b617896e1f00d2f036696342ab4b5fde7c", ["zexall.sms", "zexdoc.sms"]),
+    "vdptest": ("https://www.smspower.org/uploads/Homebrew/SMSVDPTest-SMS-1.31.zip", 33456,
+                "6b8f113e54c084d542ae2f87951451724b4dfa85eae95f3b9a5121e6b1bd1179", ["VDPTEST.sms"]),
+    "SMSTestSuite.sms": ("https://github.com/sverx/SMSTestSuite/releases/download/v0.38/SMSTestSuite.sms", 32768,
+                         "edbe62071e94cbd10faa51f9035159f36b1b2fae8e3e4bec2a0f20848d877ebb", None),
+}
 
 
 def fetch(url):
@@ -406,7 +421,29 @@ def fetch_gb_acid():
         print(f"gb/acid/{name}: {len(data)} bytes")
 
 
+def fetch_sms():
+    out_dir = ROOT / "sms"
+    for name, (url, size, sha256, keep) in SMS_TESTS.items():
+        targets = [out_dir / name / k for k in keep] if keep else [out_dir / name]
+        if all(t.exists() for t in targets):
+            continue
+        data = fetch(url)
+        if len(data) != size:
+            sys.exit(f"{name}: expected {size} bytes, got {len(data)}")
+        check_pin(name, hashlib.sha256(data).hexdigest(), sha256)
+        if keep:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                for k, t in zip(keep, targets):
+                    t.parent.mkdir(parents=True, exist_ok=True)
+                    t.write_bytes(z.read(k))
+        else:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            targets[0].write_bytes(data)
+        print(f"sms/{name}: {len(data)} bytes")
+
+
 def main():
+    fetch_sms()
     fetch_gb_acid()
     fetch_gb_blargg()
     fetch_gb_mooneye()
