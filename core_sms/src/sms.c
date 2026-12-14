@@ -53,7 +53,9 @@ void sms_reset(sms_t *s) {
 void sms_run_frame(sms_t *s) {
     if (!s->rom) return;
     s->vdp.frame_ready = false;
-    while (!s->vdp.frame_ready) {
+    /* a game switching the picture's height at the right lines can step over the frame's end: a frame's cycles cap it */
+    uint64_t limit = s->cycles + (uint64_t)sms_timings[s->run_tv].lines * sms_timings[s->run_tv].cycles_per_line;
+    while (!s->vdp.frame_ready && s->cycles < limit) {
         sms_z80_step(s);
         if (s->cycles - s->vdp.line_start >= 228) sms_sync(s);
     }

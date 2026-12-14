@@ -226,3 +226,24 @@ TEST(sms_vdp_port_access_synced) {
         sms_destroy(s);
     }
 }
+
+/* Review Focus 4: a game that switches to the 224-line mode on line 191 and back on line 207 meets neither frame end
+ * (line 192 in the 192-line mode, 208 in the 224-line one); a frame still ends after its cycles. */
+TEST(sms_vdp_mode_switch_frames) {
+    static const uint8_t code[] = {
+        0xDB, 0x7E, 0xFE, 0xBF, 0x28, 0x06, 0xFE, 0xCF, 0x28, 0x14, 0x18, 0xF4, /* IN A,($7E); CP; JR Z ... */
+        0x3E, 0x06, 0xD3, 0xBF, 0x3E, 0x80, 0xD3, 0xBF, 0x3E, 0x10, 0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, 0x18, 0xE2,
+        0x3E, 0x04, 0xD3, 0xBF, 0x3E, 0x80, 0xD3, 0xBF, 0x3E, 0x00, 0xD3, 0xBF, 0x3E, 0x81, 0xD3, 0xBF, 0x18, 0xD0,
+    };
+    sms_t *s = smstu_boot(SMS_CONSOLE_SMS, code, sizeof code);
+    sms_run_frame(s);
+    uint64_t last = sms_debug_cycles(s);
+    for (int f = 0; f < 5; f++) {
+        sms_run_frame(s);
+        uint64_t now = sms_debug_cycles(s);
+        CHECK(now - last <= 59736 + 24);
+        last = now;
+    }
+    CHECK_EQ(sms_debug_frames(s), 0); /* the frame end was never met */
+    sms_destroy(s);
+}
