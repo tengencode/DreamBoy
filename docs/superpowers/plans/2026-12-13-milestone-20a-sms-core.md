@@ -342,13 +342,13 @@ T-states; a chain of prefixes: only the last counts, each +4 T-states, interrupt
 `FDCB` (the result also copied into the register the low 3 bits name, unless 6), `SLL` (CB 30–37: shift left, bit 0
 set), `OUT (C),0` (ED 71), `IN (C)` (ED 70: flags only).
 
-- [ ] **Step 1: Failing tests:** `sms_z80_ix_iy` (every `DD` / `FD` form against the HL form's result, with a
+- [x] **Step 1: Failing tests:** `sms_z80_ix_iy` (every `DD` / `FD` form against the HL form's result, with a
   displacement −128, −1, 0, +127 and an index at $FFFF wrapping), `sms_z80_ixh_ixl` (the undocumented halves, `LD
   IXH,IYL` is not one — `DD` then `FD` = the `FD` form), `sms_z80_ddcb` (every `DDCB d op`, the register copy,
   `BIT n,(IX+d)` X / Y from the address's high byte, 23 / 20 T-states), `sms_z80_sll`, `sms_z80_prefix_chains`
   (`DD DD FD 21 34 12` loads IY; R +3; no interrupt between the prefixes), `sms_z80_ed_io_undocumented`.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `sms: the Z80 — the IX / IY tables and the undocumented opcodes`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `sms: the Z80 — the IX / IY tables and the undocumented opcodes`.
 
 ### Task 4: Memory, the ports, the cartridge types, the controllers and the region
 

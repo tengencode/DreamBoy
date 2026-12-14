@@ -326,10 +326,19 @@ static int exec_ed(sms_t *s) {
     }
 }
 
-/* One unprefixed opcode (already fetched). */
-static int exec(sms_t *s, uint8_t op) {
+/* The memory operand of an (HL) form: (HL), or with a prefix (IX+d) / (IY+d), its displacement fetched here. */
+static uint16_t mem_at(sms_t *s, uint16_t *xy) {
     sms_z80_t *c = &s->z80;
-    uint16_t *xy = &c->hl;
+    if (xy == &c->hl) return c->hl;
+    return c->wz = (uint16_t)(*xy + (int8_t)fetch(s));
+}
+
+static int exec_index(sms_t *s, uint16_t *xy);
+
+/* One opcode (already fetched). xy is HL, or IX / IY after a prefix: it stands for HL and its halves for H / L,
+ * except next to an (IX+d) operand, where H and L are the real ones. */
+static int exec(sms_t *s, uint8_t op, uint16_t *xy) {
+    sms_z80_t *c = &s->z80;
     int x = op >> 6, y = op >> 3 & 7, z = op & 7, p = y >> 1, q = y & 1;
     switch (x) {
     case 1:
@@ -337,12 +346,12 @@ static int exec(sms_t *s, uint8_t op) {
             c->halted = true;
             return 4;
         }
-        if (z == 6) return set_r(c, y, xy, rd(s, c->hl)), 7;
-        if (y == 6) return wr(s, c->hl, get_r(c, z, xy)), 7;
+        if (z == 6) return set_r(c, y, &c->hl, rd(s, mem_at(s, xy))), 7;
+        if (y == 6) return wr(s, mem_at(s, xy), get_r(c, z, &c->hl)), 7;
         set_r(c, y, xy, get_r(c, z, xy));
         return 4;
     case 2:
-        alu(c, y, z == 6 ? rd(s, c->hl) : get_r(c, z, xy));
+        alu(c, y, z == 6 ? rd(s, mem_at(s, xy)) : get_r(c, z, xy));
         return z == 6 ? 7 : 4;
     case 0:
         switch (z) {
@@ -399,15 +408,19 @@ static int exec(sms_t *s, uint8_t op) {
         }
         case 4: case 5:
             if (y == 6) {
-                uint8_t v = rd(s, c->hl);
-                wr(s, c->hl, z == 4 ? inc8(c, v) : dec8(c, v));
+                uint16_t a = mem_at(s, xy);
+                uint8_t v = rd(s, a);
+                wr(s, a, z == 4 ? inc8(c, v) : dec8(c, v));
                 return 11;
             }
             set_r(c, y, xy, z == 4 ? inc8(c, get_r(c, y, xy)) : dec8(c, get_r(c, y, xy)));
             return 4;
         case 6: {
+            if (y == 6) { /* LD (IX+d),n: the displacement comes before n */
+                uint16_t a = mem_at(s, xy);
+                return wr(s, a, fetch(s)), 10;
+            }
             uint8_t n = fetch(s);
-            if (y == 6) return wr(s, c->hl, n), 10;
             set_r(c, y, xy, n);
             return 7;
         }
@@ -442,7 +455,7 @@ static int exec(sms_t *s, uint8_t op) {
         case 3:
             switch (y) {
             case 0: c->pc = c->wz = fetch16(s); return 10;
-            case 1: return exec_cb(s);
+            case 1: return exec_cb(s); /* (a prefix before CB goes to exec_xycb) */
             case 2: {
                 uint8_t n = fetch(s), a = get_a(c);
                 c->wz = (uint16_t)(a << 8 | ((n + 1) & 0xFF));
@@ -487,7 +500,7 @@ static int exec(sms_t *s, uint8_t op) {
                 return 17;
             }
             if (p == 2) return exec_ed(s);
-            return 4; /* DD / FD: Task 3 */
+            return exec_index(s, p == 1 ? &c->ix : &c->iy);
         case 6: alu(c, y, fetch(s)); return 7;
         default:
             push(s, c->pc);
@@ -495,6 +508,48 @@ static int exec(sms_t *s, uint8_t op) {
             return 11;
         }
     }
+}
+
+/* DDCB d op / FDCB d op: the (IX+d) form of the CB table; neither d nor op counts as an opcode fetch. The result
+ * also goes into the register the low 3 bits name (the real one, H and L included), unless they say (HL). */
+static int exec_xycb(sms_t *s, uint16_t *xy) {
+    sms_z80_t *c = &s->z80;
+    uint16_t a = c->wz = (uint16_t)(*xy + (int8_t)fetch(s));
+    uint8_t op = fetch(s), v = rd(s, a), r;
+    int x = op >> 6, y = op >> 3 & 7, z = op & 7;
+    switch (x) {
+    case 0: r = rot(c, y, v); break;
+    case 1:
+        set_f(c, (get_f(c) & C_) | H_ | ((v >> y & 1) ? (y == 7 ? S_ : 0) : (Z_ | PV_)) | (hi(a) & XY_));
+        return 20;
+    case 2: r = (uint8_t)(v & ~(1u << y)); break;
+    default: r = (uint8_t)(v | 1u << y); break;
+    }
+    wr(s, a, r);
+    if (z != 6) set_r(c, z, &c->hl, r);
+    return 23;
+}
+
+/* After a DD / FD prefix: a chain of prefixes counts only its last (4 T-states each, no interrupt between them);
+ * before ED the prefix is a 4-T-state NOP. The (IX+d) forms take 8 T-states more than the (HL) ones (LD (IX+d),n:
+ * 5), the rest 4. */
+static int exec_index(sms_t *s, uint16_t *xy) {
+    sms_z80_t *c = &s->z80;
+    int extra = 0;
+    uint8_t op;
+    for (;;) {
+        op = fetch(s);
+        inc_r(c);
+        if (op != 0xDD && op != 0xFD) break;
+        xy = op == 0xDD ? &c->ix : &c->iy;
+        extra += 4;
+    }
+    if (op == 0xCB) return extra + exec_xycb(s, xy);
+    if (op == 0xED) return extra + 4 + exec_ed(s);
+    int x = op >> 6, y = op >> 3 & 7, z = op & 7;
+    bool mem = op != 0x76 && ((x == 1 && (z == 6 || y == 6)) || (x == 2 && z == 6) ||
+                              (x == 0 && y == 6 && z >= 4 && z <= 6));
+    return extra + 4 + (mem ? (op == 0x36 ? 5 : 8) : 0) + exec(s, op, xy);
 }
 
 void sms_z80_reset(sms_t *s) {
@@ -532,7 +587,7 @@ int sms_z80_step(sms_t *s) {
     } else {
         c->ei_delay = false;
         inc_r(c);
-        t = c->halted ? 4 : exec(s, fetch(s));
+        t = c->halted ? 4 : exec(s, fetch(s), &c->hl);
     }
     s->cycles += (uint64_t)t;
     return t;
