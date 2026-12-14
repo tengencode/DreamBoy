@@ -507,6 +507,30 @@ TEST(machine_sms_sound) {
     machine_destroy(m);
 }
 
+/* The machine layer reads and sets these consoles' cheats (types 0 auto, 1 Pro Action Replay, 2 Game Genie, 3 raw). */
+TEST(machine_sms_cheats) {
+    int bad;
+    CHECK_EQ(machine_cheat_check(MACHINE_GG, "00C1-23AB", 0, &bad), 1);
+    CHECK_EQ(bad, 0);
+    CHECK_EQ(machine_cheat_check(MACHINE_SG, "3A9-F7E", 2, &bad), 2);
+    CHECK_EQ(bad, 0);
+    machine_cheat_check(MACHINE_SMS, "nonsense", 0, &bad);
+    CHECK_EQ(bad, 1);
+    size_t size;
+    uint8_t *rom = smstu_rom(32, &size);
+    machine_t *m = machine_create(MACHINE_SMS);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    const char *text = "C010:5A";
+    int type = 3;
+    CHECK_EQ(machine_cheats_set(m, &text, &type, 1), MACHINE_OK);
+    machine_run_frame(m);
+    CHECK_EQ(sms_ram(machine_sms(m))[0x10], 0x5A);
+    text = "zz";
+    CHECK_EQ(machine_cheats_set(m, &text, &type, 1), MACHINE_ERR_CHEAT);
+    machine_destroy(m);
+}
+
 /* A Master System state never goes into a Game Gear machine. */
 TEST(machine_sms_state_kind_mismatch) {
     size_t size;

@@ -107,6 +107,11 @@ if(NOT ANDROID)
              COMMAND ${CMAKE_COMMAND} -DTR=$<TARGET_FILE:testrunner> -DROM=${SMS_DEMO}
                      -DSAVE=${CMAKE_CURRENT_BINARY_DIR}/own_sms_demo_save.sav -DFIRST=6f16fe3067e934b5
                      -DSECOND=51a15b50311ab3b5 -P ${PROJECT_SOURCE_DIR}/tests/sms_save_twice.cmake)
+    # A raw cheat patches reads of the demo's seconds counter at $8000 (20a Task 13): the tone it picks stays, the
+    # counter's colour (written as the read value + 1) does not change at frame 200.
+    add_test(NAME own_sms_demo_cheat
+             COMMAND testrunner ${SMS_DEMO} --frames 200 --cheat ${PROJECT_SOURCE_DIR}/tests/own_roms/sms_demo_cheat.txt
+                     --expect-hash feafd7f6b4bb32c5 --expect-audio-hash 24c58656943fcad1)
 
     # Approved frame fingerprints; each runs a ROM for N frames and compares the picture hash.
     set(FRAMES_FILE ${PROJECT_SOURCE_DIR}/tests/expected_frames.json)

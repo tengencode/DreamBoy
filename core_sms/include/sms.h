@@ -77,6 +77,19 @@ const uint16_t *sms_framebuffer(const sms_t *s); /* sms_width x sms_height BGR55
  * 2,048 (older ones go when nobody reads). */
 size_t sms_audio_read(sms_t *s, int16_t *out, size_t max_frames);
 
+/* Cheats (the types are the app's numbers): Pro Action Replay 00AA-AAVV (a RAM write each frame), Game Genie
+ * ABC-DEF[-GHI] (a read patch below $C000), raw AAAA:VV / AAAA?CC:VV. A cheat is its codes, one per line or separated
+ * by '+' or spaces. sms_cheat_check: the type the text is read as (auto: its first code's), *bad_line 0 or the first
+ * bad line (1-based). sms_cheats_set: the switched-on cheats, replacing the previous ones; SMS_ERR_CHEAT (a bad code
+ * or more than 256 codes) leaves none on. Save states and rewind never contain cheats; loading another ROM drops
+ * them. */
+typedef enum { SMS_CHEAT_AUTO = 0, SMS_CHEAT_PAR = 1, SMS_CHEAT_GAME_GENIE = 2, SMS_CHEAT_RAW = 3 } sms_cheat_type_t;
+sms_cheat_type_t sms_cheat_check(const char *text, sms_cheat_type_t type, int *bad_line);
+sms_err_t sms_cheats_set(sms_t *s, const char *const *texts, const sms_cheat_type_t *types, size_t count);
+/* RetroAchievements' view of the memory (consoles 11, 15, 33): count bytes from address into buffer; returns how
+ * many were served (a read stops at the first address the machine does not have). No side effects. */
+uint32_t sms_ra_peek(const sms_t *s, uint32_t address, uint8_t *buffer, uint32_t count);
+
 /* Save states: the whole machine but the ROM; they load only into the same console of this core running the same ROM
  * on the same TV system. Loading a state, a reset or a new ROM forgets the rewind history. sms_state_size is 0 until
  * a ROM is loaded. */

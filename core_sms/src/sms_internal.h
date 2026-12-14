@@ -67,6 +67,15 @@ typedef struct {
     uint32_t head, count;
 } sms_audio_t;
 
+/* One cheat code (cheats.c): a frame-end write (Pro Action Replay, raw at $C000 and up) or a read patch. */
+typedef struct {
+    uint16_t addr;
+    uint8_t value, compare;
+    bool has_compare;
+    bool write;
+} sms_code_t;
+#define SMS_MAX_CHEATS 256
+
 /* The picture chip (vdp.c). */
 typedef struct {
     uint8_t vram[0x4000];
@@ -120,6 +129,8 @@ struct sms {
     uint64_t cycles;    /* T-states since power-on; during a port access, the access's own T-state */
     sms_tv_t run_tv;    /* the TV system the machine was powered on with */
     struct rewind_ring *rewind; /* NULL: rewind off */
+    sms_code_t cheats[SMS_MAX_CHEATS]; /* the frontend's: never in a state */
+    size_t ncheats, npatches;          /* npatches: the read patches among them */
 };
 
 sms_err_t sms_cart_load(sms_t *s, const uint8_t *rom, size_t size);
@@ -145,6 +156,10 @@ void sms_vdp_draw_line(sms_t *s, int line);          /* vdp_draw.c: one line int
  * Master System's. */
 extern const uint16_t sms_tms_palette[16];
 extern const uint16_t sms_legacy_palette[16];
+
+/* cheats.c */
+uint8_t sms_cheat_read(const sms_t *s, uint16_t addr, uint8_t v); /* a read below $C000 through the patches */
+void sms_cheats_run(sms_t *s);                                      /* the frame-end writes */
 
 /* state.c */
 void sms_rewind_after_frame(sms_t *s);

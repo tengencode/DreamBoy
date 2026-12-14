@@ -47,7 +47,8 @@ uint8_t sms_mem_peek(const sms_t *s, uint16_t addr) {
 }
 
 uint8_t sms_mem_read(sms_t *s, uint16_t addr) {
-    return sms_mem_peek(s, addr);
+    uint8_t v = sms_mem_peek(s, addr);
+    return s->npatches && addr < 0xC000 ? sms_cheat_read(s, addr, v) : v;
 }
 
 static void cart_ram_write(sms_t *s, uint16_t addr, uint8_t v) {

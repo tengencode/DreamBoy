@@ -29,7 +29,8 @@
  * rewinding is exact. The sound of the frames undone is taken out of the audio hash again.
  * --load-state starts from a save state (after the ROM, BIOS and save file). --write-state <file> saves a state of
  * the machine after the run. --cheat switches on the cheat in the file (up to 8): its codes, one per line, after
- * an optional first line "type: auto|ar|gs|cb|raw" (an NES game: "type: auto|gg|raw").
+ * an optional first line "type: auto|ar|gs|cb|raw" (an NES game: "type: auto|gg|raw"; a Master System, Game Gear or
+ * SG-1000 game: "type: auto|par|gg|raw").
  * Game Boy / Game Boy Color ROMs run through the same options, except the Game Boy Advance-only ones (--bios,
  * --result-reg, --suite, --hardware, --cheat, --notes); without --frames they run 600 frames. Three ways to run
  * their test ROMs, each until the result shows or --frames (default 3600) pass:
@@ -45,8 +46,8 @@
  * --nes-memtext <text>: blargg's NES ROMs, which write DE B0 61 to $6001 and their status to $6000 (0x80 while
  *   running, 0x81 = press reset in 100 ms, else done; 0 = passed) and their text from $6004: PASS on status 0 with
  *   <text> in the text. Within --frames (default 3600).
- * Master System, Game Gear and SG-1000 ROMs run through the same options as NES ones (not the --nes-... ones or
- * --cheat), plus:
+ * Master System, Game Gear and SG-1000 ROMs run through the same options as NES ones (not the --nes-... ones),
+ * plus:
  * --tv auto|ntsc|pal (auto: the file name's region tags), --region auto|japan|overseas (auto: the file name's tags),
  * --console sms|gg|sg (run the ROM as that console's game, whatever its file name says; also for --state-at's new
  *   machine).
@@ -391,7 +392,7 @@ static int run_sms_sramtext(machine_t *m, const char *expect, long frames, audio
 }
 
 /* A cheat file: an optional type line ("type: auto|ar|gs|cb|raw" for a Game Boy Advance game, "type: auto|gg|raw"
- * for an NES one), then the codes. */
+ * for an NES one, "type: auto|par|gg|raw" for a Master System, Game Gear or SG-1000 one), then the codes. */
 typedef struct {
     const char *name, *long_name; /* in the type's number order */
 } cheat_type_name_t;
@@ -399,9 +400,12 @@ static const cheat_type_name_t GBA_CHEAT_NAMES[] = {{"auto", "auto"}, {"ar", "Ac
     {"gs", "GameShark v1/v2"}, {"cb", "CodeBreaker"}, {"raw", "address:value"}, {NULL, NULL}};
 static const cheat_type_name_t NES_CHEAT_NAMES[] = {{"auto", "auto"}, {"gg", "Game Genie"},
     {"raw", "address:value"}, {NULL, NULL}};
+static const cheat_type_name_t SMS_CHEAT_NAMES[] = {{"auto", "auto"}, {"par", "Pro Action Replay"},
+    {"gg", "Game Genie"}, {"raw", "address:value"}, {NULL, NULL}};
 
 static bool set_cheats(machine_t *m, const char *const *paths, int count) {
-    const cheat_type_name_t *names = machine_nes(m) ? NES_CHEAT_NAMES : GBA_CHEAT_NAMES;
+    const cheat_type_name_t *names = machine_nes(m) ? NES_CHEAT_NAMES : machine_sms(m) ? SMS_CHEAT_NAMES
+                                                                                       : GBA_CHEAT_NAMES;
     char *texts[MAX_CHEATS];
     const char *codes[MAX_CHEATS];
     int types[MAX_CHEATS];
@@ -620,8 +624,8 @@ int main(int argc, char **argv) {
                 rom_path);
         goto done;
     }
-    if (cheat_count && !g && !nes) {
-        fprintf(stderr, "%s: --cheat is for Game Boy Advance and NES ROMs\n", rom_path);
+    if (cheat_count && !g && !nes && !sms) {
+        fprintf(stderr, "%s: --cheat is for Game Boy Advance, NES, Master System, Game Gear and SG-1000 ROMs\n", rom_path);
         goto done;
     }
     if (gb_test != GB_TEST_NONE && (g || nes || sms || state_at >= 0 || rewind_at >= 0 || shots_every > 0)) {

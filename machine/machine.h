@@ -62,8 +62,8 @@ int machine_save_read(machine_t *m, const uint8_t *data, size_t size);
 int machine_save_dirty(machine_t *m);
 void machine_set_rtc(machine_t *m, int64_t unix_seconds, int32_t utc_offset_s);
 
-/* Cheats. The type numbers are each console's own (gba_cheat_type_t, gb_cheat_type_t, nes_cheat_type_t; 0 = auto
- * in all).
+/* Cheats. The type numbers are each console's own (gba_cheat_type_t, gb_cheat_type_t, nes_cheat_type_t,
+ * sms_cheat_type_t; 0 = auto in all).
  * machine_cheat_check reads a cheat without a machine: the type it is read as, *bad_line = 0 or the first bad line.
  * machine_cheats_set: the switched-on cheats, replacing the previous ones; MACHINE_OK or MACHINE_ERR_CHEAT (none on). */
 int machine_cheat_check(machine_kind_t kind, const char *text, int type, int *bad_line);

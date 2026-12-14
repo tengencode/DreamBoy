@@ -718,16 +718,16 @@ for the three consoles use them (read while planning: `Sega - Master System - Ma
   RAM at $2000, 0x4000–0x5FFF RAM at $8000 — each only when the machine has that RAM; it stops at the first address not
   served.
 
-- [ ] **Step 1: Failing tests:** `sms_par_decode`, `sms_par_writes_ram`, `gg_genie_decode` (6- and 9-character codes
+- [x] **Step 1: Failing tests:** `sms_par_decode`, `sms_par_writes_ram`, `gg_genie_decode` (6- and 9-character codes
   against values worked out by hand from the rule above — made-up codes, no game's), `gg_genie_patches_reads`
   (the compare form only while the ROM byte equals it; through a mapper bank switch), `sms_raw_codes`,
   `sms_cheat_check_lines` (bad line numbers, blank lines counted, auto picks per code), `sms_cheats_too_many`,
   `sms_cheats_not_in_state`; `sms_ra_peek_map` (each console; 0x0000 = $C000; 0x2000 = cartridge RAM[0] only when the
   game has RAM; SG-1000 0x0400 stops on a 1 KiB machine), `sms_ra_peek_no_side_effects` (a state saved before and after
   1,000 peeks over the whole range: identical).
-- [ ] **Step 2–4:** fail; implement; pass. `own_sms_demo_cheat` CTest (a made-up raw code freezing the demo's counter
+- [x] **Step 2–4:** fail; implement; pass. `own_sms_demo_cheat` CTest (a made-up raw code freezing the demo's counter
   at $8000 … through `--cheat tests/own_roms/sms_demo_cheat.txt`, hash locked).
-- [ ] **Step 5:** Commit `sms: cheats and the RetroAchievements memory view`.
+- [x] **Step 5:** Commit `sms: cheats and the RetroAchievements memory view`.
 
 ### Task 14: The viewer, the speed bench and the speed stand-in
 

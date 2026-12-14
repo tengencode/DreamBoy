@@ -32,6 +32,7 @@ sms_err_t sms_load_rom(sms_t *s, const uint8_t *rom, size_t size) {
     sms_err_t err = sms_cart_load(s, rom, size);
     if (err != SMS_OK) return err;
     memset(s->cart_ram, 0, sizeof s->cart_ram); /* the new game's RAM; sms_save_read may fill it */
+    s->ncheats = s->npatches = 0;               /* another game's cheats go */
     s->save_used = 0;
     s->save_dirty = false;
     sms_reset(s);
@@ -64,6 +65,7 @@ void sms_run_frame(sms_t *s) {
         if (s->cycles - s->vdp.line_start >= 228) sms_sync(s);
     }
     sms_psg_run(s); /* the frame's sound, to its last cycle */
+    sms_cheats_run(s);
     sms_rewind_after_frame(s);
 }
 
