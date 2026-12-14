@@ -6,7 +6,7 @@ reviewed once by a builder-check agent, its points folded in (a broken file's me
 RAM at $C000, tags naming several regions). With the approval the user also gave **the OK for the test-ROM and
 homebrew downloads** (§13 step 2) and **the OK to publish 1.6.0** (§13 step 3). 20a's plan written 2026-12-13
 (`docs/superpowers/plans/2026-12-13-milestone-20a-sms-core.md`, 15 tasks; no 240p Test Suite build exists for these
-consoles, so the SMS Test Suite stands in for it). 20a Tasks 1–10 done 2026-12-13 to 2026-12-14 on branch `milestone-20` (the Z80 with ZEXDOC and ZEXALL passing, memory and the cartridge types, the machine layer, the picture chip's timing and mode 4 backgrounds). Next: 20a Task 11.
+consoles, so the SMS Test Suite stands in for it). 20a Tasks 1–11 done 2026-12-13 to 2026-12-14 on branch `milestone-20` (the Z80 with ZEXDOC and ZEXALL passing, memory and the cartridge types, the machine layer, the picture chip's timing and mode 4 backgrounds). Next: 20a Task 12.
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones).
 **Roadmap:** milestone 18 spec §2 (`docs/superpowers/specs/2026-12-09-milestone-18-player-kit-design.md`): 18 the
 player kit ✅ → 19 NES ✅ → **20 Master System / Game Gear** → 21 SNES → 22 the hack maker's kit → 23 link cable over

@@ -633,15 +633,15 @@ From SMS Power!'s "SN76489" page:
 **Interfaces — produces:** nothing new in the API: a PAL machine from `sms_set_tv(s, SMS_PAL)` before the load; the
 224- and 240-line modes through the whole frame (Task 6 has their counters, Task 7 their drawing).
 
-- [ ] **Step 1: Failing tests:** `sms_pal_frame_cycles` (60 frames × 71,364 cycles ± 1 instruction; 313 lines),
+- [x] **Step 1: Failing tests:** `sms_pal_frame_cycles` (60 frames × 71,364 cycles ± 1 instruction; 313 lines),
   `sms_pal_frame_irq_line` (the same line 193 / 225 / 241 rule), `sms_pal_240_mode` (240 lines drawn, the shown
   picture lines 24–215 — decided here, the middle 192 as for 224), `sms_ntsc_unchanged` (a scene's frame and audio
   hashes equal those recorded before this task), `sms_mode_switch_mid_frame` (192 → 224 at line 100: the counters and
   the next frame follow, no out-of-bounds line under the sanitizer).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests (`"tv": "pal"`):** the SMS Test Suite's system screen under PAL (it reports the TV system it
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests (`"tv": "pal"`):** the SMS Test Suite's system screen under PAL (it reports the TV system it
   detects: by eye, then hash); the VDP test's counter screens under PAL if it has any (record).
-- [ ] **Step 6:** Commit `sms: European (PAL) timing and the taller modes, end to end`.
+- [x] **Step 6:** Commit `sms: European (PAL) timing and the taller modes, end to end`.
 
 ### Task 12: The save file, save states and rewind; our own test ROMs
 
