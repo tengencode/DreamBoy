@@ -261,18 +261,18 @@ and 9, since `SYSTEMS` has no entry yet); tests `ConsoleTest`, `RomFileTest`, `L
 console; nothing else expected: `openRead` already passes `own.tv` and remembers Auto's pick); tests
 `GameSettingsTest`, `ScreensTest`, on-device `SegaDeviceTest`. Through impeccable (the existing row, no new component).
 
-- [ ] **Step 1: Failing tests.** On-device `ScreensTest`: `aMasterSystemGamesSettingsShowTheTvSystem` (the dialog with
+- [x] **Step 1: Failing tests.** On-device `ScreensTest`: `aMasterSystemGamesSettingsShowTheTvSystem` (the dialog with
   `Console.SMS` shows "TV system" and "Auto (50 Hz)", no "Save type"; picking "60 Hz" calls `onChange` with `tv = 0`),
   `aGameGearGameHasNoTvRow` (not offered: Task 2's sheet test covers the entry). `GameSettingsTest`:
   `aStoreFrom150ReadsAsBefore` (an NES game's `<id>.tv` and a GBA game's save type unchanged by a Master System game's
   settings in the same store; may pass at once — record it).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** On-device `SegaDeviceTest.aStateFromTheOtherTvSystemIsRefused` (save a state at NTSC, reload
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** On-device `SegaDeviceTest.aStateFromTheOtherTvSystemIsRefused` (save a state at NTSC, reload
   `sms_demo` with the PAL override: `loadState` refused, `console()` still 4, frames still advance; the same with
   `Demo (Japan)` against a state made overseas — Review Focus 3), `autoIsRemembered` (open `Demo (Europe)` bytes on
   Auto: `GameSettings.detectedTv(id) == 1`). `bash tools/dev.sh jvmtest`, `androidtest` pass.
-- [ ] **Step 5:** Commit `app: the TV system setting for Master System games`.
+- [x] **Step 5:** Commit `app: the TV system setting for Master System games`.
 
 ### Task 4: Buttons 1 and 2, the `sms` and `gg` layouts, the console marks
 

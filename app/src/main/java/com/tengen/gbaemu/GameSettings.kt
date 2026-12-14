@@ -3,7 +3,7 @@ package com.tengen.gbaemu
 /**
  * Each game's own settings (Game settings… in its hold menu), by game id in an [IntStore] (the "game_settings"
  * preferences): a GBA game's save type and clock, [AUTO] = what the app detects, a grey Game Boy game's look
- * ([Looks.SAME] = the one in Settings) and an NES game's TV system (19b). Also what was detected the last time the game
+ * ([Looks.SAME] = the one in Settings) and an NES or Master System game's TV system (19b, 20b). Also what was detected the last time the game
  * ran without overrides, to show beside Auto.
  */
 class GameSettings(private val store: IntStore) {
@@ -38,8 +38,8 @@ class GameSettings(private val store: IntStore) {
         store.put("$id.detected_clock", if (hardware and NativeBridge.HW_RTC != 0) 1 else 0)
     }
 
-    /** After an NES game opened with its TV system on Auto: what Auto chose (NativeBridge.tvSystem; other values are
-     * not kept). */
+    /** After an NES or Master System game opened with its TV system on Auto: what Auto chose (NativeBridge.tvSystem;
+     * other values, such as a Game Gear game's -1, are not kept). */
     fun rememberTv(id: String, tv: Int) {
         if (validTv(tv)) store.put("$id.detected_tv", tv)
     }
@@ -49,7 +49,7 @@ class GameSettings(private val store: IntStore) {
 
     companion object {
         const val AUTO = -1
-        const val TV_NTSC = 0 // the numbers of nes_timing_t (core_nes/include/nes.h)
+        const val TV_NTSC = 0 // the numbers of nes_timing_t (core_nes/include/nes.h) and sms_tv_t (core_sms/include/sms.h)
         const val TV_PAL = 1
 
         private fun validTv(tv: Int) = tv == TV_NTSC || tv == TV_PAL

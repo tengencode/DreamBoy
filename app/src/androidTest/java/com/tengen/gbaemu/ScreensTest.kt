@@ -551,6 +551,24 @@ class ScreensTest {
         assertEquals(GameSettings.TV_NTSC, changed?.tv)
     }
 
+    /** 20b: a Master System game's Game settings are the NES's TV system row. */
+    @Test
+    fun aMasterSystemGamesSettingsShowTheTvSystem() {
+        var changed: GameSettings.Game? = null
+        compose.setContent {
+            AppTheme {
+                GameSettingsDialog("Demo (Europe)", GameSettings.Game(), null, onChange = { changed = it }, onDone = {},
+                    console = Console.SMS, detectedTv = GameSettings.TV_PAL)
+            }
+        }
+        compose.onNodeWithText("TV system").assertIsDisplayed()
+        compose.onNodeWithText("Auto").assertIsDisplayed()
+        compose.onNodeWithText("Auto chose 50 Hz the last time", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Save type").assertDoesNotExist()
+        compose.onNodeWithText("60 Hz").performClick()
+        assertEquals(GameSettings.TV_NTSC, changed?.tv)
+    }
+
     @Test
     fun aGbaGamesSettingsAreAsBefore() {
         compose.setContent {

@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
     private var editConsole = Console.GBA // whose layout the editor edits: GBA, Game Boy or NES games'
     private var orientationBeforeEditor = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     private var editGame by mutableStateOf<Triple<String, String, GameSettings.Game>?>(null) // name, id, its settings
-    private var editConsoleOf = Console.GBA // … of this console's game: a grey game's colours, an NES game's TV system
+    private var editConsoleOf = Console.GBA // … of this console's game: a grey game's colours, an NES or Master System game's TV system
     /** Each look's four background colours, in [Looks.CHOICES]' order (none for Automatic), for the lists. */
     private val lookStrips by lazy {
         Looks.CHOICES.map { l -> if (l == Looks.AUTO) IntArray(0) else IntArray(4) { Looks.argb(NativeBridge.lookColours(l)[it].toInt()) } }

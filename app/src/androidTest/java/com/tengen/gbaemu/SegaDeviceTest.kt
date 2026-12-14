@@ -265,6 +265,44 @@ class SegaDeviceTest {
         assertEquals(-1, NativeBridge.tvSystem())
     }
 
+    /** Review focus 3: a state from the other TV system, or from the other region, is refused; the game runs on. */
+    @Test
+    fun aStateFromTheOtherTvSystemIsRefused() {
+        assertEquals(0, NativeBridge.loadGame(sms(), null, NativeBridge.CONSOLE_SMS))
+        assertEquals(0, NativeBridge.tvSystem())
+        val ntsc = File(dir, "ntsc.state")
+        assertTrue(NativeBridge.saveState(ntsc.path))
+        NativeBridge.setGameOverrides(-1, -1, 1)
+        assertEquals(0, NativeBridge.loadGame(sms(), null, NativeBridge.CONSOLE_SMS))
+        assertEquals(1, NativeBridge.tvSystem())
+        assertEquals(NativeBridge.ERR_STATE, NativeBridge.loadState(ntsc.path))
+        assertEquals(4, NativeBridge.console())
+        val from = NativeBridge.debugFrameCount()
+        runFrames(10)
+        assertTrue("frames still advance", NativeBridge.debugFrameCount() >= from + 10)
+        NativeBridge.stop()
+        NativeBridge.setGameName("Demo (Japan)") // a state made on an overseas console
+        assertEquals(0, NativeBridge.loadGame(sms(), null, NativeBridge.CONSOLE_SMS))
+        assertEquals(NativeBridge.ERR_STATE, NativeBridge.loadState(ntsc.path))
+        runFrames(10)
+        assertTrue("frames still advance", NativeBridge.debugFrameCount() >= 10)
+    }
+
+    /** As MainActivity.openRead does: a game opened on Auto remembers what Auto chose. */
+    @Test
+    fun autoIsRemembered() {
+        val gs = GameSettings(MemoryStore())
+        val id = "cccc0005"
+        NativeBridge.setGameName("Demo (Europe)")
+        NativeBridge.setGameOverrides(-1, -1, gs.of(id).tv)
+        assertEquals(0, NativeBridge.loadGame(sms(), null, NativeBridge.CONSOLE_SMS))
+        gs.rememberTv(id, NativeBridge.tvSystem())
+        assertEquals(GameSettings.TV_PAL, gs.detectedTv(id))
+        assertEquals(0, NativeBridge.loadGame(gg(), null, NativeBridge.CONSOLE_GG)) // a Game Gear game: nothing kept
+        gs.rememberTv("dddd0006", NativeBridge.tvSystem())
+        assertEquals(null, gs.detectedTv("dddd0006"))
+    }
+
     @Test
     fun aBrokenSegaFileIsRefused() {
         assertEquals(0, NativeBridge.loadGame(sms(), null, NativeBridge.CONSOLE_SMS)) // a session to replace

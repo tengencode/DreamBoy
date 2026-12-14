@@ -80,6 +80,24 @@ class GameSettingsTest {
         assertEquals(GameSettings.AUTO, GameSettings(store).of("aaaa0003").tv)
     }
 
+    /** Review focus 1: a Master System game's settings sit beside a 1.5.0 store's NES and GBA ones and change neither. */
+    @Test
+    fun aStoreFrom150ReadsAsBefore() {
+        val store = MemoryStore()
+        store.put("aaaa0003.tv", GameSettings.TV_PAL) // an NES game's, as 1.5.0 wrote it
+        store.put("aaaa0003.detected_tv", GameSettings.TV_PAL)
+        store.put("e86b3224.save", GameSettings.SAVE_FLASH128) // a GBA game's
+        val gs = GameSettings(store)
+        gs.set("cccc0005", GameSettings.Game(tv = GameSettings.TV_NTSC)) // a Master System game's
+        gs.rememberTv("cccc0005", GameSettings.TV_PAL)
+        val again = GameSettings(store)
+        assertEquals(GameSettings.TV_PAL, again.of("aaaa0003").tv)
+        assertEquals(GameSettings.TV_PAL, again.detectedTv("aaaa0003"))
+        assertEquals(GameSettings.SAVE_FLASH128, again.of("e86b3224").saveType)
+        assertEquals(GameSettings.TV_NTSC, again.of("cccc0005").tv)
+        assertEquals(GameSettings.TV_PAL, again.detectedTv("cccc0005"))
+    }
+
     @Test
     fun detectedTvIsRemembered() {
         val store = MemoryStore()
