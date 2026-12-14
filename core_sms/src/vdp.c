@@ -42,6 +42,7 @@ void sms_vdp_line_end(sms_t *s) {
     sms_vdp_t *v = &s->vdp;
     int h = sms_vdp_height(s);
     v->line = (uint16_t)((v->line + 1) % sms_timings[s->run_tv].lines);
+    if (v->line < h) sms_vdp_draw_line(s, v->line); /* at its start: a change during a line shows from the next */
     if (s->console != SMS_CONSOLE_SG) { /* the line counter: down on lines 0 to h, reloaded on the rest */
         if (v->line > h) v->counter = v->reg[10];
         else if (v->counter-- == 0) v->counter = v->reg[10], v->line_pending = true;

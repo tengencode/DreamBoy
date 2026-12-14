@@ -59,6 +59,7 @@ typedef struct {
     bool latch;       /* the first control byte came */
     bool line_pending;
     bool frame_ready; /* the frame's shown lines are done: sms_run_frame stops at the next instruction boundary */
+    uint8_t prio[256]; /* the line last drawn: 1 where a priority tile's pixel is not colour 0 (sprites behind) */
     uint16_t line;    /* the line now, 0 to 261 / 312 */
     uint64_t line_start; /* the CPU cycle the line began at */
     uint64_t frames;
@@ -112,6 +113,7 @@ int sms_vdp_height(const sms_t *s);
 uint8_t sms_vdp_in(sms_t *s, uint8_t port);         /* $40-$BF: the counters, data, status */
 void sms_vdp_out(sms_t *s, uint8_t port, uint8_t v); /* $80-$BF: data, control */
 void sms_vdp_latch_h(sms_t *s);                      /* a TH line changed: the H counter is latched */
+void sms_vdp_draw_line(sms_t *s, int line);          /* vdp_draw.c: one line into the shown picture */
 
 /* bus.c: the CPU's memory and ports, the cartridge types. A port access happens at s->cycles (the CPU sets it to the access's T-state). */
 void sms_mapper_reset(sms_t *s);

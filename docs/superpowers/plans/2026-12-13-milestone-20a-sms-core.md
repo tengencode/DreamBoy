@@ -525,7 +525,7 @@ into VRAM, `smstu_name(s, col, row, uint16_t entry)`).
 lines, from the registers and memory at that moment); `sms_framebuffer`. Colours: Master System `bgr555(r, g, b)` from
 2-bit channels as 0, 10, 21, 31; Game Gear 4-bit channels `x * 31 / 15` rounded to nearest.
 
-- [ ] **Step 1: Failing drawing tests** (pixel-exact scenes): a 32×28 name table of 2-byte entries (pattern 9 bits,
+- [x] **Step 1: Failing drawing tests** (pixel-exact scenes): a 32×28 name table of 2-byte entries (pattern 9 bits,
   H / V flip, palette select, priority) at register 2's address (bits 1–3); X scroll (register 8: the picture moves
   right as the value grows; the column shift and the fine pixel shift) and Y scroll (mod 224 rows in the 192-line mode); the top-2-rows
   X-scroll lock (rows 0–1 unscrolled), the right-8-columns Y-scroll lock; the left column blank (register 0 bit 5:
@@ -533,10 +533,10 @@ lines, from the registers and memory at that moment); `sms_framebuffer`. Colours
   written between `sms_debug_step`s at a known line shows from the next line (the split-screen case); the 224-line mode
   draws 224 lines and the shown picture is lines 16–207; `gg_window` (the 160×144 picture is x 48–207, y 24–167;
   12-bit colours); per-tile priority recorded for Task 8.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** run `SMSTestSuite.sms` (release build, `--screenshot` after 300 frames) and look at its first
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** run `SMSTestSuite.sms` (release build, `--screenshot` after 300 frames) and look at its first
   screen (Claude's eye check: text readable, colours plausible); no hash yet (sprites come next).
-- [ ] **Step 6:** Commit `sms: mode 4 backgrounds, the palettes and the Game Gear window`.
+- [x] **Step 6:** Commit `sms: mode 4 backgrounds, the palettes and the Game Gear window`.
 
 ### Task 8: The picture — mode 4 sprites; FluBBa's VDP test and the SMS Test Suite
 

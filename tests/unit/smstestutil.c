@@ -35,3 +35,25 @@ uint64_t smstu_exec(sms_t *s, const uint8_t *code, size_t len) {
     s->z80.halted = false;
     return smstu_step(s);
 }
+
+uint16_t smstu_px(const sms_t *s, int x, int y) {
+    return sms_framebuffer(s)[y * sms_width(s) + x];
+}
+
+void smstu_tile(sms_t *s, int index, const char *const rows[8]) {
+    for (int r = 0; r < 8; r++) {
+        uint8_t planes[4] = {0, 0, 0, 0};
+        for (int c = 0; c < 8; c++) {
+            char ch = rows[r][c];
+            int v = ch >= 'a' ? ch - 'a' + 10 : ch - '0';
+            for (int p = 0; p < 4; p++) planes[p] = (uint8_t)(planes[p] << 1 | (v >> p & 1));
+        }
+        for (int p = 0; p < 4; p++) s->vdp.vram[(index * 32 + r * 4 + p) & 0x3FFF] = planes[p];
+    }
+}
+
+void smstu_name(sms_t *s, int col, int row, uint16_t entry) {
+    unsigned at = ((s->vdp.reg[2] & 0x0E) << 10) + (unsigned)(row * 32 + col) * 2;
+    s->vdp.vram[at & 0x3FFF] = (uint8_t)entry;
+    s->vdp.vram[(at + 1) & 0x3FFF] = (uint8_t)(entry >> 8);
+}
