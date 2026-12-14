@@ -4,7 +4,7 @@
 - jsmolka/gba-tests: pinned commit, sizes checked.
 - Tonc demos: tonc-bin.zip from coranac.com; only the demos listed in TONC_DEMOS are kept.
 - mGBA test suite: suite-latest.zip from mGBA's storage, SHA-256 pinned; suite.gba is kept.
-- Homebrew games for the game check (GBA, Game Boy, NES): pinned URLs, sizes and SHA-256s (HOMEBREW), in
+- Homebrew games for the game check (GBA, Game Boy, NES, Master System, Game Gear, SG-1000): pinned URLs, sizes and SHA-256s (HOMEBREW), in
   tests/roms/homebrew/.
 - Game Boy / Game Boy Color test ROMs (milestone 17), in tests/roms/gb/: blargg's test ROMs (a pinned commit of the
   retrio/gb-test-roms collection), the mooneye test suite's prebuilt package, dmg-acid2 and cgb-acid2 with their
@@ -277,6 +277,21 @@ def fetch_mgba_suite():
     out.write_bytes(rom)
     print(f"mgba/suite.gba: {len(rom)} bytes")
 
+
+# Homebrew for the Master System, Game Gear and SG-1000 (milestone 20; the user OK'd these downloads with the
+# milestone 20 spec, 2026-12-13); free downloads from their authors, for local testing only (never committed). Each
+# was downloaded twice on 2026-12-14 and the copies matched before pinning. Licences: LGPL-3.0 (Mojon Twins' SG-1000
+# games, the NTSC builds from a pinned commit of their loves_the_sg1000 repository).
+HOMEBREW.update({
+    "cheril_perils_ntsc.sg": (
+        "https://raw.githubusercontent.com/mojontwins/loves_the_sg1000/a25be2647792f3ce03f4af26e124ca8cbefde7ac/"
+        "examples/cheril_perils_ntsc.sg",
+        49152, "ef6ae32487d47f6aa8e09d7d072b58efe8aa3b6bf76f2449eadf19da132847f7"),
+    "jet_paco_ntsc.sg": (
+        "https://raw.githubusercontent.com/mojontwins/loves_the_sg1000/a25be2647792f3ce03f4af26e124ca8cbefde7ac/"
+        "examples/jet_paco_ntsc.sg",
+        49152, "0cbd1429f1cfee4dce0eb5cff524fe56b0f7c5109d30041e196b26786b777580"),
+})
 
 def fetch_homebrew():
     out_dir = ROOT / "homebrew"

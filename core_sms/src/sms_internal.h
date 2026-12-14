@@ -115,6 +115,11 @@ void sms_vdp_out(sms_t *s, uint8_t port, uint8_t v); /* $80-$BF: data, control *
 void sms_vdp_latch_h(sms_t *s);                      /* a TH line went 0 -> 1: the H counter is latched */
 void sms_vdp_draw_line(sms_t *s, int line);          /* vdp_draw.c: one line into the shown picture */
 
+/* palette.c (written by tools/gen_sms_palette.py): the legacy modes' colours, BGR555 - the SG-1000's TMS9918 and a
+ * Master System's. */
+extern const uint16_t sms_tms_palette[16];
+extern const uint16_t sms_legacy_palette[16];
+
 /* bus.c: the CPU's memory and ports, the cartridge types. A port access happens at s->cycles (the CPU sets it to the access's T-state). */
 void sms_mapper_reset(sms_t *s);
 void sms_map(sms_t *s);

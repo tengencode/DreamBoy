@@ -570,26 +570,26 @@ their sprites are drawn, as the notes say).
 **Interfaces — produces:** `extern const uint16_t sms_tms_palette[16]` (the SG-1000's TMS9918 colours, BGR555) and
 `extern const uint16_t sms_legacy_palette[16]` (the colours a Master System shows legacy modes in).
 
-- [ ] **Step 1: Failing drawing tests:** Graphics I (32×24 names, the 32-entry colour table by groups of 8 patterns),
+- [x] **Step 1: Failing drawing tests:** Graphics I (32×24 names, the 32-entry colour table by groups of 8 patterns),
   Graphics II (the pattern and colour tables split in three by screen thirds, with register 3 / 4's masks), Text
   (40×24 of 6-pixel cells, colours from register 7, an 8-pixel border each side), Multicolor (4×4 blocks); 32 sprites
   (Y = $D0 ends the list), 8×8 / 16×16 by register 1 bit 1, magnified by bit 0; 4 per line, the fifth sets status bit 6
   and its number in bits 0–4; the early-clock bit (shift 32 left); collision; colour 0 transparent, the backdrop from
   register 7. The same scenes on a Master System use `sms_legacy_palette`.
-- [ ] **Step 2: Failing palette tests:** `sms_palette_fixed_points` — TMS colour 0 and 1 black (`0x0000`), 15 white
+- [x] **Step 2: Failing palette tests:** `sms_palette_fixed_points` — TMS colour 0 and 1 black (`0x0000`), 15 white
   (`0x7FFF`) within 1 step; 2 (medium green) G > R and G > B; 4 (dark blue) B > R and B > G; 6 (dark red) R > G and
   R > B; 14 grey with R = G = B ± 1; every entry ≤ 0x7FFF; `sms_legacy_palette` entries are each one of the 64 mode-4
   colours. `sms_palette_table` (CTest): the script regenerates `palette.c` byte for byte.
-- [ ] **Step 3:** `tools/gen_sms_palette.py` — the TMS9918 colours from Texas Instruments' TMS9918A / TMS9928A /
+- [x] **Step 3:** `tools/gen_sms_palette.py` — the TMS9918 colours from Texas Instruments' TMS9918A / TMS9928A /
   TMS9929A data manual (its table of each colour's luminance Y and colour-difference R−Y and B−Y voltages): normalised
   so colour 1 (black) is 0 and colour 15 (white) is 1, then R = Y + (R−Y), B = Y + (B−Y), G = (Y − 0.299 R − 0.114 B)
   / 0.587, clipped, rounded to 5 bits; the Master System's legacy colours from SMS Power!'s VDP page (the fixed 6-bit
   colour each of the 16 TMS colours maps to), through the mode-4 conversion. Each constant carries a comment naming its
   source. Writes `core_sms/src/palette.c`; `--check` exits 1 when the file differs.
-- [ ] **Step 4–5:** fail; implement; pass. Then run the two SG-1000 homebrew games (fetched in Task 15 — fetch them now
+- [x] **Step 4–5:** fail; implement; pass. Then run the two SG-1000 homebrew games (fetched in Task 15 — fetch them now
   if not yet: add their two `HOMEBREW` entries in this task) for 600 frames with a Start press and look at the
   screenshots (Claude's eye check: title screen readable, colours in the TMS hue order).
-- [ ] **Step 6:** Commit `sms: the TMS9918 modes and our own legacy palettes`.
+- [x] **Step 6:** Commit `sms: the TMS9918 modes and our own legacy palettes`.
 
 ### Task 10: Sound — the SN76489 and the Game Gear's stereo
 
