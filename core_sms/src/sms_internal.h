@@ -29,6 +29,7 @@ typedef struct {
     bool iff1, iff2;
     bool halted;
     bool ei_delay; /* the last instruction was EI: no maskable interrupt before the next one ends */
+    bool prefixed; /* the last step was a DD / FD prefix followed by another: no interrupt before the next step */
     bool irq;      /* the /INT line's level (the VDP holds it) */
     bool nmi;      /* an NMI edge not yet taken */
 } sms_z80_t;

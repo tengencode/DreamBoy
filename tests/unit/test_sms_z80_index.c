@@ -123,7 +123,8 @@ TEST(sms_z80_ixh_ixl) {
     CHECK_EQ(REG(s, IX), 0x44A1);
     CHECK_EQ(REG(s, HL), 0x5555);
     /* there is no LD IXH,IYL: DD then FD is the FD form, LD IYH,IYL */
-    CHECK_EQ(EXEC(s, 0xDD, 0xFD, 0x65), 12);
+    CHECK_EQ(EXEC(s, 0xDD, 0xFD, 0x65), 4);
+    CHECK_EQ(smstu_step(s), 8);
     CHECK_EQ(REG(s, IY), 0xD3D3);
     CHECK_EQ(REG(s, IX), 0x44A1);
     /* LD H,(IX+d) loads the real H */
@@ -185,7 +186,10 @@ TEST(sms_z80_sll) {
 TEST(sms_z80_prefix_chains) {
     sms_t *s = boot();
     SET(s, R, 0), SET(s, IX, 0), SET(s, IY, 0);
-    CHECK_EQ(EXEC(s, 0xDD, 0xDD, 0xFD, 0x21, 0x34, 0x12), 22); /* only the last prefix counts */
+    /* only the last prefix counts; each one before it is a step of its own (4 T-states) */
+    CHECK_EQ(EXEC(s, 0xDD, 0xDD, 0xFD, 0x21, 0x34, 0x12), 4);
+    CHECK_EQ(smstu_step(s), 4);
+    CHECK_EQ(smstu_step(s), 14);
     CHECK_EQ(REG(s, IY), 0x1234);
     CHECK_EQ(REG(s, IX), 0);
     CHECK_EQ(REG(s, R), 4); /* every prefix is an opcode fetch */
@@ -193,13 +197,20 @@ TEST(sms_z80_prefix_chains) {
     /* no interrupt between the prefixes */
     SET(s, IM, 1);
     sms_z80_irq(s, 1);
-    EXEC(s, 0xFB, 0xFD, 0xDD, 0x21, 0x78, 0x56); /* EI, then the chain as one instruction */
-    CHECK_EQ(smstu_step(s), 18);
+    EXEC(s, 0xFB, 0xFD, 0xDD, 0x21, 0x78, 0x56); /* EI, then the chain: no interrupt inside it */
+    CHECK_EQ(smstu_step(s), 4);
+    CHECK_EQ(smstu_step(s), 14);
     CHECK_EQ(REG(s, IX), 0x5678);
     CHECK_EQ(REG(s, PC), 0xD006);
     CHECK_EQ(smstu_step(s), 13);
     CHECK_EQ(REG(s, PC), 0x0038);
     sms_z80_irq(s, 0);
+    EXEC(s, 0xDD, 0xFD, 0x21, 0x00, 0x00);
+    CHECK_EQ(REG(s, PC), 0xD001);
+    sms_z80_nmi(s); /* nor an NMI */
+    CHECK_EQ(smstu_step(s), 14);
+    CHECK_EQ(smstu_step(s), 11);
+    CHECK_EQ(REG(s, PC), 0x0066);
     /* a prefix before ED is a 4-T-state NOP */
     SET(s, AF, 0x0100);
     CHECK_EQ(EXEC(s, 0xDD, 0xED, 0x44), 12); /* NEG */
@@ -217,5 +228,16 @@ TEST(sms_z80_ed_io_undocumented) {
     CHECK_EQ(REG(s, WZ), 0x12BF);
     CHECK_EQ(EXEC(s, 0xED, 0x71), 12); /* OUT (C),0 */
     CHECK_EQ(REG(s, AF), 0x77AD);
+    sms_destroy(s);
+}
+
+/* Review Focus 4: memory full of prefixes still lets a frame end. */
+TEST(sms_z80_prefix_flood) {
+    static uint8_t code[0x7000];
+    for (size_t i = 0; i < sizeof code; i++) code[i] = i & 1 ? 0xDD : 0xFD;
+    sms_t *s = smstu_boot(SMS_CONSOLE_SMS, code, sizeof code);
+    for (int i = 0; i < 0x2000; i++) s->ram[i] = 0xDD;
+    sms_run_frame(s);
+    CHECK(sms_debug_cycles(s) >= 59736 && sms_debug_cycles(s) < 59736 + 20);
     sms_destroy(s);
 }

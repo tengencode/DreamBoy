@@ -530,26 +530,25 @@ static int exec_xycb(sms_t *s, uint16_t *xy) {
     return 23;
 }
 
-/* After a DD / FD prefix: a chain of prefixes counts only its last (4 T-states each, no interrupt between them);
- * before ED the prefix is a 4-T-state NOP. The (IX+d) forms take 8 T-states more than the (HL) ones (LD (IX+d),n:
- * 5), the rest 4. */
+/* After a DD / FD prefix. A prefix followed by another counts for nothing: it is a 4-T-state step of its own, and
+ * no interrupt comes before the next step (a run of prefixes through all memory still lets the frame end). Before ED
+ * the prefix is a 4-T-state NOP. The (IX+d) forms take 8 T-states more than the (HL) ones (LD (IX+d),n: 5), the rest
+ * 4. */
 static int exec_index(sms_t *s, uint16_t *xy) {
     sms_z80_t *c = &s->z80;
-    int extra = 0;
-    uint8_t op;
-    for (;;) {
-        op = fetch(s);
-        inc_r(c);
-        if (op != 0xDD && op != 0xFD) break;
-        xy = op == 0xDD ? &c->ix : &c->iy;
-        extra += 4;
+    uint8_t op = sms_mem_peek(s, c->pc);
+    if (op == 0xDD || op == 0xFD) {
+        c->prefixed = true;
+        return 4;
     }
-    if (op == 0xCB) return extra + exec_xycb(s, xy);
-    if (op == 0xED) return extra + 4 + exec_ed(s);
+    c->pc++;
+    inc_r(c);
+    if (op == 0xCB) return exec_xycb(s, xy);
+    if (op == 0xED) return 4 + exec_ed(s);
     int x = op >> 6, y = op >> 3 & 7, z = op & 7;
     bool mem = op != 0x76 && ((x == 1 && (z == 6 || y == 6)) || (x == 2 && z == 6) ||
                               (x == 0 && y == 6 && z >= 4 && z <= 6));
-    return extra + 4 + (mem ? (op == 0x36 ? 5 : 8) : 0) + exec(s, op, xy);
+    return 4 + (mem ? (op == 0x36 ? 5 : 8) : 0) + exec(s, op, xy);
 }
 
 void sms_z80_reset(sms_t *s) {
@@ -569,7 +568,11 @@ void sms_z80_nmi(sms_t *s) {
 int sms_z80_step(sms_t *s) {
     sms_z80_t *c = &s->z80;
     int t;
-    if (c->nmi) {
+    if (c->prefixed) { /* the instruction a prefix began: nothing comes between */
+        c->prefixed = false;
+        inc_r(c);
+        t = exec(s, fetch(s), &c->hl);
+    } else if (c->nmi) {
         c->nmi = c->halted = c->ei_delay = false;
         c->iff1 = false;
         inc_r(c);
