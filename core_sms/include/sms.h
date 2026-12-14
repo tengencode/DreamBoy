@@ -60,6 +60,10 @@ sms_tv_t sms_tv_auto(const char *name);
 sms_region_t sms_region_auto(const char *name);
 /* Copies the ROM (a 512-byte copier header skipped) and powers the machine on; on an error the machine is unchanged. */
 sms_err_t sms_load_rom(sms_t *s, const uint8_t *rom, size_t size);
+void sms_reset(sms_t *s); /* power off and on; nothing without a game */
+/* One frame: runs until the frame's T-states are used (59,736 NTSC, 71,364 PAL), ending on an instruction boundary;
+ * the next frame ends that many T-states after the last one's end, so the overshoot never adds up. */
+void sms_run_frame(sms_t *s);
 int sms_width(const sms_t *s);  /* 256, or 160 (Game Gear) */
 int sms_height(const sms_t *s); /* 192, or 144 (Game Gear) */
 uint32_t sms_rom_crc32(const sms_t *s); /* of the whole file, a copier header included */

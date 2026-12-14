@@ -29,8 +29,23 @@ sms_console_t sms_console(const sms_t *s) {
 sms_err_t sms_load_rom(sms_t *s, const uint8_t *rom, size_t size) {
     sms_err_t err = sms_cart_load(s, rom, size);
     if (err != SMS_OK) return err;
-    memset(s->ram, 0, sizeof s->ram); /* power-on memory: all zero, the same every time */
+    sms_reset(s);
     return SMS_OK;
+}
+
+void sms_reset(sms_t *s) {
+    if (!s->rom) return;
+    memset(s->ram, 0, sizeof s->ram); /* power-on memory: all zero, the same every time */
+    s->cycles = s->frame_end = 0;
+    s->run_tv = s->tv;
+    sms_z80_reset(s);
+}
+
+void sms_run_frame(sms_t *s) {
+    if (!s->rom) return;
+    const sms_timing_t *t = &sms_timings[s->run_tv];
+    s->frame_end += (uint64_t)t->lines * t->cycles_per_line;
+    while (s->cycles < s->frame_end) sms_z80_step(s);
 }
 
 void sms_set_tv(sms_t *s, sms_tv_t tv) {

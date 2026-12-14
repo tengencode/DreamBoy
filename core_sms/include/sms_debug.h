@@ -9,8 +9,15 @@ extern "C" {
 
 /* For tests and tools. */
 
+enum { SMS_REG_AF, SMS_REG_BC, SMS_REG_DE, SMS_REG_HL, SMS_REG_IX, SMS_REG_IY, SMS_REG_SP, SMS_REG_PC, SMS_REG_AF2,
+       SMS_REG_BC2, SMS_REG_DE2, SMS_REG_HL2, SMS_REG_I, SMS_REG_R, SMS_REG_WZ, SMS_REG_IFF1, SMS_REG_IFF2,
+       SMS_REG_IM };
+uint16_t sms_debug_reg(const sms_t *s, int which);
+void sms_debug_set_reg(sms_t *s, int which, uint16_t v);
 /* A byte of the CPU's address space as mapped, without side effects. */
 uint8_t sms_debug_peek(const sms_t *s, uint16_t addr);
+void sms_debug_step(sms_t *s);             /* one instruction, one interrupt entry, or one HALT cycle (4 T-states) */
+uint64_t sms_debug_cycles(const sms_t *s); /* T-states since power-on */
 
 #ifdef __cplusplus
 }

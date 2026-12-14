@@ -293,7 +293,7 @@ cycle it happens at within the instruction, for Task 6's catch-up: `IN A,(n)` / 
 Documented" timing tables). Test helper `sms_t *smstu_boot(sms_console_t c, const uint8_t *code, size_t n)` (a 32 KiB
 ROM: `JP $0100` at $0000, `EI; RETI` at $0038, `RETN` at $0066, `code` at $0100, powered on).
 
-- [ ] **Step 1: Failing tests** — each runs code with `smstu_boot` + `sms_debug_step`, checking registers and
+- [x] **Step 1: Failing tests** — each runs code with `smstu_boot` + `sms_debug_step`, checking registers and
   `sms_debug_cycles`:
   - `sms_z80_power_on`: after power-on PC = $0000, SP = $DFF0, IM 1, IFF1 = IFF2 = 0 and every other register as SMS
     Power!'s page on the state the BIOS leaves lists them (pin the page's values in the test, naming the page; a
@@ -326,11 +326,11 @@ ROM: `JP $0100` at $0000, `EI; RETI` at $0038, `RETN` at $0066, `code` at $0100,
     by 59,736 ± 0 each (`HALT` cycles divide the frame); an `EI; JR -3` loop with no interrupt source → the same.
   - `sms_z80_ei_chain` (Review Focus 4): 4,000 `EI`s then `NOP` with an interrupt pending (the test holds /INT low
     with the internal `sms_z80_irq(s, 1)`) → no entry until after the `NOP`; `sms_run_frame` returns once a frame meanwhile.
-- [ ] **Step 2:** run → fail.
-- [ ] **Step 3: Implement** a `switch` interpreter (ponytail: no table generator) with one helper per operand
+- [x] **Step 2:** run → fail.
+- [x] **Step 3: Implement** a `switch` interpreter (ponytail: no table generator) with one helper per operand
   pattern; the flags from small lookup tables built at create (S Z P X Y of a byte); `WZ` kept as the paper says.
-- [ ] **Step 4:** `bash tools/dev.sh unit sms_` → pass.
-- [ ] **Step 5:** Commit `sms: the Z80 — the main, CB and ED tables, interrupts`.
+- [x] **Step 4:** `bash tools/dev.sh unit sms_` → pass.
+- [x] **Step 5:** Commit `sms: the Z80 — the main, CB and ED tables, interrupts`.
 
 ### Task 3: The Z80 — the IX / IY tables and the undocumented rest
 

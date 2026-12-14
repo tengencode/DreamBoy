@@ -17,6 +17,22 @@ typedef struct {
 } sms_timing_t;
 extern const sms_timing_t sms_timings[2];
 
+enum { SMS_FLAG_C = 0x01, SMS_FLAG_N = 0x02, SMS_FLAG_PV = 0x04, SMS_FLAG_X = 0x08, SMS_FLAG_H = 0x10,
+       SMS_FLAG_Y = 0x20, SMS_FLAG_Z = 0x40, SMS_FLAG_S = 0x80 };
+
+/* The Z80 ("The Undocumented Z80 Documented", Sean Young). WZ is the hidden MEMPTR register that BIT n,(HL) shows. */
+typedef struct {
+    uint16_t af, bc, de, hl, ix, iy, sp, pc, wz;
+    uint16_t af2, bc2, de2, hl2;
+    uint8_t i, r; /* R: bit 7 as last written, the low 7 bits count opcode fetches */
+    uint8_t im;
+    bool iff1, iff2;
+    bool halted;
+    bool ei_delay; /* the last instruction was EI: no maskable interrupt before the next one ends */
+    bool irq;      /* the /INT line's level (the VDP holds it) */
+    bool nmi;      /* an NMI edge not yet taken */
+} sms_z80_t;
+
 struct sms {
     sms_console_t console;
     sms_tv_t tv;         /* for the next load / reset */
@@ -30,9 +46,26 @@ struct sms {
     uint32_t crc32;     /* of the whole file */
 
     uint8_t ram[SMS_RAM_SIZE];
+    sms_z80_t z80;
+    uint64_t cycles;    /* T-states since power-on; during a port access, the access's own T-state */
+    uint64_t frame_end; /* the T-state the running frame ends at */
+    sms_tv_t run_tv;    /* the TV system the machine was powered on with */
 };
 
 sms_err_t sms_cart_load(sms_t *s, const uint8_t *rom, size_t size);
 void sms_cart_free(sms_t *s);
+
+/* z80.c */
+void sms_z80_reset(sms_t *s);
+int sms_z80_step(sms_t *s);              /* one instruction or interrupt entry; returns its T-states */
+void sms_z80_irq(sms_t *s, int level);   /* the /INT line, level-triggered */
+void sms_z80_nmi(sms_t *s);              /* an NMI edge */
+
+/* bus.c: the CPU's memory and ports. A port access happens at s->cycles (the CPU sets it to the access's T-state). */
+uint8_t sms_mem_read(sms_t *s, uint16_t addr);
+void sms_mem_write(sms_t *s, uint16_t addr, uint8_t v);
+uint8_t sms_mem_peek(const sms_t *s, uint16_t addr);
+uint8_t sms_port_in(sms_t *s, uint8_t port);
+void sms_port_out(sms_t *s, uint8_t port, uint8_t v);
 
 #endif
