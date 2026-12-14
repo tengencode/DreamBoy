@@ -734,23 +734,23 @@ for the three consoles use them (read while planning: `Sega - Master System - Ma
 **Files:** modify `tools/viewer/main.c`, `tools/bench/main.c`, `tests/bench/scenes.txt`, `tools/dev.sh` (help text:
 `.sms` / `.gg` / `.sg`, `--region`, `--console`).
 
-- [ ] **Step 1:** `gbaview` opens these ROMs through `machine_*` (window sized to the console's picture × 3), the TV
+- [x] **Step 1:** `gbaview` opens these ROMs through `machine_*` (window sized to the console's picture × 3), the TV
   system and region from the file name like the test runner, `--tv`, `--region`, `--console` to force them; the
   no-sound timer already uses `machine_fps`. Claude's own check: `bash tools/dev.sh view tests/own_roms/sms_demo.sms`
   shows the picture; Waternet (Master System) plays with sound at 59.9227 Hz; `scorched_(Europe).sms` runs at 50 Hz
   (the window's frame counter; or the test runner's `--wav` length = frames ÷ 49.7015 seconds); Tunnel (Game Gear) and
   Cheril Perils (SG-1000) play.
-- [ ] **Step 2:** `gbabench` runs these scenes through `machine_*`: the TV system and region from the ROM name, "×
+- [x] **Step 2:** `gbabench` runs these scenes through `machine_*`: the TV system and region from the ROM name, "×
   real time" from `machine_fps`. Add scenes to `tests/bench/scenes.txt`: `sms_demo`, `sms_waternet`,
   `sms_scorched_pal` (`homebrew/scorched_(Europe).sms`), `gg_tunnel`, `gg_waternet`, `sg_cheril_perils` — the
   homebrew ones once Task 15's downloads are in (fetch them now if not yet: their `HOMEBREW` entries move into this
   task).
-- [ ] **Step 3: The speed stand-in** (spec §5.7): on a quiet PC (the phone emulator off) `bash tools/dev.sh bench
+- [x] **Step 3: The speed stand-in** (spec §5.7): on a quiet PC (the phone emulator off) `bash tools/dev.sh bench
   --runs 3` → every Master System, Game Gear and SG-1000 scene ≥ **1.5 × the slowest GBA scene's** frames per second in
   the same run; GBA scenes within the 97 % floors; NES scenes within 97 % of their last bench. Record the numbers in
   PROGRESS.md. A miss: profile with `gbabench --profile` and `tools/bench/profile_report.py` (ask before installing
   anything) and fix before going on — every hash unchanged.
-- [ ] **Step 4:** Commit `tools: the viewer and the bench play Master System, Game Gear and SG-1000 games`.
+- [x] **Step 4:** Commit `tools: the viewer and the bench play Master System, Game Gear and SG-1000 games`.
 
 ### Task 15: The game check — homebrew; 20a exit
 

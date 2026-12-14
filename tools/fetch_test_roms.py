@@ -280,9 +280,26 @@ def fetch_mgba_suite():
 
 # Homebrew for the Master System, Game Gear and SG-1000 (milestone 20; the user OK'd these downloads with the
 # milestone 20 spec, 2026-12-13); free downloads from their authors, for local testing only (never committed). Each
-# was downloaded twice on 2026-12-14 and the copies matched before pinning. Licences: LGPL-3.0 (Mojon Twins' SG-1000
-# games, the NTSC builds from a pinned commit of their loves_the_sg1000 repository).
+# was downloaded twice on 2026-12-14 and the copies matched before pinning. Licences: MIT (Waternet for the Master
+# System and the Game Gear, each a zip with its README and licence; River Strike, a zip; Scorched SMS, kept as
+# scorched_(Europe).sms so every tool runs it at 50 Hz), GPL-3.0 (Tunnel), LGPL-3.0 (Mojon Twins' SG-1000 games, the
+# NTSC builds from a pinned commit of their loves_the_sg1000 repository).
 HOMEBREW.update({
+    "Waternet.Sega.Master.System.zip": (
+        "https://github.com/joyrider3774/waternet/releases/download/v1.0/Waternet.Sega.Master.System.zip",
+        4422919, "b0abd1c7ca992709c4a3fcb4fb3e8a0ffaf42aa2fe216784d00d683347ba2581"),
+    "Waternet.Sega.Game.Gear.zip": (
+        "https://github.com/joyrider3774/waternet/releases/download/v1.0/Waternet.Sega.Game.Gear.zip",
+        4955162, "16a06f51168717c252b08687abe6dd5980a4090d5cbe228f5e01d4ed28579fee"),
+    "river_strike.0.10.sms.zip": (
+        "https://github.com/haroldo-ok/river-strike/releases/download/v0.10/river_strike.0.10.sms.zip",
+        19864, "a9bab03f19daa589801405b9a09c9d2b112d7c8f820d5fa3f06f3f195bc56c33"),
+    "scorched_(Europe).sms": (
+        "https://github.com/haroldo-ok/scorched-sms/releases/download/v1.1.0/scorched-sms.v1.1.0.sms",
+        49152, "2b3d393edd1c5d7803eb028484724bcc98e17a82adb8cc0bd3f034292d0f1087"),
+    "tunnel.gg": (
+        "https://github.com/liamhays/tunnel/releases/download/v1.0/tunnel.gg",
+        32768, "becd29c22054b670f78aaed8e7c168c2388bea01d719e041ee77e0f2ff09cb73"),
     "cheril_perils_ntsc.sg": (
         "https://raw.githubusercontent.com/mojontwins/loves_the_sg1000/a25be2647792f3ce03f4af26e124ca8cbefde7ac/"
         "examples/cheril_perils_ntsc.sg",

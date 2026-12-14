@@ -6,8 +6,10 @@
 #   tools/dev.sh test             build, then run every CTest test (the ones labelled "slow" - the Z80 exercisers - from
 #                                 the optimised build/release, after the rest passed)
 #   tools/dev.sh run <args>       build, then run tools/testrunner with args
-#   tools/dev.sh view <args>      build the optimised build/release, then run its gbaview (Windows): a .gba, .gb, .gbc or
-#                                 .nes game (--tv ntsc|pal forces an NES game's TV system)
+#   tools/dev.sh view <args>      build the optimised build/release, then run its gbaview (Windows): a .gba, .gb, .gbc,
+#                                 .nes, .sms, .gg or .sg game (--tv ntsc|pal forces an NES or Master System game's TV
+#                                 system, --region japan|overseas a Master System or Game Gear game's console,
+#                                 --console sms|gg|sg runs a .sms / .gg / .sg game as that console's)
 #   tools/dev.sh release          configure (if needed) and build build/release (Release, no sanitizers)
 #   tools/dev.sh bench <args>     build/release, then gbabench (speed scenes, tests/bench/scenes.txt + scenes.local.txt) with the
 #                                 games from $GBA_GAMES (default ~/Downloads); e.g. bench --check, bench --only m7_demo
