@@ -44,6 +44,25 @@ typedef struct {
 
 #define SMS_CART_RAM 0x8000u
 
+/* The sound chip (psg.c), the SN76489: run up to the CPU's cycle at `at` (in steps of 16 cycles, one chip clock). */
+typedef struct {
+    uint16_t period[3]; /* the tone channels' 10-bit periods */
+    uint16_t count[4];  /* each channel's counter */
+    uint16_t lfsr;      /* the noise shift register */
+    uint8_t vol[4];     /* 0 loudest, 15 off */
+    uint8_t out[4];     /* each channel's level, 0 or 1 */
+    uint8_t noise;      /* the noise register: bit 2 white, bits 0-1 the rate */
+    uint8_t latch;      /* the latched register: channel << 1 | volume */
+    uint8_t toggle;     /* the noise counter's flip-flop: the register shifts as it goes 0 -> 1 */
+    uint8_t reserved;
+    uint32_t acc;       /* the 32,768 Hz sample clock against the CPU clock */
+    int32_t sum_l, sum_r; /* the box average of the sample being made */
+    uint32_t n;
+    uint64_t at;        /* the CPU cycle the chip has run to */
+} sms_psg_t;
+
+#define SMS_AUDIO_BUF 2048 /* stereo frames kept for sms_audio_read */
+
 /* The picture chip (vdp.c). */
 typedef struct {
     uint8_t vram[0x4000];
@@ -92,6 +111,9 @@ struct sms {
     uint16_t frame[256 * 192]; /* the shown picture, sms_width x sms_height (drawn from 20a Task 7 on) */
     sms_z80_t z80;
     sms_vdp_t vdp;
+    sms_psg_t psg;
+    int16_t audio[SMS_AUDIO_BUF * 2]; /* the sound not yet read, oldest at audio_head */
+    unsigned audio_head, audio_count;
     uint64_t cycles;    /* T-states since power-on; during a port access, the access's own T-state */
     sms_tv_t run_tv;    /* the TV system the machine was powered on with */
 };
@@ -119,6 +141,13 @@ void sms_vdp_draw_line(sms_t *s, int line);          /* vdp_draw.c: one line int
  * Master System's. */
 extern const uint16_t sms_tms_palette[16];
 extern const uint16_t sms_legacy_palette[16];
+
+/* psg.c */
+extern const int16_t sms_psg_volume[16]; /* each volume step's level: 2 dB a step, 15 off */
+void sms_psg_reset(sms_t *s);
+void sms_psg_write(sms_t *s, uint8_t v); /* a byte to $40-$7F */
+void sms_psg_run(sms_t *s);              /* catch the chip up to s->cycles */
+void sms_psg_shift(sms_t *s);            /* one step of the noise shift register */
 
 /* bus.c: the CPU's memory and ports, the cartridge types. A port access happens at s->cycles (the CPU sets it to the access's T-state). */
 void sms_mapper_reset(sms_t *s);

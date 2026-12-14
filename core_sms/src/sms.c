@@ -47,6 +47,7 @@ void sms_reset(sms_t *s) {
     s->gg_stereo = 0xFF;
     sms_mapper_reset(s);
     sms_vdp_reset(s);
+    sms_psg_reset(s);
     sms_z80_reset(s);
 }
 
@@ -59,6 +60,7 @@ void sms_run_frame(sms_t *s) {
         sms_z80_step(s);
         if (s->cycles - s->vdp.line_start >= 228) sms_sync(s);
     }
+    sms_psg_run(s); /* the frame's sound, to its last cycle */
 }
 
 void sms_set_keys(sms_t *s, uint8_t pressed) {

@@ -165,9 +165,9 @@ const uint16_t *machine_framebuffer(const machine_t *m) {
 }
 
 size_t machine_audio_read(machine_t *m, int16_t *out, size_t max_frames) {
-    if (m->sms) return 0; /* shortcut: no sound until 20a Task 10 brings the sound chip */
     return m->gba ? gba_audio_read(m->gba, out, max_frames)
            : m->nes ? nes_audio_read(m->nes, out, max_frames)
+           : m->sms ? sms_audio_read(m->sms, out, max_frames)
                     : gb_audio_read(m->gb, out, max_frames);
 }
 

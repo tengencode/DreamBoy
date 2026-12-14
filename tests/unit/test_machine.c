@@ -490,6 +490,23 @@ TEST(machine_sms_no_extras) {
     machine_destroy(m);
 }
 
+/* The machine layer passes a Master System machine's sound on: a frame's worth of samples each frame. */
+TEST(machine_sms_sound) {
+    size_t size;
+    uint8_t *rom = smstu_rom(32, &size);
+    machine_t *m = machine_create(MACHINE_SMS);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    int16_t buf[4096];
+    long total = 0;
+    for (int f = 0; f < 60; f++) {
+        machine_run_frame(m);
+        total += (long)machine_audio_read(m, buf, 2048);
+    }
+    CHECK(labs(total - 32810) <= 600); /* 60 x 32768 / 59.9227; the first frame is short (power-on starts at line 0) */
+    machine_destroy(m);
+}
+
 /* A Master System state never goes into a Game Gear machine. */
 TEST(machine_sms_state_kind_mismatch) {
     size_t size;

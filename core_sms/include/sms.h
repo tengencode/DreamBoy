@@ -73,6 +73,9 @@ const uint8_t *sms_ram(const sms_t *s); /* the 8 KiB system RAM (SG-1000: its 1 
 int sms_width(const sms_t *s);  /* 256, or 160 (Game Gear) */
 int sms_height(const sms_t *s); /* 192, or 144 (Game Gear) */
 const uint16_t *sms_framebuffer(const sms_t *s); /* sms_width x sms_height BGR555 */
+/* Up to max_frames stereo frames (left, right) at SMS_AUDIO_RATE into out; returns how many. The core keeps the last
+ * 2,048 (older ones go when nobody reads). */
+size_t sms_audio_read(sms_t *s, int16_t *out, size_t max_frames);
 uint32_t sms_rom_crc32(const sms_t *s); /* of the whole file, a copier header included */
 
 /* The save file: the cartridge RAM a game has used (no header says a cartridge has a battery). 0 until the game

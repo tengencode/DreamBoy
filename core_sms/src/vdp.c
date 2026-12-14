@@ -60,6 +60,7 @@ void sms_sync(sms_t *s) {
         s->vdp.line_start += 228;
         sms_vdp_line_end(s);
     }
+    sms_psg_run(s);
 }
 
 uint8_t sms_vdp_in(sms_t *s, uint8_t port) {

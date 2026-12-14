@@ -615,16 +615,16 @@ From SMS Power!'s "SN76489" page:
 - The output box-averaged to 32,768 Hz (an error accumulator adding 32,768 per PSG clock; a sample due when it
   reaches the PSG clock).
 
-- [ ] **Step 1: Failing tests:** `sms_psg_latch_data`, `sms_psg_tone_period` (period N → a square of N × 32 CPU
+- [x] **Step 1: Failing tests:** `sms_psg_latch_data`, `sms_psg_tone_period` (period N → a square of N × 32 CPU
   cycles a cycle), `sms_psg_period_zero` (Sega vs TI), `sms_psg_noise_lfsr` (the first 32 output bits of each chip's
   white and periodic noise against sequences worked out by hand from the taps), `sms_psg_noise_tone2_rate`,
   `sms_psg_volume_table` (each step 2 dB ± 0.05), `gg_stereo_register` (channel 0 right only → left = 0),
   `sms_audio_samples_per_frame` (600 NTSC frames → 600 × 32768 / 59.9227 ± 2 samples; PAL 600 × 32768 / 49.7015 ± 2),
   `sms_audio_mono_equal_sides`, silence = 0.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** the SMS Test Suite's sound screens (by ear is impossible: `--wav`, then `python tools/wav_probe.py`
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** the SMS Test Suite's sound screens (by ear is impossible: `--wav`, then `python tools/wav_probe.py`
   on the file — the tone test's pitch as its screen names it, the volume test's levels stepping); record.
-- [ ] **Step 6:** Commit `sms: the SN76489 sound chip and the Game Gear's stereo`.
+- [x] **Step 6:** Commit `sms: the SN76489 sound chip and the Game Gear's stereo`.
 
 ### Task 11: The other TV system and the other modes, end to end
 

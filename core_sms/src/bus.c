@@ -161,7 +161,7 @@ uint8_t sms_port_in(sms_t *s, uint8_t port) {
 
 void sms_port_out(sms_t *s, uint8_t port, uint8_t v) {
     if (s->console == SMS_CONSOLE_GG && port <= 0x06) {
-        if (port == 0x06) s->gg_stereo = v;
+        if (port == 0x06) sms_psg_run(s), s->gg_stereo = v; /* the sound so far keeps the old sides */
         return;
     }
     switch (port & 0xC1) {
@@ -171,6 +171,7 @@ void sms_port_out(sms_t *s, uint8_t port, uint8_t v) {
         s->io_ctrl = v;
         return;
     case 0x80: case 0x81: sms_vdp_out(s, port, v); return;
-    default: return; /* $40-$7F: the sound chip (Task 10) */
+    case 0x40: case 0x41: sms_psg_write(s, v); return; /* $40-$7F: the sound chip */
+    default: return;
     }
 }
