@@ -13,7 +13,7 @@ class FingerprintTest {
     @Test
     fun androidCoreReproducesEveryApprovedFingerprint() {
         val entries = JSONObject(TestRoms.text("expected_frames.json")).getJSONArray("frames")
-        assertEquals("approved entries", 40, entries.length())
+        assertEquals("approved entries", 44, entries.length())
         val failures = mutableListOf<String>()
         for (i in 0 until entries.length()) {
             val e = entries.getJSONObject(i)

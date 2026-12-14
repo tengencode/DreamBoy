@@ -178,16 +178,16 @@ includes `own_roms/*.sms`, `own_roms/*.gg`); tests `tests/unit/test_platform.c`,
 **(Kotlin, `NativeBridge`):** `CONSOLE_SMS = 4`, `CONSOLE_GG = 5`, `CONSOLE_SG = 6`; the doc comments of `fps`,
 `tvSystem`, `setGameName`, `setGameOverrides`, `frameWidth` name the new consoles.
 
-- [ ] **Step 1: Failing PC tests** in `test_platform.c`: `pacer_sms_rates` (NTSC 16688154 / 8390002, PAL 20120144 /
+- [x] **Step 1: Failing PC tests** in `test_platform.c`: `pacer_sms_rates` (NTSC 16688154 / 8390002, PAL 20120144 /
   9873682; after 600 frames from 0 the deadline within 1 ns of `600 × 1e9 / fps`), `frame_shape_knows_every_console`
   gains 256 × 192 (and 256 × 193 → false), `fit_rect_sms_frame` (256×192 on 1080×2400 → 1080×810 at the place
   today's rule puts it; on 2400×1080 → 1440×1080 centred, x = 480; `FIT_INTEGER` on 1080×2400 → 1024×768),
   `fit_rect_gg_frame` (160×144 behaves as the Game Boy's — one line, no new code).
-- [ ] **Step 2:** `bash tools/dev.sh unit platform` and `bash tools/dev.sh unit pacer` — `frame_shape` fails (the
+- [x] **Step 2:** `bash tools/dev.sh unit platform` and `bash tools/dev.sh unit pacer` — `frame_shape` fails (the
   pacer and fit values may pass at once: record it, as 20a did).
-- [ ] **Step 3:** Implement the C side and `NativeBridge` as above.
-- [ ] **Step 4:** `bash tools/dev.sh unit` passes (no `runtime error` in the log).
-- [ ] **Step 5: Failing on-device tests** in `SegaDeviceTest` (ROMs from `TestRoms.rom("../own_roms/sms_demo.sms")`,
+- [x] **Step 3:** Implement the C side and `NativeBridge` as above.
+- [x] **Step 4:** `bash tools/dev.sh unit` passes (no `runtime error` in the log).
+- [x] **Step 5: Failing on-device tests** in `SegaDeviceTest` (ROMs from `TestRoms.rom("../own_roms/sms_demo.sms")`,
   `gg_demo.gg`, the SG-1000 one made in the test: 16 KiB of `NOP`s (0x00) then `JR -2` — a valid SG-1000 ROM;
   variants built from the bytes inside the test):
   `aMasterSystemGameLoadsWithItsOwnPicture` (`loadGame(…, CONSOLE_SMS)`: `console() == 4`, 256 × 192,
@@ -208,9 +208,9 @@ includes `own_roms/*.sms`, `own_roms/*.gg`); tests `tests/unit/test_platform.c`,
   Review Focus 2); `aBrokenSegaFileIsRefused` (4 KiB of zeros as `CONSOLE_SG`: not 0, not `ERR_UNSUPPORTED`; the
   previous session gone: `console() == -1`). `FingerprintTest`: 44 entries. `ScreenshotDeviceTest`:
   `aMasterSystemScreenshotIs1024By768`, `aGameGearScreenshotIs640By576`.
-- [ ] **Step 6:** `bash tools/dev.sh androidtest` passes, new and old (the GBA, Game Boy and NES ones unchanged);
+- [x] **Step 6:** `bash tools/dev.sh androidtest` passes, new and old (the GBA, Game Boy and NES ones unchanged);
   `bash tools/dev.sh jvmtest` passes; `bash tools/dev.sh test` in the background: 476 + 2 slow, unchanged.
-- [ ] **Step 7:** Commit `android: the native layer runs Master System, Game Gear and SG-1000 games`.
+- [x] **Step 7:** Commit `android: the native layer runs Master System, Game Gear and SG-1000 games`.
 
 ### Task 2: These games in the list, and opening them
 

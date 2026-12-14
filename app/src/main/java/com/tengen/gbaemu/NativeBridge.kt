@@ -26,7 +26,8 @@ object NativeBridge {
     /** The loaded game's console (CONSOLE_*), or -1 without a game. */
     external fun console(): Int
 
-    /** The loaded game's picture: 240 x 160, 160 x 144 for a Game Boy game, 256 x 224 for an NES one (240 x 160 without a game). */
+    /** The loaded game's picture: 240 x 160, 160 x 144 for a Game Boy or Game Gear game, 256 x 224 for an NES one, 256 x
+     *  192 for a Master System or SG-1000 one (240 x 160 without a game). */
     external fun frameWidth(): Int
     external fun frameHeight(): Int
 
@@ -34,14 +35,20 @@ object NativeBridge {
     const val CONSOLE_GB = 1
     const val CONSOLE_GBC = 2
     const val CONSOLE_NES = 3
+    const val CONSOLE_SMS = 4
+    const val CONSOLE_GG = 5
+    const val CONSOLE_SG = 6
 
-    /** The loaded game's frame rate (59.7275… for GBA and Game Boy and without a game; NES 60.0988… or 50.0070…). */
+    /** The loaded game's frame rate (59.7275… for GBA and Game Boy and without a game; NES 60.0988… or 50.0070…; Master
+     *  System 59.9227… or 49.7014…; Game Gear and SG-1000 59.9227…). */
     external fun fps(): Double
 
-    /** The running NES game's TV system (0 = 60 Hz NTSC, 1 = 50 Hz PAL); -1 for other games or none. */
+    /** The running NES or Master System game's TV system (0 = 60 Hz NTSC, 1 = 50 Hz PAL); -1 for other games (Game
+     *  Gear and SG-1000 ones too) or none. */
     external fun tvSystem(): Int
 
-    /** The next loaded game's name (the list entry's), which the NES TV system's Auto reads; null: none. */
+    /** The next loaded game's name (the list entry's), which the NES and Master System TV system's Auto and the Master
+     *  System and Game Gear region (Japan or overseas) read; null: none. */
     external fun setGameName(name: String?)
 
     const val ERR_UNSUPPORTED = 100
@@ -55,8 +62,8 @@ object NativeBridge {
     external fun setRewindBudget(bytes: Long)
 
     /**
-     * The next loadRom only: a forced save type (a gba_save_type_t), clock (0 none, 1 one) and an NES game's TV system
-     * (0 = 60 Hz, 1 = 50 Hz); -1 = detect.
+     * The next loadRom only: a forced save type (a gba_save_type_t), clock (0 none, 1 one) and an NES or Master System
+     * game's TV system (0 = 60 Hz, 1 = 50 Hz); -1 = detect.
      */
     external fun setGameOverrides(saveType: Int, clock: Int, tv: Int)
 

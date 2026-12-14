@@ -32,7 +32,7 @@ static int s_colour, s_filter; /* VIDEO_COLOUR_*, VIDEO_FILTER_* */
 static uint32_t s_background = 0xFF000000u; /* round the picture: the skin's body (8b) */
 /* The next game's own settings (used by the next loadRom only). */
 static int s_next_save_type = EMU_AUTO, s_next_clock = EMU_AUTO, s_next_tv = EMU_AUTO;
-static char *s_next_name; /* the next game's name, for the NES TV system's name rule; NULL: none */
+static char *s_next_name; /* the next game's name, for the TV system's name rule and the Sega region; NULL: none */
 static int s_look; /* grey Game Boy games' colours: for the running game and the next ones */
 
 #define JNI_FN(name) Java_com_tengen_gbaemu_NativeBridge_##name
@@ -66,7 +66,7 @@ static jint load_game(JNIEnv *env, jobject rom, jstring save_path, jint console)
     opt.sound_bursts = s_sound_bursts;
     opt.ra = jni_ra();
     opt.look = s_look;
-    opt.console = console >= EMU_CONSOLE_GBA && console <= EMU_CONSOLE_NES ? console : EMU_AUTO;
+    opt.console = console >= EMU_CONSOLE_GBA && console <= EMU_CONSOLE_SG ? console : EMU_AUTO;
     opt.tv = s_next_tv;
     opt.name = s_next_name;
     s_next_save_type = s_next_clock = s_next_tv = EMU_AUTO;
@@ -136,7 +136,7 @@ JNIEXPORT void JNICALL JNI_FN(setRewindBudget)(JNIEnv *env, jobject self, jlong 
 }
 
 /* The next loadRom's save type (a gba_save_type_t, or -1 = detect), clock (-1 = detect, 0 = none, 1 = one) and an NES
- * game's TV system (-1 = auto, 0 = NTSC, 1 = PAL). */
+ * or Master System game's TV system (-1 = auto, 0 = NTSC, 1 = PAL). */
 JNIEXPORT void JNICALL JNI_FN(setGameOverrides)(JNIEnv *env, jobject self, jint save_type, jint clock, jint tv) {
     (void)env;
     (void)self;
@@ -145,7 +145,8 @@ JNIEXPORT void JNICALL JNI_FN(setGameOverrides)(JNIEnv *env, jobject self, jint 
     s_next_tv = tv == 0 || tv == 1 ? tv : EMU_AUTO;
 }
 
-/* The next loadRom's game name (the list entry's name), for the NES TV system's name rule; null: none. */
+/* The next loadRom's game name (the list entry's name), for the NES and Master System TV system's name rule and the
+ * Master System and Game Gear region (Japan or overseas); null: none. */
 JNIEXPORT void JNICALL JNI_FN(setGameName)(JNIEnv *env, jobject self, jstring name) {
     (void)self;
     free(s_next_name);
@@ -164,7 +165,8 @@ JNIEXPORT jdouble JNICALL JNI_FN(fps)(JNIEnv *env, jobject self) {
     return s_emu ? emu_fps(s_emu) : 16777216.0 / 280896.0;
 }
 
-/* The running NES game's TV system (0 NTSC, 1 PAL); -1 for other games or none. */
+/* The running NES or Master System game's TV system (0 NTSC, 1 PAL); -1 for other games (Game Gear, SG-1000 too) or
+ * none. */
 JNIEXPORT jint JNICALL JNI_FN(tvSystem)(JNIEnv *env, jobject self) {
     (void)env;
     (void)self;
