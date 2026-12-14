@@ -86,28 +86,45 @@ TEST(sms_vdp_vcounter_jumps) {
     }
 }
 
-/* The H counter: latched when a TH line changes through $3F, else the last latched value. 342 pixels a line, 1.5
- * a CPU cycle, shown as $00-$93 then $E9-$FF. */
+/* The H counter: latched when a TH line goes from 0 to 1 through $3F, else the last latched value (FluBBa's VDP
+ * test, "HC change on TH 0->1"). A line is 684 master clocks (3 a CPU cycle); the counter is the master clock / 4,
+ * shown as $00-$93 then $E9-$FF; a line's first cycle (where its V counter changes) is master clock 638, H counter
+ * $F4 (the test's readme: "VCount change at ... HCount 0xF4"; its table of H counter values fixes the phase). */
+static uint8_t hc_at(int cycle) {
+    int m = (638 + 3 * cycle) % 684;
+    return (uint8_t)(m < 592 ? m / 4 : 0xE9 + (m - 592) / 4);
+}
+
 TEST(sms_vdp_hcounter_latch) {
     sms_t *s = plain(SMS_CONSOLE_SMS, SMS_NTSC);
     to_line(s, 3);
-    for (int i = 0; i < 10; i++) sms_debug_step(s); /* 40 cycles into the line */
     int line, cycle;
     sms_debug_vdp_pos(s, &line, &cycle);
-    CHECK_EQ(cycle, 40);
-    sms_debug_out(s, 0x3F, 0xF5); /* TH: input -> output high: no change of level, no latch */
+    CHECK_EQ(cycle, 0);
+    sms_debug_out(s, 0x3F, 0x55); /* TH goes low: no latch */
     CHECK_EQ(sms_debug_in(s, 0x7F), 0x00);
-    sms_debug_out(s, 0x3F, 0x55); /* TH goes low: latched at pixel 60 */
-    CHECK_EQ(sms_debug_in(s, 0x7F), 30);
+    sms_debug_out(s, 0x3F, 0xF5); /* TH goes high: latched */
+    CHECK_EQ(sms_debug_in(s, 0x7F), 0xF4);
+    CHECK_EQ(hc_at(0), 0xF4);
+    for (int i = 0; i < 10; i++) sms_debug_step(s); /* 40 cycles into the line */
+    sms_debug_out(s, 0x3F, 0xF5); /* no change of level, no latch */
+    CHECK_EQ(sms_debug_in(s, 0x7F), 0xF4);
+    sms_debug_out(s, 0x3F, 0x55);
+    CHECK_EQ(sms_debug_in(s, 0x7F), 0xF4);
+    sms_debug_out(s, 0x3F, 0xFF); /* an input floats high: a rising edge too */
+    CHECK_EQ(sms_debug_in(s, 0x7F), hc_at(40));
+    CHECK_EQ(hc_at(40), 0x12);
     for (int i = 0; i < 30; i++) sms_debug_step(s); /* the value stays */
-    CHECK_EQ(sms_debug_in(s, 0x7F), 30);
+    CHECK_EQ(sms_debug_in(s, 0x7F), 0x12);
     sms_debug_vdp_pos(s, &line, &cycle);
     CHECK_EQ(cycle, 160);
-    sms_debug_out(s, 0x3F, 0xF5); /* pixel 240 */
-    CHECK_EQ(sms_debug_in(s, 0x7F), 120);
-    for (int i = 0; i < 10; i++) sms_debug_step(s); /* cycle 200: pixel 300 */
-    sms_debug_out(s, 0x3F, 0x55);
-    CHECK_EQ(sms_debug_in(s, 0x7F), 0xE9 + (300 - 296) / 2);
+    sms_debug_out(s, 0x3F, 0x55), sms_debug_out(s, 0x3F, 0xF5);
+    CHECK_EQ(sms_debug_in(s, 0x7F), hc_at(160));
+    CHECK_EQ(hc_at(160), 0x6C);
+    for (int i = 0; i < 14; i++) sms_debug_step(s); /* cycle 216: past $93 */
+    sms_debug_out(s, 0x3F, 0x55), sms_debug_out(s, 0x3F, 0xF5);
+    CHECK_EQ(sms_debug_in(s, 0x7F), 0xEB);
+    CHECK_EQ(hc_at(216), 0xEB);
     sms_destroy(s);
 }
 

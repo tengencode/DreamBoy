@@ -211,8 +211,9 @@ if(NOT ANDROID)
 
     # Master System, Game Gear and SG-1000 test ROMs (tests/roms/sms/, fetched by tools/fetch_test_roms.py):
     # tests/sms_tests.json lists each ROM and how it reports - "sramtext" (ZEXALL's text in the cartridge RAM;
-    # "expect") or "hash" (the picture after "frames"); "tv", "region" and "console" are optional; "slow": true runs
-    # it only in the optimised build (tools/dev.sh test runs those from build/release, label "slow").
+    # "expect") or "hash" (the picture after "frames"); "tv", "region", "console" and "keys" (a button script) are
+    # optional; "slow": true runs it only in the optimised build (tools/dev.sh test runs those from build/release,
+    # label "slow").
     set(SMS_TESTS_FILE ${PROJECT_SOURCE_DIR}/tests/sms_tests.json)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SMS_TESTS_FILE})
     file(READ ${SMS_TESTS_FILE} SMS_TESTS_JSON)
@@ -235,7 +236,7 @@ if(NOT ANDROID)
                 string(JSON s_hash GET "${SMS_TESTS_JSON}" tests ${i} hash)
                 set(s_args --frames ${s_frames} --expect-hash ${s_hash})
             endif()
-            foreach(opt tv region console)
+            foreach(opt tv region console keys)
                 string(JSON s_opt ERROR_VARIABLE no_opt GET "${SMS_TESTS_JSON}" tests ${i} ${opt})
                 if(NOT no_opt)
                     list(APPEND s_args --${opt} ${s_opt})

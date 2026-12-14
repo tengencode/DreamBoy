@@ -23,10 +23,12 @@ static uint8_t vcounter(const sms_t *s) {
     return (uint8_t)(line < jump ? line : to + line - jump);
 }
 
-/* The H counter at a cycle of the line: 342 pixels, 1.5 a cycle, shown as $00-$93 then $E9-$FF. */
+/* The H counter at a cycle of the line: a line is 684 master clocks (3 a CPU cycle), the counter the master clock / 4,
+ * shown as $00-$93 then $E9-$FF. A line's first cycle is master clock 638, H counter $F4: FluBBa's VDP test readme
+ * ("VCount change at ... HCount 0xF4") and its table of H counter values, which fixes the phase. */
 static uint8_t hcounter(uint64_t cycle) {
-    unsigned px = (unsigned)cycle * 3 / 2;
-    return (uint8_t)(px < 296 ? px / 2 : 0xE9 + (px - 296) / 2);
+    unsigned m = (638 + (unsigned)cycle * 3) % 684;
+    return (uint8_t)(m < 592 ? m / 4 : 0xE9 + (m - 592) / 4);
 }
 
 static void update_irq(sms_t *s) {

@@ -112,7 +112,7 @@ void sms_vdp_line_end(sms_t *s);
 int sms_vdp_height(const sms_t *s);
 uint8_t sms_vdp_in(sms_t *s, uint8_t port);         /* $40-$BF: the counters, data, status */
 void sms_vdp_out(sms_t *s, uint8_t port, uint8_t v); /* $80-$BF: data, control */
-void sms_vdp_latch_h(sms_t *s);                      /* a TH line changed: the H counter is latched */
+void sms_vdp_latch_h(sms_t *s);                      /* a TH line went 0 -> 1: the H counter is latched */
 void sms_vdp_draw_line(sms_t *s, int line);          /* vdp_draw.c: one line into the shown picture */
 
 /* bus.c: the CPU's memory and ports, the cartridge types. A port access happens at s->cycles (the CPU sets it to the access's T-state). */

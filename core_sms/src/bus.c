@@ -167,7 +167,7 @@ void sms_port_out(sms_t *s, uint8_t port, uint8_t v) {
     switch (port & 0xC1) {
     case 0x01: /* $3F; $3E (memory control) does nothing without a BIOS */
         if (s->console == SMS_CONSOLE_SG) return;
-        if (th_levels(s->io_ctrl) != th_levels(v)) sms_vdp_latch_h(s); /* a TH line changes: the H counter latches */
+        if (th_levels(v) & ~th_levels(s->io_ctrl)) sms_vdp_latch_h(s); /* a TH line goes 0 -> 1: the H counter latches */
         s->io_ctrl = v;
         return;
     case 0x80: case 0x81: sms_vdp_out(s, port, v); return;

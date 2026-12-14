@@ -46,6 +46,50 @@ static void mode4_line(sms_t *s, int line, uint8_t idx[256]) {
     }
 }
 
+/* The line's mode 4 sprites over idx[]: the attribute table at register 5 (Y at +n, X and the pattern at +$80 + 2n),
+ * Y = $D0 ends the list in the 192-line mode; a sprite starts on the line after its Y; the first eight of a line are
+ * drawn and a ninth sets the overflow flag; two opaque sprite pixels meeting set the collision flag; the lower
+ * number in front; behind a priority tile's pixel that is not colour 0. Register 6 bit 2 picks patterns 256-511,
+ * register 1 bit 1 8 x 16 (the pattern's bit 0 ignored), bit 0 doubles every sprite (the 315-5246), register 0
+ * bit 3 moves them 8 pixels left. */
+static void mode4_sprites(sms_t *s, int line, uint8_t idx[256]) {
+    sms_vdp_t *v = &s->vdp;
+    const uint8_t *r = v->reg;
+    unsigned sat = (r[5] & 0x7E) << 7;
+    int zoom = r[1] & 1, tall = r[1] & 2, size = (tall ? 16 : 8) << zoom;
+    bool end_marker = sms_vdp_height(s) == 192;
+    uint8_t drawn[256] = {0};
+    int count = 0;
+    for (int n = 0; n < 64; n++) {
+        unsigned y = v->vram[sat + n];
+        if (end_marker && y == 0xD0) break;
+        unsigned row = (unsigned)(line - (int)y - 1) & 0xFF;
+        if (row >= (unsigned)size) continue;
+        if (++count > 8) {
+            v->status |= 0x40;
+            break;
+        }
+        int x = v->vram[sat + 0x80 + n * 2] - ((r[0] & 8) ? 8 : 0);
+        unsigned pattern = v->vram[sat + 0x81 + n * 2] | ((r[6] & 4) ? 0x100 : 0);
+        if (tall) pattern &= ~1u;
+        row >>= zoom;
+        const uint8_t *p = &v->vram[(pattern * 32 + row * 4) & 0x3FFF]; /* a 8 x 16 sprite's second row of 8 follows */
+        for (int i = 0; i < 8 << zoom; i++) {
+            int px = x + i;
+            if (px < 0 || px > 255) continue;
+            unsigned bit = 7 - (i >> zoom);
+            unsigned c = (p[0] >> bit & 1) | (p[1] >> bit & 1) << 1 | (p[2] >> bit & 1) << 2 | (p[3] >> bit & 1) << 3;
+            if (!c) continue;
+            if (drawn[px]) {
+                v->status |= 0x20;
+                continue;
+            }
+            drawn[px] = 1;
+            if (!v->prio[px]) idx[px] = (uint8_t)(16 | c);
+        }
+    }
+}
+
 void sms_vdp_draw_line(sms_t *s, int line) {
     sms_vdp_t *v = &s->vdp;
     int h = sms_vdp_height(s);
@@ -53,16 +97,17 @@ void sms_vdp_draw_line(sms_t *s, int line) {
     int top = h == 192 ? 0 : h == 224 ? 16 : 24, x0 = 0, width = 256;
     if (s->console == SMS_CONSOLE_GG) top = 24, x0 = 48, width = 160;
     int y = line - top;
-    if (y < 0 || y >= sms_height(s)) return;
     uint8_t idx[256];
     uint8_t backdrop = (uint8_t)(16 | (v->reg[7] & 15));
     if (s->console != SMS_CONSOLE_SG && (v->reg[0] & 0x04) && (v->reg[1] & 0x40)) {
-        mode4_line(s, line, idx);
+        mode4_line(s, line, idx); /* every line of the picture, shown or not: the sprite flags come from all */
+        mode4_sprites(s, line, idx);
         if (v->reg[0] & 0x20)
             for (int x = 0; x < 8; x++) idx[x] = backdrop, v->prio[x] = 0; /* the left column blank */
     } else {
         for (int x = 0; x < 256; x++) idx[x] = backdrop, v->prio[x] = 0; /* shortcut: the legacy modes come in Task 9 */
     }
+    if (y < 0 || y >= sms_height(s)) return;
     uint16_t *out = &s->frame[y * width];
     for (int x = 0; x < width; x++) out[x] = colour(s, idx[x0 + x]);
 }

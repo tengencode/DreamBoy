@@ -545,21 +545,21 @@ lines, from the registers and memory at that moment); `sms_framebuffer`. Colours
 **Interfaces — produces:** mode 4 sprites in `sms_vdp_draw_line`; the overflow and collision flags (set at the line
 their sprites are drawn, as the notes say).
 
-- [ ] **Step 1: Failing tests:** 64 sprites (Y at the table's start, X / pattern pairs at +128), Y = $D0 ends the list
+- [x] **Step 1: Failing tests:** 64 sprites (Y at the table's start, X / pattern pairs at +128), Y = $D0 ends the list
   in the 192-line mode only; a sprite on line Y + 1 … Y + 8 (16 for 8×16, where bit 0 of the pattern is ignored);
   register 6 bit 2 picks the pattern half; the first 8 per line drawn, the 9th sets overflow (status bit 6) and is not
   drawn; collision (bit 5) when two opaque sprite pixels meet; register 0 bit 3 shifts every sprite 8 pixels left;
   zoom (register 1 bit 0) doubles every sprite both ways (the 315-5246 does all of them); sprites under the left blank
   column hidden; background priority tiles cover sprites only where the tile's pixel is not colour 0; a sprite at
   Y = $D0 in the 224-line mode is drawn; the Game Gear's sprites clipped to its window like the background.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests (time-boxed:** stop after two debugging rounds bring nothing; record each result in
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests (time-boxed:** stop after two debugging rounds bring nothing; record each result in
   PROGRESS.md). FluBBa's VDP test: its readme says what each screen checks — run each part (`--keys` to step through
   its menu), screenshot, read the results by eye, fix what is fixable, lock each screen's hash in `sms_tests.json`
   (mode `hash`). The SMS Test Suite as Master System and as Game Gear (`"console": "gg"`): its video screens (by eye:
   the drop-shadow / striped-sprite / grid screens right), locked the same way. Record in PROGRESS.md a table of each
   screen: right / wrong and why.
-- [ ] **Step 6:** Commit `sms: mode 4 sprites; the VDP test and the SMS Test Suite`.
+- [x] **Step 6:** Commit `sms: mode 4 sprites; the VDP test and the SMS Test Suite`.
 
 ### Task 9: The legacy TMS9918 modes and their palettes
 
