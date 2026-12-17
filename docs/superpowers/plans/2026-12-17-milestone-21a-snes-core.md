@@ -361,7 +361,7 @@ stack-relative, (sr,S),Y, abs,X / abs,Y / long,X, with the **page-crossing and D
 emulation-mode **direct-page wrapping** rules (gilyon's README and the WDC data sheet; the `(dp,X)` quirk in emulation
 mode with D low ≠ 0 as that README states).
 
-- [ ] **Step 1: Failing tests:** `snes_w65_loads_stores` (each mode, 8 / 16 bit, bank crossing of abs,X into the next
+- [x] **Step 1: Failing tests:** `snes_w65_loads_stores` (each mode, 8 / 16 bit, bank crossing of abs,X into the next
   bank, long,X wrapping at $FFFFFF), `snes_w65_adc_sbc_binary` (V and C at the boundaries), `snes_w65_decimal`
   (8- and 16-bit `ADC` / `SBC` with D = 1 against values worked out from 6502.org's decimal-mode appendix A, which
   gilyon's README cites, including invalid BCD digits), `snes_w65_logic_shifts`, `snes_w65_transfers` (`TCS` in
@@ -369,9 +369,9 @@ mode with D low ≠ 0 as that README states).
   for the instructions the data sheet lists, `PLB` at S = $1FF reading $200 as gilyon's README says),
   `snes_w65_cycles_data` (every opcode of this task, each M / X combination, against the data sheet's cycle table:
   base + 1 for 16-bit M or X, + 1 for D low ≠ 0, + 1 for an index crossing a page or X = 0 on writes), `snes_w65_dp_wrap`.
-- [ ] **Step 2–4:** fail; implement a `switch` interpreter with one helper per addressing mode (ponytail: no table
+- [x] **Step 2–4:** fail; implement a `switch` interpreter with one helper per addressing mode (ponytail: no table
   generator); pass.
-- [ ] **Step 5:** Commit `snes: the 65816 — registers, addressing modes and the data opcodes`.
+- [x] **Step 5:** Commit `snes: the 65816 — registers, addressing modes and the data opcodes`.
 
 ### Task 3: The 65816 — control flow, interrupts, block moves; the single-step data
 
