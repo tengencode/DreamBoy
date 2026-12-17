@@ -17,6 +17,7 @@ add_subdirectory(${REPO_ROOT}/core ${CMAKE_BINARY_DIR}/core)
 add_subdirectory(${REPO_ROOT}/core_gb ${CMAKE_BINARY_DIR}/core_gb) # Game Boy and Game Boy Color (milestone 17)
 add_subdirectory(${REPO_ROOT}/core_nes ${CMAKE_BINARY_DIR}/core_nes) # NES (milestone 19)
 add_subdirectory(${REPO_ROOT}/core_sms ${CMAKE_BINARY_DIR}/core_sms) # Master System, Game Gear, SG-1000 (milestone 20)
+add_subdirectory(${REPO_ROOT}/core_snes ${CMAKE_BINARY_DIR}/core_snes) # SNES (milestone 21)
 add_subdirectory(${REPO_ROOT}/machine ${CMAKE_BINARY_DIR}/machine) # one layer over both cores
 
 file(GLOB PLATFORM_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/*.c)

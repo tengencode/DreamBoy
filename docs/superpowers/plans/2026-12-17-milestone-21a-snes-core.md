@@ -312,8 +312,8 @@ without a copier header, numbers only, read from the No-Intro list while plannin
 **RAM size:** 1 KiB << byte `$FFD8` (0 = none, clamped at 128 KiB). For Super FX boards it comes from the extended
 header's `$FFBD` when `$FFDA` is $33, else 32 KiB (spec §5.6; tested now, used in 21b).
 
-- [ ] **Step 0:** `git checkout main && git pull --ff-only` (nothing to pull is fine) and `git checkout -b milestone-21`.
-- [ ] **Step 1: Failing tests** (`test_snes_cart.c`):
+- [x] **Step 0:** `git checkout main && git pull --ff-only` (nothing to pull is fine) and `git checkout -b milestone-21`.
+- [x] **Step 1: Failing tests** (`test_snes_cart.c`):
   - `snes_load_sizes` (Review Focus 1): 0, 1, 32 KiB − 1, 512, 8 MiB + 1 and 8 MiB + 513 → `SNES_ERR_ROM`; 32 KiB,
     96 KiB, 478 KiB, 3 MiB, 4 MiB, 6 MiB and 8 MiB → `SNES_OK`; a NULL ROM → `SNES_ERR_ROM`. On an error a loaded
     machine is unchanged (its CRC and its RAM).
@@ -333,16 +333,16 @@ header's `$FFBD` when `$FFDA` is $33, else 32 KiB (spec §5.6; tested now, used 
     (the test builds a file to that CRC by fixing four free bytes; no game's bytes).
   - `snes_ram_size`: RAM bytes 0 / 1 / 3 / 5 / 7 → 0 / 2 / 8 / 32 / 128 KiB; Super FX with `$FFDA` = $33 and `$FFBD`
     = 5 → 32 KiB, 6 → 64 KiB; with no extended header → 32 KiB.
-- [ ] **Step 2: Failing tests** (`test_snes_tv.c`): `snes_tv_auto_rules` (Review Focus 5, the list above);
+- [x] **Step 2: Failing tests** (`test_snes_tv.c`): `snes_tv_auto_rules` (Review Focus 5, the list above);
   `snes_fps_values` (NTSC within 1e-6 of 21477272 / 357366, PAL of 21281370 / 425568); `snes_title_trimmed`.
-- [ ] **Step 3:** `bash tools/dev.sh unit snes_` → fails to build.
-- [ ] **Step 4: Implement.** Power-on memory: WRAM and sound RAM filled with a fixed pattern (decided here: WRAM all
+- [x] **Step 3:** `bash tools/dev.sh unit snes_` → fails to build.
+- [x] **Step 4: Implement.** Power-on memory: WRAM and sound RAM filled with a fixed pattern (decided here: WRAM all
   $55, sound RAM all $00, VRAM / CGRAM / OAM all $00), the same every time (spec §5.2).
-- [ ] **Step 5:** `bash tools/dev.sh unit snes_` → pass; `bash tools/dev.sh unit` → the old tests still pass.
-- [ ] **Step 6:** `bash tools/dev.sh apk` → the app still builds.
-- [ ] **Step 7:** On a quiet PC (the phone emulator off), run `bash tools/dev.sh bench --runs 3` and write the numbers in
+- [x] **Step 5:** `bash tools/dev.sh unit snes_` → pass; `bash tools/dev.sh unit` → the old tests still pass.
+- [x] **Step 6:** `bash tools/dev.sh apk` → the app still builds.
+- [x] **Step 7:** On a quiet PC (the phone emulator off), run `bash tools/dev.sh bench --runs 3` and write the numbers in
   PROGRESS.md as this milestone's baseline (Global Constraints).
-- [ ] **Step 8:** Commit `snes: the core's skeleton, the cartridge header and the TV system`.
+- [x] **Step 8:** Commit `snes: the core's skeleton, the cartridge header and the TV system`.
 
 ### Task 2: The 65816 — registers, addressing modes and the data opcodes
 

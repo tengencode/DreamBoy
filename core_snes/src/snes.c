@@ -1,0 +1,106 @@
+#include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "snes_internal.h"
+
+snes_t *snes_create(void) {
+    return calloc(1, sizeof(snes_t));
+}
+
+void snes_destroy(snes_t *s) {
+    if (!s) return;
+    snes_cart_free(s);
+    free(s);
+}
+
+snes_err_t snes_load_rom(snes_t *s, const uint8_t *rom, size_t size) {
+    snes_err_t err = snes_cart_load(s, rom, size);
+    if (err != SNES_OK) return err;
+    snes_reset(s);
+    return SNES_OK;
+}
+
+void snes_reset(snes_t *s) {
+    if (!s->rom) return;
+    /* Power-on memory: a fixed pattern, the same every time (spec §5.2). WRAM is $55; sound RAM, VRAM, CGRAM and
+     * OAM power on as $00 when their tasks add them. */
+    memset(s->wram, 0x55, sizeof s->wram);
+}
+
+const uint8_t *snes_wram(const snes_t *s) {
+    return s->wram;
+}
+
+uint32_t snes_rom_crc32(const snes_t *s) {
+    return s->crc32;
+}
+
+const char *snes_title(const snes_t *s) {
+    return s->cart.title;
+}
+
+void snes_set_tv(snes_t *s, snes_tv_t tv) {
+    s->tv = tv == SNES_PAL ? SNES_PAL : SNES_NTSC;
+}
+
+snes_tv_t snes_tv(const snes_t *s) {
+    return s->tv;
+}
+
+/* SNESdev wiki, "Timing": 1,364 master clocks a line; NTSC 262 lines with one line 4 clocks short every other frame
+ * (357,366 clocks a frame on average), PAL 312 lines. */
+double snes_fps(const snes_t *s) {
+    return s->tv == SNES_PAL ? (double)SNES_PAL_MASTER_HZ / (312 * 1364)
+                             : (double)SNES_NTSC_MASTER_HZ / (262 * 1364 - 2);
+}
+
+/* Spec §5.11, the name: the NES's rule (nes_timing_auto). A European region tag inside (...) or [...] (groups split
+ * on commas, any case) makes it PAL, unless any group also names a 60 Hz region. One-letter tags count only in
+ * capitals: "[a]", "[f]" are dump flags (alternate, fixed), not Australia or France. */
+static const char *const europe_tags[] = {
+    "Europe", "E", "PAL", "Australia", "A", "Germany", "G", "France", "F", "Spain", "S", "Italy", "I", "Sweden",
+    "Sw", "Netherlands", "Scandinavia", "UK", "Denmark", "Finland", "Norway", "Portugal", "Greece", "Austria",
+    "Switzerland",
+};
+static const char *const ntsc_tags[] = {"USA", "U", "Japan", "J", "World", "Brazil", "Korea", "Canada"};
+
+static bool tag_in(const char *tag, size_t len, const char *const *list, size_t count) {
+    if (len == 1 && !(*tag >= 'A' && *tag <= 'Z')) return false;
+    for (size_t i = 0; i < count; i++) {
+        size_t k = 0;
+        while (k < len && list[i][k] && tolower((unsigned char)tag[k]) == tolower((unsigned char)list[i][k])) k++;
+        if (k == len && !list[i][k]) return true;
+    }
+    return false;
+}
+
+static snes_tv_t tv_from_name(const char *name) {
+    bool europe = false, ntsc = false;
+    for (const char *p = name; p && *p; p++) {
+        if (*p != '(' && *p != '[') continue;
+        const char *end = strchr(p + 1, *p == '(' ? ')' : ']');
+        if (!end) break;
+        for (const char *t = p + 1; t < end;) {
+            while (t < end && *t == ' ') t++;
+            const char *e = t;
+            while (e < end && *e != ',') e++;
+            size_t len = (size_t)(e - t);
+            while (len && t[len - 1] == ' ') len--;
+            if (tag_in(t, len, europe_tags, sizeof europe_tags / sizeof europe_tags[0])) europe = true;
+            else if (tag_in(t, len, ntsc_tags, sizeof ntsc_tags / sizeof ntsc_tags[0])) ntsc = true;
+            t = e + 1;
+        }
+        p = end;
+    }
+    return europe && !ntsc ? SNES_PAL : SNES_NTSC;
+}
+
+/* The header's country byte (SNESdev wiki, "ROM header"): $02-$0C are European countries, $11 Australia; the rest
+ * (Japan, the USA, Korea, Canada, Brazil's 60 Hz consoles, ...) are NTSC. */
+snes_tv_t snes_tv_auto(const uint8_t *rom, size_t size, const char *name) {
+    snes_cart_info_t info;
+    if (snes_cart_header(rom, size, &info))
+        return (info.country >= 0x02 && info.country <= 0x0C) || info.country == 0x11 ? SNES_PAL : SNES_NTSC;
+    return tv_from_name(name);
+}

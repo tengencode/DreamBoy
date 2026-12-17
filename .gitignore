@@ -38,6 +38,9 @@ gbaview-*.png
 *.gbc
 !tests/own_roms/*.gb
 !tests/own_roms/*.gbc
+*.sfc
+*.smc
+!tests/own_roms/*.sfc
 *.bin
 *.sav
 *.state

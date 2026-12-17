@@ -16,6 +16,7 @@ add_subdirectory(core)
 add_subdirectory(core_gb) # the Game Boy / Game Boy Color core (milestone 17)
 add_subdirectory(core_nes) # the NES core (milestone 19)
 add_subdirectory(core_sms) # the Master System, Game Gear and SG-1000 core (milestone 20)
+add_subdirectory(core_snes) # the SNES core (milestone 21)
 add_subdirectory(machine) # one layer over both cores
 
 # The speed benchmark: on the PC with the other tools, for Android on its own (tools/dev.sh phone-bench).
