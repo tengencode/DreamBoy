@@ -139,4 +139,20 @@ class PatchMatchTest {
         assertEquals(matched, PatchMatch.fill(matched, { error("read") }, { error("source") }, bareIdOf = { asked += it.name; null }))
         assertEquals(emptyList<String>(), asked) // every patch matches: nothing read
     }
+
+    // 20b: Sega files have no header to leave out, so their patches name the whole file's CRC.
+    @Test
+    fun aUpsForAGameGearGameFindsItsOriginal() {
+        fun sega(name: String, console: Console, id: String = "") =
+            GameEntry("docs/$name", "content://tree/$name", name.substringBeforeLast('.'), id, console = console)
+        val games = listOf(sega("m.sms", Console.SMS), sega("g.gg", Console.GG), sega("s.sg", Console.SG, "33333333"))
+        val ids = mapOf("m" to "11111111", "g" to "0badf00d")
+        fun fill(source: String) = PatchMatch.fill(games + patch("hack", PatchKind.UPS), { ids[it.name] }, { source },
+            bareIdOf = { error("bare id of ${it.name}") })
+        val filled = fill("0badf00d")
+        assertEquals("0badf00d", filled[3].original)
+        assertEquals(PatchMatch.State.Ready(filled[1]), PatchMatch.state(filled[3], filled))
+        val unmatched = fill("cccccccc") // no such game: still no headerless ids asked for
+        assertEquals(PatchMatch.State.Missing, PatchMatch.state(unmatched[3], unmatched))
+    }
 }

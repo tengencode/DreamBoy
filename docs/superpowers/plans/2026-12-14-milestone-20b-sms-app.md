@@ -114,7 +114,7 @@ impeccable skill for UI; `bash tools/dev.sh <unit|test|jvmtest|apk|install|andro
 - **Test files on the phone emulator** (made by a scratchpad script from `tests/own_roms/`; never committed), in the
   debug app's games folder `Documents/DreamBoyDemo`: `Demo (Europe).sms` and `Demo (Japan).sms` (`sms_demo.sms` with
   16 KiB of zeros appended — a bank the demo never pages, so it plays the same, with ids of their own); `Broken.sms`
-  (4 KiB of zeros: under 8 KiB); `Demo Hack.ips` and `Gear Plus.ups` (one colour byte changed in `sms_demo.sms` /
+  (4 KiB of zeros: under 8 KiB); `Sega Hack.ips` *(Task 8, 2026-12-17: not `Demo Hack.ips`, taken)* and `Gear Plus.ups` (one colour byte changed in `sms_demo.sms` /
   `gg_demo.gg`, found in `tools/build_sms_test_roms.py`); `Gear Zip.zip` (holding `gg_demo.gg`); `Demo Sega.cht` (a
   made-up libretro `.cht` with the Pro Action Replay code `0080-0002` and the raw code `8000:02`); `Unsupported (made
   up).nes` (19b's, mapper 5) for the shared unsupported-cartridge message; plus 20a's homebrew `river_strike.0.10.sms.zip`,
@@ -389,7 +389,7 @@ No new logic is expected (spec §7.4: whole-file CRC, as for the other consoles)
 **Files:** tests `PatchMatchTest`, `GameBytesTest`, on-device `SegaDeviceTest`, `ScreenshotDeviceTest`; code only
 where a test fails.
 
-- [ ] **Step 1: Failing or passing tests (record which).** `PatchMatchTest`: `aUpsForAGameGearGameFindsItsOriginal`
+- [x] **Step 1: Failing or passing tests (record which).** `PatchMatchTest`: `aUpsForAGameGearGameFindsItsOriginal`
   (a made-up `.gg` game entry and a UPS naming its whole-file CRC → `Ready`, `original` its id; `bareIdOf` never
   called for Sega games). `GameBytesTest`: `aPatchedMasterSystemGameOpensPatched` (an IPS on made-up SMS bytes: the
   result's `GameId.of` differs, the original array unchanged). On-device `SegaDeviceTest`:
@@ -398,11 +398,14 @@ where a test fails.
   `aFilterDrawsASegaFrame` (`debugDrawFrameLook` with a 256 × 192 frame and `FILTER_SCANLINES`: a picture, every
   other row darker), `colourCorrectionLeavesSegaFramesAlone` (`COLOUR_NONE` chosen for them: the drawn pixels equal
   the plain draw).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest`; fix what fails, test-first.
-- [ ] **Step 3:** On the emulator: `Demo Hack.ips` and `Gear Plus.ups` appear as their own cartridges, open patched and
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest`; fix what fails, test-first.
+- [x] **Step 3:** On the emulator: `Demo Hack.ips` and `Gear Plus.ups` appear as their own cartridges, open patched and
   keep their own saves; "Play with a patch" on `sms_demo` with `Demo Hack.ips` works; Turbo 1 held in a homebrew game;
   the LCD grid and scanlines on `gg_demo`; a screenshot from the pause menu (1024 × 768 in `Pictures/DreamBoy`).
-- [ ] **Step 4:** Commit `app: the player kit for Sega games (tests)`.
+*(2026-12-17: all new tests passed at once, no app code changed. `Demo Hack.ips` was already the name of a Game Boy
+patch in the folder, so the Master System patch is `Sega Hack.ips`.)*
+
+- [x] **Step 4:** Commit `app: the player kit for Sega games (tests)`.
 
 ### Task 9: Box art for these games
 

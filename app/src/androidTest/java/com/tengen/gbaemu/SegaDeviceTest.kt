@@ -362,4 +362,67 @@ class SegaDeviceTest {
         assertNotEquals(NativeBridge.ERR_UNSUPPORTED, err)
         assertEquals("the previous session is gone", -1, NativeBridge.console())
     }
+
+    /** The app's A bit is button 2: Turbo 2 presses and releases it, and its own bit stays in the app. */
+    @Test
+    fun turbo2PressesButton2() {
+        assertEquals(0, NativeBridge.loadGame(sms(), null, NativeBridge.CONSOLE_SMS))
+        NativeBridge.setTurbo(3) // three frames on, three off: easy to tell apart when sampled once a frame
+        NativeBridge.start()
+        NativeBridge.setKeys(KeyMap.TURBO_A)
+        val samples = ArrayList<Int>()
+        val until = SystemClock.elapsedRealtime() + 10_000
+        var frame = NativeBridge.debugFrameCount()
+        NativeBridge.debugKeysSeen()
+        while (samples.size < 60 && SystemClock.elapsedRealtime() < until) {
+            val now = NativeBridge.debugFrameCount()
+            if (now == frame) { Thread.sleep(1); continue }
+            frame = now
+            samples += NativeBridge.debugKeysSeen()
+        }
+        NativeBridge.setKeys(0)
+        assertEquals("the game ran", 60, samples.size)
+        assertTrue("pressed in some frames", samples.any { it == KeyMap.A })
+        assertTrue("released in others", samples.any { it == 0 })
+        assertTrue("nothing but button 2: $samples", samples.all { it == KeyMap.A || it == 0 })
+    }
+
+    /** One frame of the demo's picture. */
+    private fun demoFrame(): ShortArray {
+        assertEquals(0, NativeBridge.loadGame(sms(), null, NativeBridge.CONSOLE_SMS))
+        runFrames(10)
+        return NativeBridge.frameBgr555()!!
+    }
+
+    /** A 256x192 frame drawn at 4 screen pixels a game pixel. */
+    private fun draw(frame: ShortArray, colour: Int, filter: Int): IntArray {
+        val out = NativeBridge.debugDrawFrameLook(frame, 1024, 768, Settings.SIZE_FIT, false, 0xFF shl 24, colour, filter)
+        assertNotNull("offscreen OpenGL ES 3 drawing failed", out)
+        return out!!
+    }
+
+    @Test
+    fun aFilterDrawsASegaFrame() {
+        val frame = demoFrame()
+        val plain = draw(frame, NativeBridge.COLOUR_NONE, NativeBridge.FILTER_NONE)
+        val lines = draw(frame, NativeBridge.COLOUR_NONE, NativeBridge.FILTER_SCANLINES)
+        fun light(p: Int) = (p and 0xFF) + (p shr 8 and 0xFF) + (p shr 16 and 0xFF)
+        assertTrue("a picture", plain.any { light(it) > 0 })
+        for (i in plain.indices) {
+            val y = i / 1024
+            if (y % 4 < 2) assertEquals("row $y", plain[i], lines[i]) // the upper half of each game row as it was
+            else if (light(plain[i]) > 0) assertTrue("row $y darker", light(lines[i]) < light(plain[i]))
+        }
+    }
+
+    @Test
+    fun colourCorrectionLeavesSegaFramesAlone() {
+        val frame = demoFrame()
+        val plain = NativeBridge.debugDrawFrameWith(frame, 1024, 768, Settings.SIZE_FIT, false)
+        for (c in listOf(Console.SMS, Console.GG, Console.SG)) {
+            assertArrayEquals("$c", plain, draw(frame, Settings.colourMode(true, c), NativeBridge.FILTER_NONE))
+        }
+        // a correction would have shown in these colours
+        assertFalse(plain!!.contentEquals(draw(frame, NativeBridge.COLOUR_GBC, NativeBridge.FILTER_NONE)))
+    }
 }
