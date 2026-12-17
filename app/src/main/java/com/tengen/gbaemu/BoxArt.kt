@@ -26,12 +26,15 @@ class BoxArt(val dir: File) {
         return pictureFile(id).takeIf { (s == State.FOUND || s == State.OWN) && it.isFile }
     }
 
-    /** No entry; none, looked up before the game list of [listTime]; found, but its picture is gone. Never own / removed. */
+    /**
+     * No entry; none, looked up before the game list of [listTime], or a day ago for a game the list names (its box may
+     * only have been missing while the server was down); found, but its picture is gone. Never own / removed.
+     */
     @Synchronized
-    fun needsLookup(id: String, listTime: Long): Boolean {
+    fun needsLookup(id: String, listTime: Long, now: Long): Boolean {
         val e = entries[id] ?: return true
         return when (e.state) {
-            State.NONE -> e.checked < listTime
+            State.NONE -> e.checked < listTime || (e.name.isNotEmpty() && now - e.checked >= DAY)
             State.FOUND -> !pictureFile(id).isFile
             State.OWN, State.REMOVED -> false
         }
@@ -116,6 +119,8 @@ class BoxArt(val dir: File) {
     }
 
     companion object {
+        const val DAY = 24L * 60 * 60 * 1000
+
         fun toJson(entries: Map<String, Entry>): String = entries.entries.joinToString(",\n", "{\n", "\n}\n") { (id, e) ->
             "  ${Json.str(id)}: {\"state\": ${Json.str(e.state.name.lowercase())}, \"name\": ${Json.str(e.name)}, " +
                 "\"checked\": ${e.checked}}"

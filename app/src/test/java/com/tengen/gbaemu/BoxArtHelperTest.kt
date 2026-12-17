@@ -156,6 +156,21 @@ class BoxArtHelperTest {
     }
 
     @Test
+    fun aBoxMissingDuringAnOutageIsFoundTheNextDay() {
+        val dir = tmp()
+        val art = BoxArt(dir)
+        val net = withList().also { it.replies[sampleBox] = Net.Missing } // the server is up but empty: a 404 for every box
+        val games = listOf(game("e", "1f1c08fb"))
+        helper(dir, net, art).run(games, { _, _ -> }, {})
+        assertEquals(BoxArt.State.NONE, art.entry("1f1c08fb")!!.state)
+        net.replies[sampleBox] = Net.Got(byteArrayOf(9, 9))
+        clock += BoxArt.DAY
+        helper(dir, net, art).run(games, { _, _ -> }, {})
+        assertEquals(BoxArt.State.FOUND, art.entry("1f1c08fb")!!.state)
+        assertEquals(1, net.asked.count { it == BoxArtHelper.NAMES_URL }) // with the same list
+    }
+
+    @Test
     fun stopEndsTheRunBeforeTheNextGame() {
         val dir = tmp()
         val art = BoxArt(dir)

@@ -187,7 +187,7 @@ class ScreensTest {
         compose.onNodeWithText("Version 1.0.0").assertIsDisplayed()
         compose.onNodeWithText("A Game Boy Advance, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000 emulator for Android.").assertIsDisplayed()
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("1.6.0", ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName) // 20b: DreamBoy 1.6.0
+        assertEquals("1.6.1", ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName) // DreamBoy 1.6.1
         for (row in listOf("GitHub page", "Open-source licences", "Privacy policy")) compose.onNodeWithText(row).assertIsDisplayed()
         compose.onNodeWithText("GitHub page").performClick()
         assertEquals(1, github)

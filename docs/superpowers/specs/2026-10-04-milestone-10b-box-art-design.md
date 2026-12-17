@@ -71,7 +71,7 @@ Per game (by fingerprint): **state** — `found` (the box is saved), `none` (loo
 
 - **`BoxArtHelper`** (one background thread): started when the game list shows (and Download box art is on); stopped when a game starts or the app goes to the background — it checks between steps and stops before the next game, so it never runs while a game plays.
   1. The game list: the kept one if younger than 30 days; else download, read, keep (a failed download with an older kept list: use the old one; with none: stop).
-  2. For each game in the list (the grid's order) that needs a lookup (§4): its fingerprint (read the ROM if not known; saved in the game list) and code → the name → none: `none`; a name: download the box → **missing on the server** (HTTP 404): `none`; **any other failure**: stop the run (no entry written) → decode, shrink, save → `found` → the grid refreshes. A downloaded picture Android can't read is skipped (no entry; tried again next time) and the run goes on.
+  2. For each game in the list (the grid's order) that needs a lookup (§4): its fingerprint (read the ROM if not known; saved in the game list) and code → the name → none: `none`; a name: download the box → **missing on the server** (HTTP 404): `none` *(since 1.6.1 asked for again after a day: during an outage the server answers 404 for every box)*; **any other failure**: stop the run (no entry written) → decode, shrink, save → `found` → the grid refreshes. A downloaded picture Android can't read is skipped (no entry; tried again next time) and the run goes on.
 - **`Net`**: one GET (HTTPS only, redirects followed, 15 s to connect and to read, a `User-Agent` naming the app), giving the bytes, **missing** (404) or **failed** (anything else, or bigger than the limit).
 - **Find cheats online**: the game's name — the remembered one (§4) or looked up as in §6.2 (the playing game's ROM header gives its code) — then the cheat file list (kept or downloaded), then the pop-up.
 - **The manifest** gets `android.permission.INTERNET` (granted without asking). No new libraries (Gradle is offline): `HttpURLConnection`, `BitmapFactory`, `Json`.
@@ -80,7 +80,7 @@ Per game (by fingerprint): **state** — `found` (the box is saved), `none` (loo
 
 Pure Kotlin, tested on the PC:
 - **`GameNames.kt`** — `GameNames.fromDat(text)`, `toTsv()` / `fromTsv(text)`, `find(id, code): String?` (§3), `GameNames.code(rom: ByteArray): String` (the header code or ""), `GameNames.pictureName(name)` (§2's rule).
-- **`BoxArt.kt`** — `BoxArt(dir: File)`: the memory of §4 (`entry(id)`, `needsLookup(id, listTime)`, `found(id, name, jpeg)`, `none(id)`, `own(id, jpeg)`, `remove(id)`, `picture(id): File?`), written safely like `Cheats`.
+- **`BoxArt.kt`** — `BoxArt(dir: File)`: the memory of §4 (`entry(id)`, `needsLookup(id, listTime, now)`, `found(id, name, jpeg)`, `none(id)`, `own(id, jpeg)`, `remove(id)`, `picture(id): File?`), written safely like `Cheats`.
 - **`CheatSources.kt`** — `CheatSources.fromListing(json): List<String>` (the `.cht` names in the GitHub reply), `forGame(files, name): List<Pair<String, String>>` (label, file name; §2), sorted by label.
 
 Android:

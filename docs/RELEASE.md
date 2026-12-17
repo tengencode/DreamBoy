@@ -135,6 +135,17 @@ Follow the page's existing format.
 A pull request to a list that has an Android-emulator or GBA-emulator section, one line in the list's own format:
 `[DreamBoy](https://github.com/tengencode/DreamBoy) - Free, open-source GBA, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000 emulator for Android with RetroAchievements, Delta skins and ROM patches.`
 
+### Release notes for 1.6.1 (box art after an outage)
+
+> **DreamBoy 1.6.1: box art comes back by itself**
+>
+> Box pictures come from the libretro project's server. When that server was empty for a while (December 2026), the app
+> took it as "this game has no box" and did not ask again for up to 30 days. Now it asks again the next day, so missing
+> boxes appear by themselves once the server has them, also for games already marked as having none.
+>
+> Nothing else changes. Update by installing the new APK over the old one (or let Obtainium do it):
+> https://github.com/tengencode/DreamBoy/releases/latest
+
 ### Release notes and a short post for 1.6.0 (Master System, Game Gear and SG-1000)
 
 > **DreamBoy 1.6.0: Master System, Game Gear and SG-1000 games**

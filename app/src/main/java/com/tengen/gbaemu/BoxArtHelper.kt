@@ -58,7 +58,7 @@ class BoxArtHelper(
 
     /**
      * Looks up [games] in turn. [onId] gets a game's fingerprint when it had to be read; [onPicture] follows each new
-     * box. A box missing on the server is remembered as none; any other failure ends the run (tried again next time);
+     * box. A box missing on the server is remembered as none for a day; any other failure ends the run (tried again next time);
      * a picture that can't be read is skipped (tried again next time). A console's game list is downloaded only when
      * one of [games] is for that console; games whose list can't be had are left for next time.
      */
@@ -67,7 +67,7 @@ class BoxArtHelper(
             if (stopped) return
             val console = g.console ?: Console.GBA
             val own = list(console) ?: continue
-            if (g.id.isNotEmpty() && !boxArt.needsLookup(g.id, own.time)) continue
+            if (g.id.isNotEmpty() && !boxArt.needsLookup(g.id, own.time, now())) continue
             var id = g.id
             var found = if (id.isEmpty()) null else find(console, id, "")
             if (found == null) {
@@ -75,7 +75,7 @@ class BoxArtHelper(
                 if (id.isEmpty()) {
                     id = GameId.of(rom)
                     onId(g, id)
-                    if (!boxArt.needsLookup(id, own.time)) continue
+                    if (!boxArt.needsLookup(id, own.time, now())) continue
                 }
                 found = find(console, id, if (console == Console.GBA) GameNames.code(rom) else "")
                     // NES lists may give the CRC of the file without its 16-byte header (19b)
