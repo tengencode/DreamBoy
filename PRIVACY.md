@@ -1,9 +1,9 @@
 # DreamBoy privacy policy
 
-_Last updated: 13 December 2026 (1.5.0 adds NES games: for them RetroAchievements gets the fingerprint of the game file without its 16-byte header, and box art and cheat lists come from libretro's NES lists; nothing else changes, and the app uses the internet as before). Applies to DreamBoy 1.0.0 and later._
+_Last updated: 17 December 2026 (1.6.0 adds Master System, Game Gear and SG-1000 games: if you sign in, RetroAchievements gets the fingerprints of these games too, and box art and cheat lists come from libretro's lists for these consoles; nothing else changes, and the app uses the internet as before). Applies to DreamBoy 1.0.0 and later._
 
-DreamBoy is a free, open-source NES, Game Boy, Game Boy Color and Game Boy Advance emulator for Android. This page says what the app does with your
-data. The short version: **your games, saves and settings stay on your phone, and the app has no server of its own.**
+DreamBoy is a free, open-source Game Boy Advance, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000
+emulator for Android. This page says what the app does with your data. The short version: **your games, saves and settings stay on your phone, and the app has no server of its own.**
 
 ## What stays on your phone
 

@@ -1,6 +1,7 @@
 # DreamBoy
 
-**A fast, free NES, Game Boy, Game Boy Color and Game Boy Advance emulator for Android.**
+**A fast, free Game Boy Advance, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000 emulator for
+Android.**
 
 [![Get it on GitHub](docs/images/get-it-on-github.png)](https://github.com/tengencode/DreamBoy/releases/latest)
 
@@ -14,7 +15,7 @@ account needed.
 
 ## Features
 
-For every game (`.gba`, `.gb`, `.gbc`, `.nes`, or one of them in a `.zip`):
+For every game (`.gba`, `.gb`, `.gbc`, `.nes`, `.sms`, `.gg`, `.sg`, or one of them in a `.zip`):
 
 - Save states (10 slots and a quick slot), rewind and fast-forward
 - Patches (`.ips`, `.ups`, `.bps`, also in a `.zip`): put one in your games folder and it becomes a game of its own,
@@ -23,14 +24,15 @@ For every game (`.gba`, `.gb`, `.gbc`, `.nes`, or one of them in a `.zip`):
 - Colour correction (on by default) so Game Boy Advance and Game Boy Color games show the colours of the console's
   own screen, and LCD grid or scanline screen filters
 - Touch controls with a layout editor, 13 console skins, keyboards and gamepads
-- Turbo A and Turbo B, on a key, a gamepad button or touch buttons of their own
+- Turbo A and Turbo B (Turbo 2 and Turbo 1 in Sega games), on a key, a gamepad button or touch buttons of their own
 - Screenshots from the pause menu, saved to Pictures/DreamBoy
 - Imported Delta skins (`.deltaskin`) made for NES, Game Boy, Game Boy Color or Game Boy Advance; each console keeps
   its own
 - In-game saves in the usual `.sav` format, and the real-time clock of cartridges that have one
 - Box art for your game list, and backup and restore of everything as one `.zip`
 - Cheats: Game Genie and raw codes for NES games; Game Genie and GameShark for Game Boy and Game Boy Color games;
-  Action Replay, GameShark, CodeBreaker and raw codes for Game Boy Advance games; libretro `.cht` files for all
+  Action Replay, GameShark, CodeBreaker and raw codes for Game Boy Advance games; Pro Action Replay, Game Genie and
+  raw codes for Master System, Game Gear and SG-1000 games; libretro `.cht` files for all
 - [RetroAchievements](https://retroachievements.org): achievements and leaderboards (sign in with your own account)
 - Rumble and tilt cartridges (tilt the phone); Game Boy Advance games also have the gyro and solar sensors
 
@@ -39,10 +41,18 @@ types get a message), and both TV systems: European games run at 50 Hz and the o
 by itself, or set per game under Game settings → TV system. NES games have no rumble, tilt, clock or colour correction,
 as the console had none.
 
+For Master System, Game Gear and SG-1000 games: buttons 1, 2 and Start, with touch layouts of their own (Start is the
+console's Pause button on the Master System and the SG-1000; on keys and gamepads, A is 2 and B is 1). The cartridge
+types are the Sega mapper, the Codemasters and Korean boards, and the SG-1000's extra-RAM cartridges. European Master
+System games run at 50 Hz and the others at 60 Hz, chosen from the file's name, or set per game under Game settings →
+TV system; a name with "(Japan)" makes it a Japanese console. These games have no rumble, tilt, clock or colour
+correction, and Delta has no skins for them. The Master System's FM sound is not there yet: games play with their
+normal sound.
+
 For grey Game Boy games: colours — the ones a Game Boy Color gives each game, or a look you pick (grey, the original
 green, and more), for all games or for one.
 
-Game Boy Advance games use a built-in BIOS (your own BIOS file is optional); NES and Game Boy games need none.
+Game Boy Advance games use a built-in BIOS (your own BIOS file is optional); the other consoles need none.
 
 **No games or BIOS come with the app.** Use games you own.
 
@@ -59,7 +69,7 @@ DreamBoy needs Android 8 or newer. To get new versions automatically, add this p
 ## RetroAchievements
 
 Sign in under Settings → RetroAchievements with your own retroachievements.org account. Achievements unlock and
-leaderboards can be viewed in games of all four consoles. Hardcore mode, and with it sending leaderboard scores, waits until
+leaderboards can be viewed in games of every console the app plays. Hardcore mode, and with it sending leaderboard scores, waits until
 RetroAchievements approves DreamBoy, which they consider once an emulator has been public for six months.
 
 ## How it was made
@@ -82,5 +92,5 @@ data: [PRIVACY.md](PRIVACY.md).
 The screenshots show free homebrew games: Blind Jump by Evan Bowman (MIT), Beat Beast by afska (MIT) and HEXES by
 Eigenlight Arts (MIT).
 
-NES, Game Boy, Game Boy Color and Game Boy Advance are trademarks of Nintendo. This project is not affiliated with or endorsed
-by Nintendo.
+NES, Game Boy, Game Boy Color and Game Boy Advance are trademarks of Nintendo. Master System, Game Gear and SG-1000 are
+trademarks of Sega. This project is not affiliated with or endorsed by Nintendo or Sega.

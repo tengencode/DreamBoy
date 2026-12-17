@@ -439,13 +439,16 @@ System, Game Gear and SG-1000 emulator for Android" and topics `sega-master-syst
 all, GitHub's limit; §5's post drafts and a new "Release notes and a short post for 1.6.0"), `docs/BUILDING.md` if it
 lists the cores; tests `AboutTextTest`, `UiTextTest`, the version / User-Agent tests.
 
-- [ ] **Step 1:** Update the tests that pin the About line and the version; `bash tools/dev.sh jvmtest` — they fail.
-- [ ] **Step 2:** Write the words. The 1.6.0 notes name the cartridge types in plain words ("the Sega mapper, the
+- [x] **Step 1:** Update the tests that pin the About line and the version; `bash tools/dev.sh jvmtest` — they fail.
+- [x] **Step 2:** Write the words. The 1.6.0 notes name the cartridge types in plain words ("the Sega mapper, the
   Codemasters and Korean boards, and the SG-1000's extra-RAM cartridges"), the 50 Hz / 60 Hz automatic choice for
   Master System games and where to change it, the Japanese / overseas console picked from the file name, buttons 1 / 2
   and Start (Pause), and that FM sound comes later (games play with their normal sound).
-- [ ] **Step 3:** `bash tools/dev.sh jvmtest` passes; `python tools/public_scan.py` clean.
-- [ ] **Step 4:** Commit `1.6.0: the words and the version`.
+- [x] **Step 3:** `bash tools/dev.sh jvmtest` passes; `python tools/public_scan.py` clean.
+*(2026-12-17: the About line, the version and the Turbo help line are pinned only on-device (`ScreensTest`), so the two
+tests failed and then passed there; the JVM suite had nothing to update.)*
+
+- [x] **Step 4:** Commit `1.6.0: the words and the version`.
 
 ### Task 11: Claude's check on the phone emulator, all tests, the reviews
 

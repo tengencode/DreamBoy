@@ -105,7 +105,7 @@ class ScreensTest {
                     onChooseBios = {}, onBuiltInBios = {})
             }
         }
-        compose.onNodeWithText("Adds Turbo A and Turbo B to the built-in touch layouts. Not on imported skins.").performScrollTo()
+        compose.onNodeWithText("Adds a Turbo button for A and for B (2 and 1 in Sega games) to the built-in touch layouts. Not on imported skins.").performScrollTo()
         compose.onNodeWithText("Turbo buttons").performScrollTo().performClick()
         assertEquals(true, s.value.touchTurbo)
         compose.onNodeWithText("Presses a second while held. Also for the Turbo keys on a keyboard or controller.").performScrollTo()
@@ -167,9 +167,9 @@ class ScreensTest {
         settingsAt(SettingsPage.MAIN) { github++ }
         compose.onNodeWithText("About DreamBoy").performScrollTo().performClick()
         compose.onNodeWithText("Version 1.0.0").assertIsDisplayed()
-        compose.onNodeWithText("An NES, Game Boy, Game Boy Color and Game Boy Advance emulator for Android.").assertIsDisplayed()
+        compose.onNodeWithText("A Game Boy Advance, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000 emulator for Android.").assertIsDisplayed()
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("1.5.0", ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName) // 19b: DreamBoy 1.5.0
+        assertEquals("1.6.0", ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName) // 20b: DreamBoy 1.6.0
         for (row in listOf("GitHub page", "Open-source licences", "Privacy policy")) compose.onNodeWithText(row).assertIsDisplayed()
         compose.onNodeWithText("GitHub page").performClick()
         assertEquals(1, github)
