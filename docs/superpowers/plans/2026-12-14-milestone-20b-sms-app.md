@@ -500,12 +500,12 @@ tests failed and then passed there; the JVM suite had nothing to update.)*
 
 - [x] **Step 1:** `bash tools/dev.sh apk-release` (the user's key, `docs/RELEASE.md` §3); check the APK as for 1.5.0
   (§3 steps 4–5, and the public scan of the APK's files); `python tools/public_scan.py --history` says `clean`.
-- [ ] **Step 2:** **Stop for the user's word** (a push and a public release; spec §13 step 3 gave the OK in advance,
+- [x] **Step 2:** **Stop for the user's word** (a push and a public release; spec §13 step 3 gave the OK in advance,
   the push still waits for their word): then `git checkout main && git merge --no-ff refs/heads/milestone-20`, the
   history scan again, tag `v1.6.0`, `git push origin main` and `git push origin v1.6.0`, `gh release create v1.6.0`
   with the APK and the 1.6.0 notes from `docs/RELEASE.md` §5, `gh repo edit` with §4's description and the three new
   topics.
-- [ ] **Step 3:** Milestone exit: `docs/PROGRESS.md` (milestone 20 done, the counts, Next = milestone 21's brainstorm
+- [x] **Step 3:** Milestone exit: `docs/PROGRESS.md` (milestone 20 done, the counts, Next = milestone 21's brainstorm
   (SNES)), `CLAUDE.md` ("Key files": the current / last milestone lines, the current plan, the released line), the
   spec's status line, the parent spec's §10 row 20, the release memory note; confirm no document is stale. Commit
   `milestone 20 done: DreamBoy 1.6.0` on `main`; push it on the same word.
