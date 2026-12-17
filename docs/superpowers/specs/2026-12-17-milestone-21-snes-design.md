@@ -1,8 +1,9 @@
 # Milestone 21 — SNES — Design
 
 **Date:** 2026-12-17
-**Status:** **Waiting for the user's approval** (written 2026-12-17 after brainstorming with them the same day). No
-plan and no code yet. Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
+**Status:** **Approved by the user 2026-12-17** ("Approve, downloads OK"), after brainstorming with them the same day.
+With the approval the user also gave **the OK for the test-ROM and homebrew downloads** (§13 step 2); publishing 1.7.0
+still needs their OK. No plan and no code yet. Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
 happens when a test game is missing, what DSP-1 may be built from, IPS patches and copier headers, the Super FX RAM
 size, the width of the key path).
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones, row 21).
@@ -43,7 +44,7 @@ transparency, and cartridges that carry a processor of their own.
   allowed; below the floor, Claude comes back to the user. Not chosen: 4× as for the other consoles; waiting for 3× /
   2× however long it takes; a lower aim. When the user chose, Claude had told them that C code runs about 13 times
   slower on that phone core than on the PC; the right number is about 9 (§5.10), so the goal is nearer than it looked
-  then. The choice stands unless the user changes it at the approval.
+  then. Told the right number, the user approved the spec with the goal unchanged.
 - **The picture chip line by line** ("Line by line"; §9): each line drawn in one go, so a game's change in the middle
   of a line shows from the next line and a handful of games may show a small glitch. Not chosen: splitting a line at
   mid-line changes; dot by dot.
@@ -456,8 +457,8 @@ fingerprints, states and rewind).
 - The order of tasks, and splitting 21d into two plans if it grows.
 
 ## 13. The user's steps
-1. **Approve this spec.**
-2. **OK the downloads:** the test material of §10.1 (about 510 MB at most, nearly all of it the 65816 single-step data)
+1. ✅ **Approve this spec** (2026-12-17).
+2. ✅ **OK the downloads** (given 2026-12-17 with the approval): the test material of §10.1 (about 510 MB at most, nearly all of it the 65816 single-step data)
    and a handful of free homebrew games — all free to download, none committed.
 3. **Put their own SNES games into the Downloads folder** (§2), before 21a's game check; the Super FX and SA-1 ones
    before 21b's.
