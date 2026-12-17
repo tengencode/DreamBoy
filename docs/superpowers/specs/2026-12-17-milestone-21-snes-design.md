@@ -3,7 +3,7 @@
 **Date:** 2026-12-17
 **Status:** **Approved by the user 2026-12-17** ("Approve, downloads OK"), after brainstorming with them the same day.
 With the approval the user also gave **the OK for the test-ROM and homebrew downloads** (§13 step 2); publishing 1.7.0
-still needs their OK. No plan and no code yet. Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
+still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); no code yet. Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
 happens when a test game is missing, what DSP-1 may be built from, IPS patches and copier headers, the Super FX RAM
 size, the width of the key path).
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones, row 21).
