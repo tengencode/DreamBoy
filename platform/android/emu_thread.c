@@ -250,10 +250,18 @@ static uint32_t nes_memory(void *ctx, uint32_t address, uint8_t *buffer, uint32_
     return nes_ra_peek(ctx, address, buffer, count);
 }
 
+static uint32_t sms_memory(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
+    return sms_ra_peek(ctx, address, buffer, count);
+}
+
 static ra_memory_t memory_of(emu_t *e) {
     if (machine_nes(e->m)) { /* an NES game: rcheevos' NES layout (19) */
         ra_memory_t nes = {.peek = nes_memory, .ctx = machine_nes(e->m)};
         return nes;
+    }
+    if (machine_sms(e->m)) { /* a Master System, Game Gear or SG-1000 game: each console's layout (20b) */
+        ra_memory_t sms = {.peek = sms_memory, .ctx = machine_sms(e->m)};
+        return sms;
     }
     if (!e->g) { /* a Game Boy game: its own layout (17c) */
         ra_memory_t gb = {.peek = gb_memory, .ctx = machine_gb(e->m)};

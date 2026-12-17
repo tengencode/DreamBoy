@@ -160,6 +160,15 @@ class AchievementsTest {
     }
 
     @Test
+    fun segaConsolesReachTheNativeSide() { // 20b
+        val a = signedIn()
+        for ((c, n) in listOf(Console.SMS to 4, Console.GG to 5, Console.SG to 6)) {
+            assertTrue(a.loadGame(rom, c.native))
+            assertEquals(n, native.console)
+        }
+    }
+
+    @Test
     fun theConsoleNumberReachesTheNativeSide() { // 19b: it picks the hash rule (an NES file's header is left out)
         val a = signedIn()
         assertTrue(a.loadGame(rom, Console.NES.native))

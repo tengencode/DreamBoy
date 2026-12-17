@@ -342,7 +342,7 @@ hashes the whole file), `ra_fake.c` only if consoles 11 / 15 / 33 need it, `Main
 number does not reach `ra.loadGame` / `FakeRaServer.console` as for the NES; tests `tests/unit/test_ra.c`,
 `AchievementsTest.kt`, on-device `AchievementsDeviceTest.kt`.
 
-- [ ] **Step 1: Failing tests.** `test_ra.c`: `ra_sega_hash_is_the_whole_file` (consoles 4, 5, 6: a made-up 32 KiB
+- [x] **Step 1: Failing tests.** `test_ra.c`: `ra_sega_hash_is_the_whole_file` (consoles 4, 5, 6: a made-up 32 KiB
   file → `ra_md5_hex` of all of it; one starting `NES\x1A` → still the whole file; one with a 512-byte copier header →
   the whole file, header included, as rcheevos' `rc_hash_buffer`), `ra_sms_set_unlocks_from_system_ram` (the pretend
   server with console 11: a made-up achievement on byte 0x0010 of a Master System machine fed through `sms_ra_peek`
@@ -351,13 +351,13 @@ number does not reach `ra.loadGame` / `FakeRaServer.console` as for the NES; tes
   passed). On-device `AchievementsDeviceTest`: `aMasterSystemGameLoadsASetAndUnlocks` (pretend server, `sms_demo`: a
   set loads with `ConsoleId` 11; an unlock pop-up within the pretend set's 40 s), `aGameGearGameIsConsole15`,
   `hardcoreLimitsApplyToSegaGames` (Hardcore on and a set loaded: state loading, rewind and cheats refused).
-- [ ] **Step 2:** `bash tools/dev.sh unit ra_`, `jvmtest`, `androidtest` — they fail (the hash test may pass at once:
+- [x] **Step 2:** `bash tools/dev.sh unit ra_`, `jvmtest`, `androidtest` — they fail (the hash test may pass at once:
   record it).
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `bash tools/dev.sh unit`, `jvmtest`, `androidtest` pass. `bash tools/dev.sh bench --runs 3 --ra 300`
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `bash tools/dev.sh unit`, `jvmtest`, `androidtest` pass. `bash tools/dev.sh bench --runs 3 --ra 300`
   in the background: the Sega scenes stay above 1.5 × the slowest GBA scene of the same run (spec §5.7's stand-in) and
   the GBA scenes above their 97 % floors.
-- [ ] **Step 5:** Commit `RetroAchievements for Master System, Game Gear and SG-1000 games`.
+- [x] **Step 5:** Commit `RetroAchievements for Master System, Game Gear and SG-1000 games`.
 
 ### Task 7: Skins for these games — the built-in ones, no imported ones
 
