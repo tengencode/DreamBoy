@@ -160,12 +160,11 @@ A pull request to a list that has an Android-emulator or GBA-emulator section, o
 >   built-in console skins
 >
 > Not there yet: the Master System's FM sound, so games play with their normal sound. Not supported: rarer cartridge
-> types (among them SG-1000 boards with extra RAM elsewhere, whose games may crash), the light gun, paddle
-> and 3-D glasses. These games have no rumble, tilt, clock or colour correction, and Delta
-> has no skins for them.
+> types (among them SG-1000 boards with extra RAM elsewhere, whose games may crash), the light gun, paddle and 3-D
+> glasses. These games have no rumble, tilt, clock or colour correction, and Delta has no skins for them.
 >
-> If you once opened a Sega game in an older DreamBoy (it showed garbage as a GBA game), it now opens as what it is.
-> Nothing changes for your other games, saves and states. Update by installing the new APK over the old one (or let
+> If you once opened a Sega game in an older DreamBoy (it was taken for a GBA game and stayed black), it now opens as
+> what it is. Nothing changes for your other games, saves and states. Update by installing the new APK over the old one (or let
 > Obtainium do it): https://github.com/tengencode/DreamBoy/releases/latest
 
 ### Release notes and a short post for 1.5.0 (the NES)

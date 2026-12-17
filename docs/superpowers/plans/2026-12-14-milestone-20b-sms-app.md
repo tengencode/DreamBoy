@@ -498,7 +498,7 @@ tests failed and then passed there; the JVM suite had nothing to update.)*
 
 ### Task 13: The release
 
-- [ ] **Step 1:** `bash tools/dev.sh apk-release` (the user's key, `docs/RELEASE.md` §3); check the APK as for 1.5.0
+- [x] **Step 1:** `bash tools/dev.sh apk-release` (the user's key, `docs/RELEASE.md` §3); check the APK as for 1.5.0
   (§3 steps 4–5, and the public scan of the APK's files); `python tools/public_scan.py --history` says `clean`.
 - [ ] **Step 2:** **Stop for the user's word** (a push and a public release; spec §13 step 3 gave the OK in advance,
   the push still waits for their word): then `git checkout main && git merge --no-ff refs/heads/milestone-20`, the
