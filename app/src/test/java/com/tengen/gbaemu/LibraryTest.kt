@@ -79,6 +79,34 @@ class LibraryTest {
         assertEquals("Peril", Library.nameOf("Peril.sg"))
     }
 
+    /**
+     * 20b: "Open one game" in 1.5.0 took any file, tried a Sega one as a GBA game and kept it as one, so the name must
+     * beat that, also when the folder scan finds the same file. A GBA game from the folder stays as it was.
+     */
+    @Test
+    fun aSegaGameTriedIn150IsASegaGameNow() {
+        val old = """
+            {
+              "folder": "content://tree/games",
+              "games": [
+                {"key": "docs/Sky Quest.sms", "uri": "content://one/1", "name": "Sky Quest.sms", "id": "aaaa0001", "lastPlayed": 5, "outside": true, "size": 32768, "console": "gba"},
+                {"key": "other/Moon Run.GG", "uri": "content://one/2", "name": "Moon Run.GG", "id": "aaaa0002", "lastPlayed": 6, "outside": true, "size": 32768, "console": "gba"},
+                {"key": "docs/Sun.gba", "uri": "content://one/3", "name": "Sun", "id": "aaaa0003", "lastPlayed": 7, "outside": false, "size": 9, "console": "gba"}
+              ]
+            }
+        """.trimIndent()
+        val dir = Files.createTempDirectory("library").toFile()
+        File(dir, "library.json").writeText(old)
+        val lib = Library(dir).apply { assertTrue(load()) }
+        assertEquals(listOf("Sky Quest" to Console.SMS, "Moon Run" to Console.GG, "Sun" to Console.GBA), lib.games.map { it.name to it.console })
+        lib.merge(listOf(FoundGame("docs/Sky Quest.sms", "content://tree/Sky Quest.sms", "Sky Quest", 32768, Console.SMS),
+            FoundGame("docs/Sun.gba", "content://tree/Sun.gba", "Sun", 9, Console.GBA)))
+        val sky = lib.games.single { it.name == "Sky Quest" }
+        assertEquals(Console.SMS, sky.console)
+        assertEquals("aaaa0001", sky.id)
+        assertEquals(false, sky.outside)
+    }
+
     @Test
     fun patchFilesAreListedAndNamed() {
         assertTrue(Library.isGameFile("x.UPS") && Library.isGameFile("y.ips") && Library.isGameFile("z.Bps"))

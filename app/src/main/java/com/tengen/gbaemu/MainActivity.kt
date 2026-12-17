@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
     private var skinError by mutableStateOf<String?>(null) // why an import failed
     private var editLayout by mutableStateOf<Boolean?>(null) // the layout editor: sideways, upright, or closed
     private var editPicture: Bitmap? = null // the paused game's picture behind the editor
-    private var editConsole = Console.GBA // whose layout the editor edits: GBA, Game Boy or NES games'
+    private var editConsole = Console.GBA // whose layout the editor edits (its console family's)
     private var orientationBeforeEditor = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     private var editGame by mutableStateOf<Triple<String, String, GameSettings.Game>?>(null) // name, id, its settings
     private var editConsoleOf = Console.GBA // … of this console's game: a grey game's colours, an NES or Master System game's TV system

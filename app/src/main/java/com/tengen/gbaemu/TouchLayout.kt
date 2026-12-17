@@ -11,10 +11,10 @@ enum class LayoutItem(val id: String, val label: String) {
     FAST("fast", "Fast-forward"), A("a", "A"), B("b", "B"), SELECT("select", "Select"), START("start", "Start"),
     TURBO_A("turbo_a", "Turbo A"), TURBO_B("turbo_b", "Turbo B");
 
-    /** The item's name for [console]'s games: the Sega consoles' A and B are buttons 2 and 1. */
+    /** The item's name for [console]'s games: the Sega consoles' A and B are "Button 2" and "Button 1". */
     fun label(console: Console): String = when (this) {
-        A -> console.buttonLabels.first
-        B -> console.buttonLabels.second
+        A -> if (!console.sega) label else "Button ${console.buttonLabels.first}"
+        B -> if (!console.sega) label else "Button ${console.buttonLabels.second}"
         TURBO_A -> "Turbo ${console.buttonLabels.first}"
         TURBO_B -> "Turbo ${console.buttonLabels.second}"
         else -> label

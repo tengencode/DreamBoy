@@ -66,7 +66,16 @@ enum class Console(val native: Int, val frameWidth: Int, val frameHeight: Int, v
         GG -> "gg"
     }
 
-    private val sega get() = this == SMS || this == GG || this == SG
+    /** The [family]'s name on screen (the layout editor). */
+    val familyName: String get() = when (this) {
+        GBA -> "GBA"
+        GB, GBC -> "Game Boy"
+        NES -> "NES"
+        SMS, SG -> "Master System"
+        GG -> "Game Gear"
+    }
+
+    val sega: Boolean get() = this == SMS || this == GG || this == SG
 
     /** Whether the console has a Select button (the Sega consoles have none: their touch layouts leave it out). */
     val hasSelect: Boolean get() = !sega

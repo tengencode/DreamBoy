@@ -440,10 +440,10 @@ private fun GameCartridge(game: GameEntry, note: String?, refresh: Int, picture:
         }
         Row(Modifier.fillMaxWidth().gripRidges(LocalPak.current.shade).padding(start = 2.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            // a patch cartridge's line is longer ("GBA · IPS patch · Today", or its state): up to three lines (large text), so its state is never cut
+            // up to three lines, so a long line ("GBA · IPS patch · Today", a patch's state, "SG-1000 · …") is not cut with large text
             Text(gripLine(game.console, note ?: playedDay(game.lastPlayed), game.outside, game.patch),
                 style = MaterialTheme.typography.bodySmall.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (game.patch != null) 3 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             IconButton(onClick = { onHold(game) }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = "${game.name}: more", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }

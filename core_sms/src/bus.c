@@ -83,8 +83,10 @@ void sms_mem_write(sms_t *s, uint16_t addr, uint8_t v) {
     }
     if (m->type == SMS_MAPPER_NONE) return;
     if (!m->decided) {
-        if (addr == 0x0000 || addr == 0x4000 || addr == 0x8000) decide(s, SMS_MAPPER_CODEMASTERS);
-        else if (addr == 0xA000) decide(s, SMS_MAPPER_KOREAN);
+        if (addr == 0x0000 || addr == 0x4000 || addr == 0x8000) {
+            if (s->rom_size <= 0xC000) return; /* fits without a mapper: a stray write, not a register */
+            decide(s, SMS_MAPPER_CODEMASTERS);
+        } else if (addr == 0xA000) decide(s, SMS_MAPPER_KOREAN);
         else return;
     }
     if (m->type == SMS_MAPPER_CODEMASTERS && (addr & 0x3FFF) == 0) m->bank[addr >> 14] = v;

@@ -99,7 +99,7 @@ fun LayoutEditor(sideways: Boolean, start: Map<LayoutItem, Place>, picture: Bitm
                     TextButton(onClick = onCancel) { Text("Cancel") }
                     Button(onClick = { onSave(edits) }) { Text("Save") }
                 }
-                Text(if (sideways) "Sideways layout" else "Upright layout", fontSize = 11.sp,
+                Text("${console.familyName} ${if (sideways) "sideways" else "upright"} layout", fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

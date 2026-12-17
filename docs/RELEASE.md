@@ -147,8 +147,8 @@ A pull request to a list that has an Android-emulator or GBA-emulator section, o
 > - **Buttons 1, 2 and Start**, with touch layouts of their own you can edit: one for Master System and SG-1000 games,
 >   one for Game Gear games. On the Master System and the SG-1000, Start is the console's Pause button. On a keyboard
 >   or gamepad, your A is 2 and your B is 1.
-> - **The common cartridge types:** the Sega mapper, the Codemasters and Korean boards, and the SG-1000's extra-RAM
->   cartridges
+> - **The common cartridge types:** the Sega mapper, the Codemasters and Korean boards, and for the SG-1000 plain
+>   cartridges and those with extra RAM at $8000
 > - **50 Hz and 60 Hz:** European Master System games run at the European speed (50 frames a second) and the others at
 >   60. The app chooses from the file's name, such as "(Europe)"; if it guesses wrong, hold the game → Game settings →
 >   TV system.
@@ -160,9 +160,11 @@ A pull request to a list that has an Android-emulator or GBA-emulator section, o
 >   built-in console skins
 >
 > Not there yet: the Master System's FM sound, so games play with their normal sound. Not supported: rarer cartridge
-> types, the light gun, paddle and 3-D glasses. These games have no rumble, tilt, clock or colour correction, and Delta
+> types (among them SG-1000 boards with extra RAM elsewhere, whose games may crash), the light gun, paddle
+> and 3-D glasses. These games have no rumble, tilt, clock or colour correction, and Delta
 > has no skins for them.
 >
+> If you once opened a Sega game in an older DreamBoy (it showed garbage as a GBA game), it now opens as what it is.
 > Nothing changes for your other games, saves and states. Update by installing the new APK over the old one (or let
 > Obtainium do it): https://github.com/tengencode/DreamBoy/releases/latest
 

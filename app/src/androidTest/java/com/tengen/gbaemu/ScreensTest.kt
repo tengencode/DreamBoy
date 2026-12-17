@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -126,11 +127,28 @@ class ScreensTest {
                     onChooseBios = {}, onBuiltInBios = {})
             }
         }
+        compose.onNodeWithText("In Sega games, A is button 2 and B is button 1.", substring = true).assertIsDisplayed() // 20b
         compose.onNodeWithText("Turbo A").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Turbo B").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Button Y").performScrollTo().performClick()
         assertEquals(listOf(KeyMap.TURBO_B to KeyBindings.CONTROLLER), picked)
         compose.onAllNodesWithText("—").assertCountEquals(3) // Turbo A on both, Turbo B's keyboard key: unbound
+    }
+
+    /** 20b: with five families, the editor says whose layout it is, in the settings rows' words. */
+    @Test
+    fun theLayoutEditorNamesTheConsole() {
+        val console = mutableStateOf(Console.GBA)
+        compose.setContent {
+            AppTheme {
+                LayoutEditor(false, emptyMap(), null, Settings.LOOK_NORMAL, onSave = {}, onCancel = {}, console = console.value)
+            }
+        }
+        for ((c, name) in listOf(Console.GBA to "GBA", Console.GB to "Game Boy", Console.NES to "NES",
+            Console.SMS to "Master System", Console.GG to "Game Gear")) {
+            console.value = c
+            compose.onNodeWithText("$name upright layout").assertIsDisplayed()
+        }
     }
 
     @Test
@@ -266,7 +284,7 @@ class ScreensTest {
         assertEquals(1, changed.skin) // a built-in skin: the imported one is no longer chosen
         assertEquals(0, changed.skinImport)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: Bumble · Game Boy: ${Skins.at(5).name} · NES: ${Skins.at(5).name}").assertIsDisplayed() // the Skin row names each family's skin
+        compose.onNodeWithText("GBA: Bumble · Game Boy: ${Skins.at(5).name} · NES: ${Skins.at(5).name} · Sega: ${Skins.at(5).name}").assertIsDisplayed() // the Skin row names each family's skin
         compose.onNodeWithText("This skin sets its own layout").assertIsDisplayed() // upright: the skin covers it
         compose.onNodeWithText("Edit GBA upright layout").performClick()
         compose.onNodeWithText("Edit GBA sideways layout").performClick()
@@ -338,7 +356,7 @@ class ScreensTest {
         compose.onNodeWithText("Ice").performScrollTo().performClick() // a built-in skin: back from both
         assertEquals(Settings(skin = 1), changed)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: Plain · Game Boy: Pocket · NES: Plain").assertIsDisplayed()
+        compose.onNodeWithText("GBA: Plain · Game Boy: Pocket · NES: Plain · Sega: Plain").assertIsDisplayed()
         for (row in listOf("Edit GBA upright layout", "Edit GBA sideways layout", "Edit Game Boy upright layout", "Edit Game Boy sideways layout")) {
             compose.onNodeWithText(row).performScrollTo().performClick()
         }
@@ -364,7 +382,7 @@ class ScreensTest {
         compose.onNodeWithText("Bumble").performScrollTo().performClick() // a GBA skin: the NES choice stays
         assertEquals(Settings(skin = 3, skinImport = 2, skinImportNes = 4), changed)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: ${Skins.at(3).name} · Game Boy: ${Skins.at(3).name} · NES: Famous").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("GBA: ${Skins.at(3).name} · Game Boy: ${Skins.at(3).name} · NES: Famous · Sega: ${Skins.at(3).name}").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Edit NES upright layout").performScrollTo().performClick() // the skin sets its own: off
         compose.onNodeWithText("Edit NES sideways layout").performScrollTo().performClick()
         assertEquals(listOf(true to "nes"), edited)
@@ -587,6 +605,28 @@ class ScreensTest {
         compose.onNodeWithText("IPS patch · Never played").assertIsDisplayed() // before the first opening: no console yet
         compose.onNodeWithText("GBC · IPS patch", substring = true).assertIsDisplayed() // the seated one
         compose.onNodeWithText("GBA · Never played").assertIsDisplayed() // a plain game as before
+    }
+
+    /** 20b: "SG-1000" is the longest mark; with large text the line wraps rather than losing the day. */
+    @Test
+    fun anSg1000CartsDayIsNotCutOffWithLargeText() {
+        val seated = GameEntry("s", "u:s", "Sky Dig", lastPlayed = 2000)
+        val game = GameEntry("g", "u:g", "Moon Dig", console = Console.SG, lastPlayed = 1000)
+        compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current.density
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density, 1.3f)) {
+                AppTheme {
+                    LibraryScreen(listOf(seated, game), "Games", scanning = false, message = null, refresh = 0,
+                        picture = { null }, onPlay = {}, onHold = {}, onOpenGame = {}, onChangeFolder = {}, onSettings = {})
+                }
+            }
+        }
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNodeWithText("SG-1000 · ", substring = true, useUnmergedTree = true) // the line alone, not the whole card
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val line = layouts.single()
+        assertEquals("the line is cut off: ${line.layoutInput.text}", false, line.hasVisualOverflow)
     }
 
     @Test

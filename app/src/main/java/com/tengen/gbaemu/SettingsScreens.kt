@@ -172,7 +172,7 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
     val chosenNes = chosen(Console.NES.family)
     val builtIn = Skins.at(s.skin).name
     val skinName = if (chosenGba == null && chosenGb == null && chosenNes == null) builtIn
-        else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn} · NES: ${chosenNes?.name ?: builtIn}"
+        else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn} · NES: ${chosenNes?.name ?: builtIn} · Sega: $builtIn"
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) { // the sign-in fields stay above the keyboard
             ScreenHeader(page.title, onBack = onBack, subtitle = if (page == SettingsPage.LICENCE) Licences.SHIPPED[licence].part else null)
@@ -615,7 +615,7 @@ private fun KeyTable(keys: KeyBindings, keysChanged: Int, onPickKey: (Int, Int) 
             Triple(b, KeyBindings.keyName(keys.key(b.bit, KeyBindings.KEYBOARD)), KeyBindings.keyName(keys.key(b.bit, KeyBindings.CONTROLLER)))
         }
     }
-    Help("Tap a key, then press the new one. A key already used moves here; its old button shows \"—\". The phone's touch buttons stay as they are.")
+    Help("Tap a key, then press the new one. A key already used moves here; its old button shows \"—\". The phone's touch buttons stay as they are. In Sega games, A is button 2 and B is button 1.")
     Group(Modifier.padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {
             for (h in listOf("GBA", "Keyboard", "Controller")) {

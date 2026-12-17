@@ -336,7 +336,7 @@ class TouchLayoutTest {
             assertEquals(listOf("2", "2"), l.buttons.filter { it.bit == KeyMap.A || it.bit == KeyMap.TURBO_A }.map { it.label })
             assertEquals(listOf("1", "1"), l.buttons.filter { it.bit == KeyMap.B || it.bit == KeyMap.TURBO_B }.map { it.label })
             assertEquals("START", l.buttons.single { it.bit == KeyMap.START }.label)
-            assertEquals(listOf("2", "1", "Turbo 2", "Turbo 1"),
+            assertEquals(listOf("Button 2", "Button 1", "Turbo 2", "Turbo 1"),
                 listOf(LayoutItem.A, LayoutItem.B, LayoutItem.TURBO_A, LayoutItem.TURBO_B).map { it.label(console) })
         }
     }

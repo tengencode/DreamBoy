@@ -91,7 +91,7 @@ sms_err_t sms_cheats_set(sms_t *s, const char *const *texts, const sms_cheat_typ
 uint32_t sms_ra_peek(const sms_t *s, uint32_t address, uint8_t *buffer, uint32_t count);
 
 /* Save states: the whole machine but the ROM; they load only into the same console of this core running the same ROM
- * on the same TV system. Loading a state, a reset or a new ROM forgets the rewind history. sms_state_size is 0 until
+ * on the same TV system and region. Loading a state, a reset or a new ROM forgets the rewind history. sms_state_size is 0 until
  * a ROM is loaded. */
 size_t sms_state_size(const sms_t *s);
 size_t sms_state_save(const sms_t *s, void *buf, size_t cap); /* bytes written; 0 if cap is too small */

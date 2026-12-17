@@ -46,7 +46,7 @@ class Library(filesDir: File) {
         return try {
             val (f, g) = fromJson(file.readText())
             folder = f
-            games = g
+            games = g.map(::segaByName)
             true
         } catch (e: Exception) {
             file.renameTo(File(file.path + ".bad"))
@@ -54,6 +54,13 @@ class Library(filesDir: File) {
             games = emptyList()
             false
         }
+    }
+
+    /** 1.5.0's "Open one game" tried a Sega game as a GBA one and kept it as that (with its ending in the name): by its
+     *  name it is a Sega game (opening it still finds out a real GBA game by its header). */
+    private fun segaByName(g: GameEntry): GameEntry {
+        val named = Console.ofName(g.name)
+        return if (g.outside && g.console == Console.GBA && named?.sega == true) g.copy(name = nameOf(g.name), console = named) else g
     }
 
     fun save(): Boolean = file.writeSafely(toJson(folder, games).toByteArray())

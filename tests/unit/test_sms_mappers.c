@@ -121,6 +121,22 @@ TEST(sms_codemasters_by_header) {
     sms_destroy(s);
 }
 
+/* A game that fits without a mapper (48 KiB) has no Codemasters registers: a stray write into its ROM does nothing, as
+ * on its cartridge (the header still makes a small one a Codemasters game). */
+TEST(sms_a_small_rom_has_no_codemasters_registers) {
+    static const size_t kib[] = {32, 48};
+    for (int k = 0; k < 2; k++) {
+        sms_t *s = plain(SMS_CONSOLE_GG, kib[k]);
+        sms_mem_write(s, 0x0000, 1);
+        sms_mem_write(s, 0x4000, 0);
+        sms_mem_write(s, 0x8000, 1);
+        CHECK_EQ(sms_debug_mapper(s), SMS_MAPPER_SEGA);
+        CHECK_EQ(sms_debug_peek(s, 0x2000), 0);
+        CHECK_EQ(sms_debug_peek(s, 0x6000), 1);
+        sms_destroy(s);
+    }
+}
+
 TEST(sms_codemasters_by_write) {
     sms_t *s = plain(SMS_CONSOLE_SMS, 128);
     sms_mem_write(s, 0x8000, 4);

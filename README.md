@@ -43,11 +43,11 @@ as the console had none.
 
 For Master System, Game Gear and SG-1000 games: buttons 1, 2 and Start, with touch layouts of their own (Start is the
 console's Pause button on the Master System and the SG-1000; on keys and gamepads, A is 2 and B is 1). The cartridge
-types are the Sega mapper, the Codemasters and Korean boards, and the SG-1000's extra-RAM cartridges. European Master
-System games run at 50 Hz and the others at 60 Hz, chosen from the file's name, or set per game under Game settings →
-TV system; a name with "(Japan)" makes it a Japanese console. These games have no rumble, tilt, clock or colour
-correction, and Delta has no skins for them. The Master System's FM sound is not there yet: games play with their
-normal sound.
+types are the Sega mapper, the Codemasters and Korean boards, and for the SG-1000 plain cartridges and those with
+extra RAM at $8000 (the rarer boards with RAM elsewhere don't work yet). European Master System games run at 50 Hz and
+the others at 60 Hz, chosen from the file's name, or set per game under Game settings → TV system; a name with
+"(Japan)" makes it a Japanese console. These games have no rumble, tilt, clock or colour correction, and Delta has no
+skins for them. The Master System's FM sound is not there yet: games play with their normal sound.
 
 For grey Game Boy games: colours — the ones a Game Boy Color gives each game, or a look you pick (grey, the original
 green, and more), for all games or for one.

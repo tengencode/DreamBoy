@@ -452,7 +452,7 @@ tests failed and then passed there; the JVM suite had nothing to update.)*
 
 ### Task 11: Claude's check on the phone emulator, all tests, the reviews
 
-- [ ] **Step 1:** Back up the debug app's settings first and put them back after. `bash tools/dev.sh install`; push
+- [x] **Step 1:** Back up the debug app's settings first and put them back after. `bash tools/dev.sh install`; push
   the test files ("Decisions settled here") beside the GBA, Game Boy and NES demos into the emulator's games folder.
   By element text, screenshots into `.impeccable/review/20b-*` — spec §10.2's list: a `.sms`, a `.gg` and a `.sg` game
   next to the other consoles' games in one list, each opened; a save surviving closing the app; a state saved and
@@ -464,14 +464,17 @@ tests failed and then passed there; the JVM suite had nothing to update.)*
   screenshot; `Gear Zip.zip`; `Broken.sms`'s message ("Not a game this app can play."); `Unsupported (made up).nes`'s
   message ("This cartridge type isn't supported yet."); a backup made and restored (a Master System save, a state, an
   `sms` layout edit and a TV setting come back).
-- [ ] **Step 2:** impeccable finish review of the changed screens (the TV row for Master System games, the `sms` /
+- [x] **Step 2:** impeccable finish review of the changed screens (the TV row for Master System games, the `sms` /
   `gg` layout rows and editor, the marks, the 1 / 2 buttons, the Skin page) → `ship`, or fix and repeat; `DESIGN.md`
   + `.impeccable/design.json` through the documenter if the design system changed (the mark list gains the three).
-- [ ] **Step 3:** `ponytail-review` of the whole branch (`git diff main...HEAD`, spec §10.2: 20a's core and 20b's app).
+- [x] **Step 3:** `ponytail-review` of the whole branch (`git diff main...HEAD`, spec §10.2: 20a's core and 20b's app).
   Fix what it finds (a core fix keeps every 20a test, fingerprint and lock unchanged).
-- [ ] **Step 4:** All tests on a calm emulator (`adb shell uptime` first): `unit`, `test` (background), `jvmtest`,
+- [x] **Step 4:** All tests on a calm emulator (`adb shell uptime` first): `unit`, `test` (background), `jvmtest`,
   `androidtest`, `games --check`, `bench --check`. Record the counts in `docs/PROGRESS.md`.
-- [ ] **Step 5:** Commit `milestone 20b: Claude's check on the emulator, the reviews`.
+*(2026-12-17: everything in Step 1 checked, one fault found and fixed; the design review asked for four wordings, then
+`ship`; the code review found two Important faults and three Minor ones, all fixed. `docs/PROGRESS.md` has the list.)*
+
+- [x] **Step 5:** Commit `milestone 20b: Claude's check on the emulator, the reviews`.
 
 ### Task 12: A real phone over USB
 
