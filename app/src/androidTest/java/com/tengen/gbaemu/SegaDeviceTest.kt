@@ -303,6 +303,57 @@ class SegaDeviceTest {
         assertEquals(null, gs.detectedTv("dddd0006"))
     }
 
+    // The demo counts seconds in its cartridge RAM at $8000: 6 after 400 frames with no cheat.
+    private fun counter() = NativeBridge.debugSaveRam()!![0].toInt()
+
+    /** 20b Task 5: a raw code below $C000 patches what the game reads: it reads 2, adds one and stores 3. */
+    @Test
+    fun aRawCodeHoldsMemory() {
+        val code = TestRoms.text("own_roms/sms_demo_cheat.txt").lines().first { ':' in it && !it.startsWith("type") }.trim()
+        assertEquals("8000:02", code)
+        assertEquals(0, NativeBridge.loadGame(sms(), null, NativeBridge.CONSOLE_SMS))
+        runFrames(400)
+        assertTrue("the counter without a cheat: ${counter()}", counter() >= 6)
+        assertEquals(0, NativeBridge.loadGame(sms(), null, NativeBridge.CONSOLE_SMS))
+        assertEquals(0, NativeBridge.setCheats(arrayOf(code), intArrayOf(3)))
+        runFrames(400)
+        assertEquals(3, counter())
+    }
+
+    /** … and a Pro Action Replay code writes the RAM every frame. */
+    @Test
+    fun aProActionReplayCodeHoldsMemory() {
+        assertEquals(0, NativeBridge.loadGame(sms(), null, NativeBridge.CONSOLE_SMS))
+        assertEquals(0, NativeBridge.setCheats(arrayOf("0080-0002"), intArrayOf(1)))
+        runFrames(400)
+        assertEquals(2, counter())
+    }
+
+    @Test
+    fun cheatsAreReadAsTheLoadedGamesConsoleReadsThem() {
+        for ((rom, console) in listOf(gg() to NativeBridge.CONSOLE_GG, sms() to NativeBridge.CONSOLE_SMS, sg() to NativeBridge.CONSOLE_SG)) {
+            assertEquals(0, NativeBridge.loadGame(rom, null, console))
+            assertArrayEquals(intArrayOf(1, 0), NativeBridge.checkCheat("0080-0002", NativeBridge.CHEAT_AUTO)) // Pro Action Replay
+            assertArrayEquals(intArrayOf(2, 0), NativeBridge.checkCheat("3A0-12F", NativeBridge.CHEAT_AUTO)) // Game Genie
+            assertArrayEquals(intArrayOf(3, 0), NativeBridge.checkCheat("8000:02", NativeBridge.CHEAT_AUTO)) // raw
+            assertEquals(1, NativeBridge.checkCheat("00C0-17XX", NativeBridge.CHEAT_AUTO)[1]) // a template: line 1 is bad
+        }
+        assertEquals(0, NativeBridge.loadRom(gba()))
+        assertEquals(1, NativeBridge.checkCheat("3A0-12F", NativeBridge.CHEAT_AUTO)[1]) // refused in a GBA game
+    }
+
+    @Test
+    fun cheatsSurviveAStateLoad() {
+        assertEquals(0, NativeBridge.loadGame(sms(), null, NativeBridge.CONSOLE_SMS))
+        val state = File(dir, "cheat.state")
+        assertTrue(NativeBridge.saveState(state.path))
+        assertEquals(0, NativeBridge.setCheats(arrayOf("0080-0002"), intArrayOf(1)))
+        runFrames(10)
+        assertEquals(0, NativeBridge.loadState(state.path))
+        runFrames(400)
+        assertEquals(2, counter())
+    }
+
     @Test
     fun aBrokenSegaFileIsRefused() {
         assertEquals(0, NativeBridge.loadGame(sms(), null, NativeBridge.CONSOLE_SMS)) // a session to replace

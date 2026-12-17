@@ -316,11 +316,11 @@ here"; `run` still skips them until Task 9), `ChtFile.kt` only if a libretro lin
 `jni_bridge.c` only if `checkCheat` does not yet use the loaded game's console; tests `ChtFileTest`,
 `BoxArtHelperTest`, on-device `SegaDeviceTest`.
 
-- [ ] **Step 0:** read one `.cht` file's code lines in each of libretro's three folders (`gh api
+- [x] **Step 0:** read one `.cht` file's code lines in each of libretro's three folders (`gh api
   repos/libretro/libretro-database/contents/cht/Sega%20-%20Game%20Gear` lists names; a raw file is a few hundred bytes
   — the app fetches the same at run time) and confirm they are the forms 20a Task 13 reads; note any other form in
   `docs/PROGRESS.md` (a new form is a core change: stop and say so).
-- [ ] **Step 1: Failing tests.** JVM: `BoxArtHelperTest.segaCheatFolderUrls` (each console's list and file URLs);
+- [x] **Step 1: Failing tests.** JVM: `BoxArtHelperTest.segaCheatFolderUrls` (each console's list and file URLs);
   `ChtFileTest.aSegaChtFileMerges` (a made-up `.cht` with a Pro Action Replay cheat `"0080-0002"`, a Game Genie one
   `"3A0-12F"` and a raw one `"C010:05+C011?00:06"`: three cheats added, `readable` asked per code). On-device
   `SegaDeviceTest`: `aRawCodeHoldsMemory` (`setCheats(["8000:02"], [3])` — `tests/own_roms/sms_demo_cheat.txt` — then
@@ -328,11 +328,11 @@ here"; `run` still skips them until Task 9), `ChtFile.kt` only if a libretro lin
   `cheatsAreReadAsTheLoadedGamesConsoleReadsThem` (`checkCheat("3A0-12F", 0)` reads as Game Genie (2) in `gg_demo` and
   as Game Genie in `sms_demo`, is refused in a GBA game; `"0080-0002"` reads as Pro Action Replay (1)),
   `cheatsSurviveAStateLoad`.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement. Hardcore switches cheats off as for every console (covered in Task 6).
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: the empty cheat panel of each
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement. Hardcore switches cheats off as for every console (covered in Task 6).
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: the empty cheat panel of each
   console names its kinds; a raw code typed in `sms_demo` holds; `Demo Sega.cht` imports two cheats.
-- [ ] **Step 5:** Commit `app: Pro Action Replay, Game Genie and raw cheats for Sega games`.
+- [x] **Step 5:** Commit `app: Pro Action Replay, Game Genie and raw cheats for Sega games`.
 
 ### Task 6: RetroAchievements for these games
 

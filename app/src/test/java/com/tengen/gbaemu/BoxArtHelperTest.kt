@@ -215,6 +215,24 @@ class BoxArtHelperTest {
         assertTrue(File(dir, "cheat-files-nes.txt").isFile) // kept in its own file
     }
 
+    @Test
+    fun segaCheatFolderUrls() { // 20b: libretro's folders for the three Sega consoles, each list in its own file
+        for ((console, system, kept) in listOf(
+            Triple(Console.SMS, "Sega%20-%20Master%20System%20-%20Mark%20III", "cheat-files-sms.txt"),
+            Triple(Console.GG, "Sega%20-%20Game%20Gear", "cheat-files-gg.txt"),
+            Triple(Console.SG, "Sega%20-%20SG-1000", "cheat-files-sg.txt"))) {
+            assertEquals("https://api.github.com/repos/libretro/libretro-database/contents/cht/$system", BoxArtHelper.cheatListUrl(console))
+            assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/cht/$system/", BoxArtHelper.cheatUrl(console))
+            assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/$system.dat",
+                BoxArtHelper.namesUrl(console))
+            val dir = tmp()
+            val file = "Sky Quest (Europe) (Action Replay).cht"
+            val net = FakeNet(mutableMapOf(BoxArtHelper.cheatListUrl(console) to Net.Got("""[{"name": "$file", "type": "file"}]""".toByteArray())))
+            assertEquals(listOf("Action Replay" to file), helper(dir, net).cheatFiles("Sky Quest (Europe)", console))
+            assertTrue(File(dir, kept).isFile)
+        }
+    }
+
     // 19b: NES games use libretro's NES list; its entries may give the CRC of the whole file or of the file without its
     // 16-byte header (the No-Intro form), so both are tried.
     private val nesHeader = byteArrayOf(0x4E, 0x45, 0x53, 0x1A, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

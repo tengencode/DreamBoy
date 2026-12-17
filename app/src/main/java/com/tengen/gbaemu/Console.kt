@@ -53,9 +53,7 @@ enum class Console(val native: Int, val frameWidth: Int, val frameHeight: Int, v
         GBA -> "Action Replay, GameShark or CodeBreaker"
         GB, GBC -> "Game Genie or GameShark"
         NES -> "Game Genie or raw" // "No cheats yet. Add Game Genie or raw codes."
-        SMS -> "Pro Action Replay or raw"
-        GG -> "Pro Action Replay, Game Genie or raw"
-        SG -> "raw"
+        SMS, GG, SG -> "Pro Action Replay, Game Genie or raw"
     }
 
     /** Game Boy and Game Boy Color games share their buttons and layouts: one family; so do Master System and SG-1000

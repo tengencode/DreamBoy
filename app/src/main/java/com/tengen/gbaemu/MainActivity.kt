@@ -1266,10 +1266,6 @@ class MainActivity : ComponentActivity() {
             val h = newBoxHelper()
             val known = boxArt.entry(g.id)?.name?.ifEmpty { null }
             val console = g.console ?: Console.GBA
-            if (!BoxArtHelper.hasLists(console)) { // shortcut: Sega games get their cheat lists in 20b Task 5
-                runOnUiThread { if (onlineCheats != null) onlineCheats = OnlineCheats.Message(CheatSources.NONE_FOUND) }
-                return@thread
-            }
             val names = if (known == null) h.names(console) else null
             val name = known ?: names?.find(g.id, if (console == Console.GBA) code else "") // (only GBA headers carry a game code)
                 ?: bare?.let { names?.find(it, "") }
