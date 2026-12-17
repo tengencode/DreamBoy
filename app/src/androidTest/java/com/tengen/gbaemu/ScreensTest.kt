@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -270,6 +272,47 @@ class ScreensTest {
         compose.onNodeWithText("Edit GBA sideways layout").performClick()
         compose.onNodeWithText("For GBA games").assertIsDisplayed() // 19b: the GBA rows say whose they are, as the others do
         assertEquals(listOf(true), edited) // only sideways opens
+    }
+
+    /** One imported skin per family that can have one, each with both layouts, all three chosen. */
+    private val threeSkins = listOf(ImportedSkin(2, "Bumble", null, upright = true, sideways = true),
+        ImportedSkin(3, "Pocket", null, upright = true, sideways = true, family = "gb"),
+        ImportedSkin(4, "Brick", null, upright = true, sideways = true, family = "nes"))
+    private val allImported = Settings(skin = 1, skinImport = 2, skinImportGb = 3, skinImportNes = 4)
+
+    /** 20b: Sega games have no imported skins, so the built-in one is in use whatever the other consoles chose. */
+    @Test
+    fun theBuiltInSkinStaysInUseForSegaGames() {
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.SKIN, allImported, KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {}, importedSkins = threeSkins)
+            }
+        }
+        compose.onNodeWithText("Ice").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Plain").performScrollTo().assertIsNotSelected()
+        for (s in threeSkins) compose.onNodeWithText(s.name).performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Master System, Game Gear and SG-1000 games use the built-in skin", substring = true)
+            .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theTouchPageNeverSaysASkinSetsASegaLayout() {
+        val edited = ArrayList<Pair<Boolean, String>>()
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.TOUCH, allImported, KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, family -> edited += side to family }, importedSkins = threeSkins)
+            }
+        }
+        compose.onAllNodesWithText("This skin sets its own layout").assertCountEquals(6) // the GBA, Game Boy and NES rows
+        compose.onAllNodesWithText("For Master System and SG-1000 games").assertCountEquals(2)
+        compose.onAllNodesWithText("For Game Gear games").assertCountEquals(2)
+        compose.onNodeWithText("Edit Master System upright layout").performScrollTo().performClick()
+        compose.onNodeWithText("Edit Game Gear sideways layout").performScrollTo().performClick()
+        assertEquals(listOf(false to "sms", true to "gg"), edited)
     }
 
     @Test

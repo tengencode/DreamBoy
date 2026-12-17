@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -277,13 +278,14 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         }
                     }
                     SettingsPage.SKIN -> {
-                        // The built-in skin is in use wherever a family has no imported one.
-                        SkinGrid(if (chosenGba != null && chosenGb != null && chosenNes != null) -1 else s.skin, importedSkins,
+                        // The built-in skin is always in use: Sega games have no imported ones (20b).
+                        SkinGrid(s.skin, importedSkins,
                             setOfNotNull(chosenGba?.number, chosenGb?.number, chosenNes?.number), onPick = { onChange(s.withBuiltIn(it)) },
                             onPickImported = { n, family -> onChange(s.withImported(family, n)) }, onImport = onImportSkin,
                             onRemove = onRemoveSkin)
                         Help("Import skins made for the Delta emulator (.deltaskin files) for NES, Game Boy, Game Boy Color or GBA. " +
                             "Each console keeps its own imported skin; a built-in skin is for every console. " +
+                            "Master System, Game Gear and SG-1000 games use the built-in skin. " +
                             "Press and hold an imported skin to remove it.")
                     }
                     SettingsPage.BACKUP -> {
@@ -436,8 +438,8 @@ private sealed interface Tile {
 
 /**
  * The Skin page (8b, 9): every built-in skin as a small phone in its colours, then the imported Delta skins (their
- * picture and their console's printed mark), then Import; the chosen ones — an imported skin per console family (17c),
- * the built-in one where a family has none — with an accent border. A tap picks it at once; pressing and holding an imported
+ * picture and their console's printed mark), then Import; the chosen ones — an imported skin per console family (17c)
+ * and the built-in one, which every other game uses — with an accent border. A tap picks it at once; pressing and holding an imported
  * skin asks to remove it. Rows of tiles (the page already scrolls): 3 across upright, more on a wide screen.
  */
 @Composable
@@ -477,7 +479,7 @@ private fun ImportedTile(skin: ImportedSkin, chosen: Boolean, onClick: () -> Uni
     val shape = MaterialTheme.shapes.medium
     Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer,
         border = chosenBorder(chosen),
-        modifier = modifier.clip(shape).combinedClickable(onClick = onClick, onLongClick = onHold)) {
+        modifier = modifier.clip(shape).semantics { selected = chosen }.combinedClickable(onClick = onClick, onLongClick = onHold)) {
         Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().aspectRatio(0.5f).clip(RoundedCornerShape(8.dp)).background(Color.Black),
                 contentAlignment = Alignment.Center) {
@@ -520,7 +522,7 @@ fun SkinErrorDialog(message: String, onOk: () -> Unit) {
 
 @Composable
 private fun SkinTile(skin: Skin, chosen: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
+    Surface(selected = chosen, onClick = onClick, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
         border = chosenBorder(chosen), modifier = modifier) {
         Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(Modifier.fillMaxWidth().aspectRatio(0.5f).clip(RoundedCornerShape(8.dp))) { drawSkinPhone(skin) }

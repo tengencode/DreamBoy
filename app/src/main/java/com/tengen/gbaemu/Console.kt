@@ -71,9 +71,6 @@ enum class Console(val native: Int, val frameWidth: Int, val frameHeight: Int, v
     /** Whether the console has a Select button (the Sega consoles have none: their touch layouts leave it out). */
     val hasSelect: Boolean get() = !sega
 
-    /** Whether Delta has skins for the console (none for the Sega consoles: they keep the built-in skins). */
-    val hasDeltaSkins: Boolean get() = !sega
-
     /** The labels of the A and B items (touch buttons, turbo buttons, the layout editor): the Sega consoles' 2 and 1. */
     val buttonLabels: Pair<String, String> get() = if (sega) "2" to "1" else "A" to "B"
 

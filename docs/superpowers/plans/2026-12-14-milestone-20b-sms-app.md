@@ -93,11 +93,14 @@ impeccable skill for UI; `bash tools/dev.sh <unit|test|jvmtest|apk|install|andro
   `Settings.skinImportFor("sms" | "gg") == 0`, `withImported` ignores those families (today's `else -> skinImportGb`
   fallback must not catch them); the Skin page's built-in tile counts as "in use" by those families always; the
   layout rows for them are never "This skin sets its own layout". `DeltaSkin` is unchanged (it never makes a skin of
-  these families).
+  these families). *(Task 7, 2026-12-17: `hasDeltaSkins` turned out not to be needed and is gone: `skinImportFor`
+  answers 0 for these families, so the missing-skin pass needs no change.)*
 - **Game settings** in the game sheet: for GBA, GB, NES and SMS games (not GBC, GG, SG — they have nothing to set).
 - **Cheats:** `SMS_CHEAT_TYPES = listOf("Auto", "Pro Action Replay", "Game Genie", "Raw")` (`sms_cheat_type_t`,
   indices = type numbers) for all three consoles; `cheatKinds`: SMS "Pro Action Replay or raw", GG "Pro Action Replay,
   Game Genie or raw", SG "raw" (the empty list reads "No cheats yet. Add … codes.").
+  *(Task 5, 2026-12-16: all three say "Pro Action Replay, Game Genie or raw" — libretro's folders for each hold those
+  codes.)*
 - **RetroAchievements:** consoles 11 / 15 / 33 (`Console.raId`); the hash is the MD5 of the whole file (rcheevos
   12.5.0 `src/rhash/hash.c`: these consoles go through `rc_hash_buffer`) — `ra_game_hash` already does that for every
   console number but `RA_CONSOLE_NES`, so only a test pins it; `emu_thread.c`'s `memory_of` serves `sms_ra_peek` for a
@@ -368,16 +371,16 @@ line saying Master System, Game Gear and SG-1000 games use the built-in skin, im
 (the missing-skin pass over `Console.FAMILIES` skips families without Delta skins); tests `SettingsTest`,
 `ScreensTest`, `UiTextTest`. Through impeccable.
 
-- [ ] **Step 1: Failing tests.** `SettingsTest`: `aSettingsFileFrom150ReadsAsBefore` (the GBA, Game Boy and NES
+- [x] **Step 1: Failing tests.** `SettingsTest`: `aSettingsFileFrom150ReadsAsBefore` (the GBA, Game Boy and NES
   imported choices unchanged — Review Focus 1), `segaFamiliesNeverGetAnImportedSkin` (with a Game Boy skin chosen,
   `skinImportFor("sms") == 0` and `("gg") == 0`; `withImported("sms", 3)` changes nothing). `ScreensTest`:
   `theBuiltInSkinStaysInUseForSegaGames` (all three Nintendo families on imported skins: the built-in tile still
   marked chosen), `theTouchPageNeverSaysASkinSetsASegaLayout`.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: with an imported Game Boy skin
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the emulator: with an imported Game Boy skin
   chosen, a built-in console skin colours `sms_demo` and `gg_demo`; screenshots `.impeccable/review/20b-*`.
-- [ ] **Step 5:** Commit `app: built-in skins colour Sega games; imported skins stay with their consoles`.
+- [x] **Step 5:** Commit `app: built-in skins colour Sega games; imported skins stay with their consoles`.
 
 ### Task 8: The player kit for these games — patches, turbo, filters, screenshots
 

@@ -50,18 +50,21 @@ data class Settings(
         else -> 64L * MIB
     }
 
-    /** The imported skin chosen for a console [family] ([Console.family]); 0 = none. */
+    /** The imported skin chosen for a console [family] ([Console.family]); 0 = none (always, for the Sega
+     *  families: Delta has no skins for them, so they keep the built-in one). */
     fun skinImportFor(family: String): Int = when (family) {
         Console.GBA.family -> skinImport
+        Console.GB.family -> skinImportGb
         Console.NES.family -> skinImportNes
-        else -> skinImportGb
+        else -> 0
     }
 
     /** Imported skin [number] chosen for its [family]; the other families' choices stay. */
     fun withImported(family: String, number: Int): Settings = when (family) {
         Console.GBA.family -> copy(skinImport = number)
+        Console.GB.family -> copy(skinImportGb = number)
         Console.NES.family -> copy(skinImportNes = number)
-        else -> copy(skinImportGb = number)
+        else -> this
     }
 
     /** Built-in skin [skin] for every console: back from any imported skin. */

@@ -214,13 +214,11 @@ class ConsoleTest {
             assertEquals(listOf("Auto", "Pro Action Replay", "Game Genie", "Raw"), c.cheatTypes) // sms_cheat_type_t
             assertFalse(c.hasShoulders)
             assertFalse(c.hasSelect)
-            assertFalse(c.hasDeltaSkins)
             assertEquals("2" to "1", c.buttonLabels)
             assertEquals("Pro Action Replay, Game Genie or raw", c.cheatKinds) // what libretro's folders for each hold
         }
         for (c in listOf(Console.GBA, Console.GB, Console.GBC, Console.NES)) {
             assertTrue(c.hasSelect)
-            assertTrue(c.hasDeltaSkins)
             assertEquals("A" to "B", c.buttonLabels)
         }
     }
