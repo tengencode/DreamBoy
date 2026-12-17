@@ -290,7 +290,7 @@ editor rows; how "SMS", "GG" and "SG-1000" sit on the label, the Continue card a
 `of(sideways, family)` / `with(sideways, edits, family)` for `"sms"` and `"gg"`; JSON keys written only when that
 family holds an edit. The editor opened from Settings edits its row's family; from the pause menu, the playing game's.
 
-- [ ] **Step 1: Failing tests.** `LayoutStoreTest`: `aLayoutFileFrom150ReadsAndWritesUnchanged` (a `layout.json` as
+- [x] **Step 1: Failing tests.** `LayoutStoreTest`: `aLayoutFileFrom150ReadsAndWritesUnchanged` (a `layout.json` as
   1.5.0 writes it, with GBA, Game Boy and NES edits → `toJson(fromJson(it)) == it` — Review Focus 1),
   `segaLayoutsAreTheirOwn` (an `sms` edit changes no other family, a `gg` edit neither; round trip).
   `TouchLayoutTest`: `segaDefaultsFitAndHaveNoSelectOrShoulders` (SMS and GG; upright 1080 × 2400 @ 2.625 and 720 ×
@@ -301,12 +301,12 @@ family holds an edit. The editor opened from Settings edits its row's family; fr
   `ScreensTest`: `theTouchPageHasSegaLayoutRows` (calls `onEditLayout(…, "sms")` and `(…, "gg")`). On-device
   `TouchTest`: `theLayoutFollowsTheGamesFamily` (a Master System game shows the `sms` layout's edited A position; a Game
   Gear game the `gg` one's; then an NES game its own — Review Focus 2).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the phone emulator (`dev.sh install`), light and
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest`, `androidtest` pass. On the phone emulator (`dev.sh install`), light and
   dark, upright and sideways: `sms_demo` and `gg_demo` play with their layouts (1 / 2 / START, no SELECT); the editor
   for each moves and sizes a button, and an NES game's layout is unchanged; screenshots `.impeccable/review/20b-*`.
-- [ ] **Step 5:** Commit `app: buttons 1 and 2 with their own layouts, and the Sega console marks`.
+- [x] **Step 5:** Commit `app: buttons 1 and 2 with their own layouts, and the Sega console marks`.
 
 ### Task 5: Cheats for these games
 

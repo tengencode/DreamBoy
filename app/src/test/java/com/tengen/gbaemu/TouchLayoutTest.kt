@@ -308,4 +308,54 @@ class TouchLayoutTest {
         assertEquals(1024f, l.game.right - l.game.left)
         assertEquals(896f, l.game.bottom - l.game.top)
     }
+
+    @Test
+    fun segaDefaultsFitAndHaveNoSelectOrShoulders() {
+        val screens = listOf(Triple(1080f, 2400f, 2.625f), Triple(720f, 1280f, 2f), Triple(2400f, 1080f, 2.625f))
+        for (console in listOf(Console.SMS, Console.GG)) for ((w, h, d) in screens) for (turbo in listOf(false, true)) {
+            val l = TouchLayout(w, h, d, sideways = w > h, console = console, turbo = turbo)
+            val what = "$console ${w}x$h turbo $turbo"
+            for (gone in listOf(LayoutItem.L, LayoutItem.R, LayoutItem.SELECT)) assertFalse("$what $gone", gone in l.items)
+            assertTrue(what, l.buttons.none { it.bit == KeyMap.L || it.bit == KeyMap.R || it.bit == KeyMap.SELECT })
+            val boxes = (l.items - LayoutItem.PICTURE).map { it to l.box(it) }
+            for ((item, b) in boxes) assertTrue("$what $item", b.left >= 0f && b.top >= 0f && b.right <= w && b.bottom <= h)
+            for ((i, x) in boxes.withIndex()) for ((y, yb) in boxes.drop(i + 1)) {
+                assertFalse("$what ${x.first} overlaps $y", x.second.overlaps(yb))
+            }
+            if (!l.sideways) {
+                val tall = (w * console.frameHeight / console.frameWidth).toInt().toFloat()
+                assertEquals(what, TouchLayout.Box(0f, 0f, w, tall), l.game)
+            }
+        }
+    }
+
+    @Test
+    fun segaButtonsAreLabelled1And2() {
+        for (console in listOf(Console.SMS, Console.GG, Console.SG)) {
+            val l = TouchLayout(1080f, 2400f, 2.625f, false, console = console, turbo = true)
+            assertEquals(listOf("2", "2"), l.buttons.filter { it.bit == KeyMap.A || it.bit == KeyMap.TURBO_A }.map { it.label })
+            assertEquals(listOf("1", "1"), l.buttons.filter { it.bit == KeyMap.B || it.bit == KeyMap.TURBO_B }.map { it.label })
+            assertEquals("START", l.buttons.single { it.bit == KeyMap.START }.label)
+            assertEquals(listOf("2", "1", "Turbo 2", "Turbo 1"),
+                listOf(LayoutItem.A, LayoutItem.B, LayoutItem.TURBO_A, LayoutItem.TURBO_B).map { it.label(console) })
+        }
+    }
+
+    @Test
+    fun nintendoLabelsAreUnchanged() {
+        for (console in listOf(Console.GBA, Console.GB, Console.GBC, Console.NES)) {
+            val l = TouchLayout(1080f, 2400f, 2.625f, false, console = console, turbo = true)
+            assertEquals(listOf("A", "A"), l.buttons.filter { it.bit == KeyMap.A || it.bit == KeyMap.TURBO_A }.map { it.label })
+            assertEquals(listOf("B", "B"), l.buttons.filter { it.bit == KeyMap.B || it.bit == KeyMap.TURBO_B }.map { it.label })
+            assertEquals("SELECT", l.buttons.single { it.bit == KeyMap.SELECT }.label)
+            assertEquals(LayoutItem.entries.map { it.label }, LayoutItem.entries.map { it.label(console) })
+        }
+    }
+
+    @Test
+    fun aWholeStepMasterSystemPictureIs4x() {
+        val l = TouchLayout(1080f, 2400f, density, false, fitMode = Settings.SIZE_INTEGER, console = Console.SMS)
+        assertEquals(1024f, l.game.right - l.game.left)
+        assertEquals(768f, l.game.bottom - l.game.top)
+    }
 }

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
@@ -380,6 +381,70 @@ class ScreensTest {
         compose.waitForIdle()
         assertEquals(KeyMap.A, pressAt(gbaA.cx, gbaA.cy) and KeyMap.A)
         assertEquals(0, pressAt(nesA.cx, nesA.cy) and KeyMap.A)
+    }
+
+    /** Review focus 2 (20b): a Master System game shows the sms layout, a Game Gear game the gg one, an NES game its own. */
+    @Test
+    fun theLayoutFollowsTheSegaGamesFamily() {
+        val console = mutableStateOf(Console.SMS)
+        var mask = 0
+        val layouts = LayoutStore.Layouts().with(false, mapOf(LayoutItem.A to Place(0.85f, 0.45f)), "sms")
+            .with(false, mapOf(LayoutItem.A to Place(0.5f, 0.52f)), "gg") // free spots
+        compose.setContent {
+            AppTheme {
+                GameScreen(controlsHidden = false, fastOn = false, onTouchMask = { mask = it }, onShowControls = {},
+                    onDrawFailed = {}, layouts = layouts, console = console.value, buzz = false)
+            }
+        }
+        val size = compose.onRoot().fetchSemanticsNode().size
+        val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        fun layout(c: Console, edits: Map<LayoutItem, Place> = layouts.of(false, c.family)) =
+            TouchLayout(size.width.toFloat(), size.height.toFloat(), density, false, edits, console = c)
+        val smsA = layout(Console.SMS).buttons.first { it.bit == KeyMap.A }
+        val ggA = layout(Console.GG).buttons.first { it.bit == KeyMap.A }
+        val nesA = layout(Console.NES).buttons.first { it.bit == KeyMap.A }
+        val own = mapOf(Console.SMS to smsA, Console.GG to ggA, Console.NES to nesA)
+        for ((c, mine) in own) for (b in own.values - mine) {
+            assertEquals("$c: nothing at another family's A", 0, layout(c).buttonsAt(b.cx, b.cy))
+        }
+        val at = compose.onRoot().fetchSemanticsNode().positionOnScreen
+        val inst = InstrumentationRegistry.getInstrumentation()
+        fun pressAt(b: TouchLayout.Button): Int { // real touches on the screen: they reach the buttons' own view
+            val t = SystemClock.uptimeMillis()
+            inst.sendPointerSync(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, at.x + b.cx, at.y + b.cy, 0))
+            compose.waitForIdle()
+            val held = mask
+            inst.sendPointerSync(MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_UP, at.x + b.cx, at.y + b.cy, 0))
+            compose.waitForIdle()
+            return held and KeyMap.A
+        }
+        assertEquals(listOf(KeyMap.A, 0, 0), listOf(smsA, ggA, nesA).map(::pressAt))
+        console.value = Console.GG
+        compose.waitForIdle()
+        assertEquals(listOf(0, KeyMap.A, 0), listOf(smsA, ggA, nesA).map(::pressAt))
+        console.value = Console.NES
+        compose.waitForIdle()
+        assertEquals(listOf(0, 0, KeyMap.A), listOf(smsA, ggA, nesA).map(::pressAt))
+    }
+
+    /** 20b: the Master System and Game Gear families have their own layout rows. */
+    @Test
+    fun theTouchPageHasSegaLayoutRows() {
+        val edited = ArrayList<Pair<Boolean, String>>()
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.TOUCH, Settings(), KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, family -> edited += side to family })
+            }
+        }
+        compose.onNodeWithText("Edit Master System upright layout").performScrollTo().performClick()
+        compose.onNodeWithText("Edit Master System sideways layout").performScrollTo().performClick()
+        compose.onNodeWithText("Edit Game Gear upright layout").performScrollTo().performClick()
+        compose.onNodeWithText("Edit Game Gear sideways layout").performScrollTo().performClick()
+        assertEquals(listOf(false to "sms", true to "sms", false to "gg", true to "gg"), edited)
+        compose.onAllNodesWithText("For Master System and SG-1000 games").onFirst().assertExists()
+        compose.onAllNodesWithText("For Game Gear games").onFirst().assertExists()
     }
 
     @Test

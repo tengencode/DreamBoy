@@ -101,4 +101,32 @@ class LayoutStoreTest {
         assertEquals(nes, LayoutStore.fromJson(json))
         assertFalse("\"nes_upright\"" in LayoutStore.toJson(base)) // written only once edited
     }
+
+    /** Review focus 1: a layout file as 1.5.0 writes it (GBA, Game Boy and NES edits) reads and writes back unchanged. */
+    @Test
+    fun aLayoutFileFrom150ReadsAndWritesUnchanged() {
+        val v150 = "{\n  \"upright\": [\n    {\"id\": \"a\", \"x\": 2500, \"y\": 9000, \"scale\": 15000}\n  ],\n" +
+            "  \"sideways\": [],\n  \"gb_upright\": [],\n  \"gb_sideways\": [\n    {\"id\": \"b\", \"x\": 5000, \"y\": 5000, \"scale\": 10000}\n  ],\n" +
+            "  \"nes_upright\": [\n    {\"id\": \"start\", \"x\": 7500, \"y\": 8500, \"scale\": 12500}\n  ],\n  \"nes_sideways\": []\n}\n"
+        val read = LayoutStore.fromJson(v150)
+        for (f in listOf("sms", "gg")) assertTrue(f, read.of(false, f).isEmpty() && read.of(true, f).isEmpty())
+        assertEquals(v150, LayoutStore.toJson(read))
+    }
+
+    @Test
+    fun segaLayoutsAreTheirOwn() {
+        val base = LayoutStore.Layouts(upright = mapOf(LayoutItem.A to Place(0.25f, 0.9f, 1.5f)),
+            gbSideways = mapOf(LayoutItem.B to Place(0.5f, 0.5f, 1f)), nesUpright = mapOf(LayoutItem.START to Place(0.75f, 0.85f, 1.25f)))
+        val sms = base.with(false, mapOf(LayoutItem.A to Place(0.8f, 0.7f, 1.1f)), "sms")
+        val both = sms.with(true, mapOf(LayoutItem.B to Place(0.2f, 0.6f, 0.9f)), "gg")
+        for (f in listOf("gba", "gb", "nes")) for (side in listOf(false, true)) assertEquals("$f $side", base.of(side, f), both.of(side, f))
+        assertEquals(mapOf(LayoutItem.A to Place(0.8f, 0.7f, 1.1f)), both.of(false, "sms"))
+        assertTrue(both.of(true, "sms").isEmpty() && both.of(false, "gg").isEmpty())
+        assertEquals(mapOf(LayoutItem.B to Place(0.2f, 0.6f, 0.9f)), both.of(true, "gg"))
+        val json = LayoutStore.toJson(both)
+        assertTrue(json, "\"sms_upright\"" in json && "\"gg_sideways\"" in json)
+        assertEquals(both, LayoutStore.fromJson(json))
+        assertFalse("\"sms_upright\"" in LayoutStore.toJson(base)) // written only once edited
+        assertFalse("\"gg_upright\"" in LayoutStore.toJson(sms))
+    }
 }

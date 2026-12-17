@@ -83,7 +83,7 @@ fun LayoutEditor(sideways: Boolean, start: Map<LayoutItem, Place>, picture: Bitm
                 } else {
                     val scale = layout.place(item).scale
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${item.label} · size ${(scale * 100).roundToInt()}%", fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text("${item.label(console)} · size ${(scale * 100).roundToInt()}%", fontSize = 13.sp, modifier = Modifier.weight(1f))
                     }
                     Slider(
                         value = scale, valueRange = TouchLayout.MIN_SCALE..TouchLayout.MAX_SCALE,

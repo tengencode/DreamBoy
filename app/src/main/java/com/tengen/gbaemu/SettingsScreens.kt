@@ -265,7 +265,15 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         NavRow(Icons.Filled.StayCurrentPortrait, "Edit NES upright layout", if (chosenNes?.upright == true) own else nes,
                             enabled = chosenNes?.upright != true) { onEditLayout(false, "nes") }
                         NavRow(Icons.Filled.StayCurrentLandscape, "Edit NES sideways layout", if (chosenNes?.sideways == true) own else nes,
-                            enabled = chosenNes?.sideways != true, last = true) { onEditLayout(true, "nes") }
+                            enabled = chosenNes?.sideways != true) { onEditLayout(true, "nes") }
+                        // Master System and SG-1000 games (20b): a 4:3 picture, buttons 1 and 2, no Select; Game Gear games
+                        // the Game Boy's picture shape with those buttons. No imported skins for them, so never "own".
+                        val sms = "For Master System and SG-1000 games"
+                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit Master System upright layout", sms) { onEditLayout(false, "sms") }
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit Master System sideways layout", sms) { onEditLayout(true, "sms") }
+                        val gg = "For Game Gear games"
+                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit Game Gear upright layout", gg) { onEditLayout(false, "gg") }
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit Game Gear sideways layout", gg, last = true) { onEditLayout(true, "gg") }
                         }
                     }
                     SettingsPage.SKIN -> {

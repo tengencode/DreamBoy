@@ -11,6 +11,15 @@ enum class LayoutItem(val id: String, val label: String) {
     FAST("fast", "Fast-forward"), A("a", "A"), B("b", "B"), SELECT("select", "Select"), START("start", "Start"),
     TURBO_A("turbo_a", "Turbo A"), TURBO_B("turbo_b", "Turbo B");
 
+    /** The item's name for [console]'s games: the Sega consoles' A and B are buttons 2 and 1. */
+    fun label(console: Console): String = when (this) {
+        A -> console.buttonLabels.first
+        B -> console.buttonLabels.second
+        TURBO_A -> "Turbo ${console.buttonLabels.first}"
+        TURBO_B -> "Turbo ${console.buttonLabels.second}"
+        else -> label
+    }
+
     companion object {
         fun byId(id: String): LayoutItem? = entries.firstOrNull { it.id == id }
     }
@@ -26,7 +35,8 @@ data class Place(val x: Float, val y: Float, val scale: Float = 1f)
  * ⟲ rewind and ⏩ fast-forward (KeyMap.REWIND / FAST, not GBA buttons) upright between L and R, sideways just below L
  * and R. [edits] (the layout editor, 6c) move items anywhere and size them ½×–2×, always inside the screen.
  * [fitMode] (Settings.SIZE_*) places the game itself inside the picture's box ([game], 8b).
- * [console] gives the picture's shape (3:2, or 10:9 for a Game Boy) and says whether there are L and R buttons.
+ * [console] gives the picture's shape (3:2, 10:9 for a Game Boy or Game Gear, 8:7 for an NES, 4:3 for a Master System),
+ * says whether there are L and R buttons and a Select button, and names A and B (2 and 1 on the Sega consoles).
  * [turbo] (Settings.touchTurbo, 18) adds Turbo A above A and Turbo B above B (KeyMap.TURBO_A / TURBO_B).
  * Pure maths (no Android classes), so it is tested on the PC.
  */
@@ -57,10 +67,18 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
     val dpadRadius: Float
     val buttons: List<Button>
     private val scales = HashMap<LayoutItem, Float>()
-    /** The buttons this console has, in drawing order (a Game Boy has no L and R; the turbo ones only when switched on). */
+    /** The buttons this console has, in drawing order (a Game Boy has no L and R, a Sega console no Select either; the
+     *  turbo ones only when switched on), each with its label for this console. */
     private val shown = BUTTONS.filter {
         (console.hasShoulders || (it.first != LayoutItem.L && it.first != LayoutItem.R)) &&
+            (console.hasSelect || it.first != LayoutItem.SELECT) &&
             (turbo || (it.first != LayoutItem.TURBO_A && it.first != LayoutItem.TURBO_B))
+    }.map { (item, bit, label) ->
+        Triple(item, bit, when (item) {
+            LayoutItem.A, LayoutItem.TURBO_A -> console.buttonLabels.first
+            LayoutItem.B, LayoutItem.TURBO_B -> console.buttonLabels.second
+            else -> label
+        })
     }
 
     /** What the layout editor can move here. */
@@ -120,7 +138,8 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
             boxes[LayoutItem.A] = Box(ax - ar, top + ay - ar, ax + ar, top + ay + ar)
             boxes[LayoutItem.B] = Box(bx - ar, top + by - ar, bx + ar, top + by + ar)
             boxes[LayoutItem.SELECT] = Box(width / 2 - 8 * dp - smallW, top + smallTop, width / 2 - 8 * dp, top + smallTop + smallH)
-            boxes[LayoutItem.START] = Box(width / 2 + 8 * dp, top + smallTop, width / 2 + 8 * dp + smallW, top + smallTop + smallH)
+            boxes[LayoutItem.START] = if (console.hasSelect) Box(width / 2 + 8 * dp, top + smallTop, width / 2 + 8 * dp + smallW, top + smallTop + smallH)
+                else Box(width / 2 - smallW / 2, top + smallTop, width / 2 + smallW / 2, top + smallTop + smallH) // alone: centred
         } else {
             boxes[LayoutItem.PICTURE] = Box(0f, 0f, width, height) // the game is fitted inside
             val shoulderH = 40 * dp
