@@ -478,11 +478,14 @@ tests failed and then passed there; the JVM suite had nothing to update.)*
 
 ### Task 12: A real phone over USB
 
-- [ ] **Step 1:** `adb devices`. **No phone connected:** write into `docs/PROGRESS.md` (Next and Notes, "Phone checks
+- [x] **Step 1:** `adb devices`. **No phone connected:** write into `docs/PROGRESS.md` (Next and Notes, "Phone checks
   still open") that the phone checks are still open — Master System, Game Gear and SG-1000 speed on phone B's small
   core (≥ 4×), GBA and NES speed there unchanged, and the checks still open from milestones 18 and 19 — and that
   §5.7's PC stand-in stands (spec §10.2); commit `milestone 20b: no phone connected, the phone checks stay open` and
   go to Task 13.
+*(2026-12-17: `adb devices` listed only the phone emulator, so Steps 2 and 3 were not run; they stay open in
+`docs/PROGRESS.md` Notes.)*
+
 - [ ] **Step 2 (a phone connected):** `bash tools/dev.sh phone-bench --runs 3` with the Sega scenes (`sms_demo`,
   `sms_scorched_pal`, `gg_demo`, `gg_tunnel`, `sg_cheril_perils`): each ≥ 4 × its own frame rate (NTSC ≥ 239.7 fps,
   PAL ≥ 198.8 fps) on the small core; the GBA scenes within 3 % of the last phone B numbers in `docs/PROGRESS.md`, NES
