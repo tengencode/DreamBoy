@@ -412,16 +412,20 @@ patch in the folder, so the Master System patch is `Sega Hack.ips`.)*
 **Files:** modify `BoxArtHelper.kt` (`run` stops skipping them; `find` for SMS, GG, SG: their own list only, by the
 whole-file CRC), `MainActivity.kt` (Find cheats online's name lookup for them); tests `BoxArtHelperTest`.
 
-- [ ] **Step 1: Failing tests** (a made-up `.dat` text per console with two games): `segaGamesUseTheirOwnLists` (the
+- [x] **Step 1: Failing tests** (a made-up `.dat` text per console with two games): `segaGamesUseTheirOwnLists` (the
   names and box URLs, `boxUrl(Console.SMS)` under `Sega%20-%20Master%20System%20-%20Mark%20III`),
   `aGameGearGameIsNotLookedUpInTheMasterSystemList`, `segaListsAreFetchedOnlyWithSuchAGameInTheList`,
   `cachedListsOf150StillWork` (`names.tsv`, `names-gb.tsv`, `names-gbc.tsv`, `names-nes.tsv` untouched).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest` passes. On the emulator with box art on: each list downloads
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `bash tools/dev.sh jvmtest` passes. On the emulator with box art on: each list downloads
   (`files/boxart/names-sms.tsv`, `names-gg.tsv`, `names-sg.tsv` exist); each test game shows its box or is recorded as
   none (`boxart.json`); "Choose box art" works on a Game Gear cartridge.
-- [ ] **Step 5:** Commit `app: box art for Sega games`.
+*(2026-12-17: all four new tests failed first, then passed with the skip gone; `MainActivity` needed nothing (Task 5 did
+it). On the emulator every test game is recorded as none. libretro's picture server answered 404 for every console that
+day, its index page empty, so a real box could not be seen to load; the names match its pictures' repositories.)*
+
+- [x] **Step 5:** Commit `app: box art for Sega games`.
 
 ### Task 10: The words and the version
 

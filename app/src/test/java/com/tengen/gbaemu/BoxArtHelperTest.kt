@@ -314,4 +314,75 @@ class BoxArtHelperTest {
         assertEquals(emptyList<String>(), net.asked) // nothing downloaded again
         assertEquals(before, listOf("names.tsv", "names-gb.tsv", "names-gbc.tsv").map { File(dir, it).readText() })
     }
+
+    // 20b: the three Sega consoles, each looked up in its own list by the CRC of the whole file.
+    private fun segaDat(system: String, vararg games: Pair<String, String>) = "clrmamepro (\n\tname \"Sega - $system\"\n)\n" +
+        games.joinToString("") { (name, crc) -> "\ngame (\n\tname \"$name\"\n\trom ( name \"$name.bin\" size 32768 crc $crc )\n)\n" }
+
+    private val segaBoxes = listOf(Console.SMS to "Sky Quest (Europe)", Console.GG to "Moon Run (World)", Console.SG to "Tiny Dig (Japan)")
+    private fun segaNet() = FakeNet(mutableMapOf(
+        BoxArtHelper.namesUrl(Console.SMS) to Net.Got(segaDat("Master System - Mark III",
+            "Sky Quest (Europe)" to "AAAA0001", "Sky Quest 2 (Europe)" to "AAAA0002").toByteArray()),
+        BoxArtHelper.namesUrl(Console.GG) to Net.Got(segaDat("Game Gear",
+            "Moon Run (World)" to "BBBB0001", "Moon Run 2 (World)" to "BBBB0002").toByteArray()),
+        BoxArtHelper.namesUrl(Console.SG) to Net.Got(segaDat("SG-1000",
+            "Tiny Dig (Japan)" to "CCCC0001", "Tiny Dig 2 (Japan)" to "CCCC0002").toByteArray()),
+    )).also { net -> segaBoxes.forEachIndexed { i, (c, name) ->
+        net.replies[BoxArtHelper.boxUrl(c) + BoxArtHelper.encode("$name.png")] = Net.Got(byteArrayOf(i.toByte()))
+    } }
+
+    @Test
+    fun segaGamesUseTheirOwnLists() {
+        assertEquals("https://thumbnails.libretro.com/Sega%20-%20Master%20System%20-%20Mark%20III/Named_Boxarts/", BoxArtHelper.boxUrl(Console.SMS))
+        assertEquals("https://thumbnails.libretro.com/Sega%20-%20Game%20Gear/Named_Boxarts/", BoxArtHelper.boxUrl(Console.GG))
+        assertEquals("https://thumbnails.libretro.com/Sega%20-%20SG-1000/Named_Boxarts/", BoxArtHelper.boxUrl(Console.SG))
+        val dir = tmp()
+        val art = BoxArt(dir)
+        val net = segaNet()
+        val games = listOf(game("m", "aaaa0001").copy(console = Console.SMS), game("g", "bbbb0001").copy(console = Console.GG),
+            game("s", "cccc0001").copy(console = Console.SG))
+        helper(dir, net, art).run(games, onId = { _, _ -> }, onPicture = {})
+        games.forEachIndexed { i, g ->
+            assertEquals(segaBoxes[i].second, art.entry(g.id)!!.name)
+            assertEquals(listOf(i.toByte()), art.picture(g.id)!!.readBytes().toList())
+        }
+        assertEquals(emptyList<String>(), read) // found by the whole-file CRC the game list already has
+        assertTrue(listOf("names-sms.tsv", "names-gg.tsv", "names-sg.tsv").all { File(dir, it).isFile })
+    }
+
+    @Test
+    fun aGameGearGameIsNotLookedUpInTheMasterSystemList() {
+        val dir = tmp()
+        val art = BoxArt(dir)
+        val net = segaNet()
+        helper(dir, net, art, roms = mapOf("g" to ByteArray(0x8000)))
+            .run(listOf(game("g", "aaaa0001").copy(console = Console.GG)), onId = { _, _ -> }, onPicture = {})
+        assertEquals(BoxArt.State.NONE, art.entry("aaaa0001")!!.state)
+        assertEquals(listOf(BoxArtHelper.namesUrl(Console.GG)), net.asked)
+    }
+
+    @Test
+    fun segaListsAreFetchedOnlyWithSuchAGameInTheList() {
+        val net = withList().also { it.replies.putAll(segaNet().replies) }
+        helper(tmp(), net).run(listOf(game("e", "1f1c08fb"), game("g", "bbbb0001").copy(console = Console.GG)),
+            onId = { _, _ -> }, onPicture = {})
+        assertTrue(BoxArtHelper.namesUrl(Console.GG) in net.asked)
+        assertTrue(net.asked.none { it == BoxArtHelper.namesUrl(Console.SMS) || it == BoxArtHelper.namesUrl(Console.SG) })
+    }
+
+    @Test
+    fun cachedListsOf150StillWork() {
+        val dir = tmp().also { it.mkdirs() }
+        val kept = listOf(Triple(Console.GBA, "names.tsv", "1f1c08fb"), Triple(Console.GB, "names-gb.tsv", "aaaa0001"),
+            Triple(Console.GBC, "names-gbc.tsv", "bbbb0002"), Triple(Console.NES, "names-nes.tsv", "dddd0004"))
+        for ((_, file, crc) in kept) File(dir, file).writeText("#time\t$clock\n$crc\t\tGame in $file\n")
+        val before = kept.map { File(dir, it.second).readText() }
+        val net = segaNet()
+        val h = helper(dir, net)
+        h.run(listOf(game("m", "aaaa0001").copy(console = Console.SMS)), onId = { _, _ -> }, onPicture = {})
+        for ((console, file, crc) in kept) assertEquals("Game in $file", h.names(console)?.find(crc, ""))
+        assertTrue(net.asked.all { "Sega" in it }) // none of the older lists downloaded again
+        assertEquals(before, kept.map { File(dir, it.second).readText() })
+        assertTrue(File(dir, "names-sms.tsv").isFile)
+    }
 }

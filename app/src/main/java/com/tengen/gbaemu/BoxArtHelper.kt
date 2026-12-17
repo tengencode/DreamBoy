@@ -66,7 +66,6 @@ class BoxArtHelper(
         for (g in games) {
             if (stopped) return
             val console = g.console ?: Console.GBA
-            if (console in listOf(Console.SMS, Console.GG, Console.SG)) continue // shortcut: no box art for Sega games until 20b Task 9
             val own = list(console) ?: continue
             if (g.id.isNotEmpty() && !boxArt.needsLookup(g.id, own.time)) continue
             var id = g.id
