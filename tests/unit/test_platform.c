@@ -117,6 +117,10 @@ TEST(frame_shape_knows_every_console) {
     CHECK(frame_shape(256 * 224, &w, &h));
     CHECK_EQ(w, 256);
     CHECK_EQ(h, 224);
+    CHECK(frame_shape(256 * 192, &w, &h)); /* Master System, SG-1000 */
+    CHECK_EQ(w, 256);
+    CHECK_EQ(h, 192);
+    CHECK(!frame_shape(256 * 193, &w, &h));
     CHECK(!frame_shape(0, &w, &h));
     CHECK(!frame_shape(1, &w, &h));
     CHECK(!frame_shape(240 * 161, &w, &h));
@@ -135,6 +139,27 @@ TEST(fit_rect_nes_frame) {
     r = fit_rect_mode(1080, 2400, 256, 224, FIT_INTEGER); /* 4x by width */
     CHECK_EQ(r.w, 1024);
     CHECK_EQ(r.h, 896);
+}
+
+TEST(fit_rect_sms_frame) {
+    fit_rect_t r = fit_rect(1080, 2400, 256, 192); /* upright: full width */
+    CHECK_EQ(r.w, 1080);
+    CHECK_EQ(r.h, 810);
+    CHECK_EQ(r.x, 0);
+    CHECK_EQ(r.y, (2400 - 810) / 2);
+    r = fit_rect(2400, 1080, 256, 192); /* sideways: full height, centred */
+    CHECK_EQ(r.w, 1440);
+    CHECK_EQ(r.h, 1080);
+    CHECK_EQ(r.x, 480);
+    r = fit_rect_mode(1080, 2400, 256, 192, FIT_INTEGER); /* 4x by width */
+    CHECK_EQ(r.w, 1024);
+    CHECK_EQ(r.h, 768);
+}
+
+TEST(fit_rect_gg_frame) { /* the Game Gear's 160x144 is the Game Boy's shape */
+    fit_rect_t r = fit_rect(1080, 2400, 160, 144);
+    CHECK_EQ(r.w, 1080);
+    CHECK_EQ(r.h, 972);
 }
 
 TEST(fit_rect_mode_stretch_fills_the_surface) {
@@ -255,6 +280,19 @@ TEST(pacer_nes_rates) {
     double ntsc = 600 * 1e9 / (1789773.0 / 29780.5), pal = 600 * 1e9 / (1662607.0 / 33247.5);
     CHECK(llabs(pacer_after(1789773.0 / 29780.5, 600) - (int64_t)ntsc) <= 1);
     CHECK(llabs(pacer_after(1662607.0 / 33247.5, 600) - (int64_t)pal) <= 1);
+}
+
+TEST(pacer_sms_rates) {
+    double ntsc_fps = 3579545.0 / (228.0 * 262.0), pal_fps = 3546893.0 / (228.0 * 313.0);
+    frame_pacer_t p;
+    pacer_init(&p, ntsc_fps);
+    CHECK_EQ(p.period_ns, 16688154);
+    CHECK_EQ(p.frac_step, 8390002u);
+    pacer_init(&p, pal_fps);
+    CHECK_EQ(p.period_ns, 20120144);
+    CHECK_EQ(p.frac_step, 9873682u);
+    CHECK(llabs(pacer_after(ntsc_fps, 600) - (int64_t)(600 * 1e9 / ntsc_fps)) <= 1);
+    CHECK(llabs(pacer_after(pal_fps, 600) - (int64_t)(600 * 1e9 / pal_fps)) <= 1);
 }
 
 /* ---- triple buffer ---- */

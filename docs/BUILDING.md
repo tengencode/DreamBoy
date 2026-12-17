@@ -32,6 +32,8 @@ gitignored, and their format is described in `tests/games/games.txt` and `tests/
   tested against
 - `core_gb/`: the Game Boy and Game Boy Color emulator (in the app since 1.1.0), plain C11
 - `core_nes/`: the NES emulator (in the app since 1.5.0), plain C11
+- `core_sms/`: the Master System, Game Gear and SG-1000 emulator (in the app since
+  1.6.0), plain C11
 - `core_common/`: what the cores share (the rewind history); `machine/`: one set of calls over all the emulators
 - `platform/android/`: OpenGL ES, AAudio, threads and JNI; `platform/ra/`: the RetroAchievements glue
 - `app/`: the Kotlin app

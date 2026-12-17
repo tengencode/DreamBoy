@@ -52,10 +52,12 @@ class States(filesDir: File, gameId: String) {
             (0xFF shl 24) or (eight(c and 31) shl 16) or (eight((c shr 5) and 31) shl 8) or eight((c shr 10) and 31)
         }
 
-        /** A frame's width and height from its pixel count: a Game Boy's 160 x 144, else a GBA's 240 x 160. */
+        /** A frame's width and height from its pixel count: a Game Boy's or Game Gear's 160 x 144, an NES's 256 x 224, a
+         *  Master System's or SG-1000's 256 x 192, else a GBA's 240 x 160. */
         fun sizeOf(pixels: Int): Pair<Int, Int> = when (pixels) {
             160 * 144 -> 160 to 144
             256 * 224 -> 256 to 224
+            256 * 192 -> 256 to 192
             else -> 240 to 160
         }
 

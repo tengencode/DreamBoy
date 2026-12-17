@@ -32,8 +32,9 @@ object GameBytes {
 
     private fun plain(entry: GameEntry, open: (String) -> InputStream?): Read {
         val named = stream(entry, open).use(RomFile::readNamed)
-        // a game nothing is known about is tried as a GBA game, as before there were others
-        return Read(named.bytes, named.zipName ?: "x." + (entry.console ?: Console.GBA).name.lowercase())
+        // a game whose name says nothing: by its content, else tried as a GBA game, as before there were others
+        val console = entry.console ?: Console.of(named.bytes, null) ?: Console.GBA
+        return Read(named.bytes, named.zipName ?: "x.${console.name.lowercase()}")
     }
 
     private fun stream(entry: GameEntry, open: (String) -> InputStream?) = open(entry.uri) ?: throw IOException("can't open ${entry.uri}")

@@ -3,10 +3,13 @@
 #   tools/dev.sh configure        configure build/host (Debug; sanitizers unless GBA_SANITIZE=OFF; the warning log)
 #   tools/dev.sh build            build everything
 #   tools/dev.sh unit [filter]    build, then run unit tests whose name contains filter
-#   tools/dev.sh test             build, then run every CTest test
+#   tools/dev.sh test             build, then run every CTest test (the ones labelled "slow" - the Z80 exercisers - from
+#                                 the optimised build/release, after the rest passed)
 #   tools/dev.sh run <args>       build, then run tools/testrunner with args
-#   tools/dev.sh view <args>      build the optimised build/release, then run its gbaview (Windows): a .gba, .gb, .gbc or
-#                                 .nes game (--tv ntsc|pal forces an NES game's TV system)
+#   tools/dev.sh view <args>      build the optimised build/release, then run its gbaview (Windows): a .gba, .gb, .gbc,
+#                                 .nes, .sms, .gg or .sg game (--tv ntsc|pal forces an NES or Master System game's TV
+#                                 system, --region japan|overseas a Master System or Game Gear game's console,
+#                                 --console sms|gg|sg runs a .sms / .gg / .sg game as that console's)
 #   tools/dev.sh release          configure (if needed) and build build/release (Release, no sanitizers)
 #   tools/dev.sh bench <args>     build/release, then gbabench (speed scenes, tests/bench/scenes.txt + scenes.local.txt) with the
 #                                 games from $GBA_GAMES (default ~/Downloads); e.g. bench --check, bench --only m7_demo
@@ -181,7 +184,10 @@ case "$cmd" in
             -DCMAKE_C_COMPILER=clang -DGBA_SANITIZE="${GBA_SANITIZE:-ON}" -DGBA_NOTES=ON ;;
     build) cmake --build "$BUILD" ;;
     unit)  cmake --build "$BUILD" && "$BUILD/tests/unit/unit_tests" "$@" ;;
-    test)  cmake --build "$BUILD" && ctest --test-dir "$BUILD" --output-on-failure "$@" ;;
+    # test: everything in the checked (Debug + sanitizer) build but the tests labelled "slow" (the Z80 exercisers' billions
+    # of T-states, about 10x too slow there), then those from the optimised build/release.
+    test)  cmake --build "$BUILD" && ctest --test-dir "$BUILD" --output-on-failure -LE slow "$@" &&
+               build_release && ctest --test-dir "$RELEASE" --output-on-failure -L slow "$@" ;;
     run)   cmake --build "$BUILD" && "$BUILD/tools/testrunner/testrunner" "$@" ;;
     view)  build_release && "$RELEASE/tools/viewer/gbaview" "$@" ;;
     release) build_release ;;

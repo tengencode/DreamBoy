@@ -891,6 +891,8 @@ TEST(ra_a_game_boy_game_unlocks_from_its_own_memory) {
 /* ---- an NES game (19b): rcheevos' NES hash and the core's own view ---- */
 
 #include "nes.h"
+#include "sms.h"
+#include "smstestutil.h"
 
 nes_t *nestu_boot(const uint8_t *code, size_t n); /* nestestutil.h (its internals clash with the Game Boy's here) */
 
@@ -979,4 +981,77 @@ TEST(ra_nes_set_unlocks_from_work_ram) {
     CHECK(find(list, count, RA_EVENT_UNLOCKED, 3001) != NULL);
     ra_destroy(ra);
     nes_destroy(n);
+}
+
+/* ---- Master System, Game Gear, SG-1000 (20b) ---- */
+
+TEST(ra_sega_hash_is_the_whole_file) { /* rcheevos' rc_hash_buffer: nothing is left out, whatever the file starts with */
+    uint8_t *f = malloc(32768 + 512);
+    for (size_t i = 0; i < 32768 + 512; i++) f[i] = (uint8_t)(i * 7 + (i >> 8));
+    char want[33], got[33];
+    for (int console = 4; console <= 6; console++) { /* EMU_CONSOLE_SMS, _GG, _SG */
+        for (int header = 0; header <= 1; header++) { /* also with a 512-byte copier header */
+            size_t size = 32768 + (header ? 512 : 0);
+            ra_md5_hex(f, size, want);
+            ra_game_hash(f, size, console, got);
+            CHECK(strcmp(got, want) == 0);
+        }
+        uint8_t first[4];
+        memcpy(first, f, 4);
+        memcpy(f, "NES\x1A", 4);
+        ra_md5_hex(f, 32768, want);
+        ra_game_hash(f, 32768, console, got);
+        CHECK(strcmp(got, want) == 0);
+        memcpy(f, first, 4);
+    }
+    free(f);
+}
+
+static uint32_t sms_view(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
+    return sms_ra_peek(ctx, address, buffer, count);
+}
+
+static const uint8_t SMS_SPIN[] = {0x18, 0xFE}; /* JR -2 */
+
+TEST(ra_sms_set_unlocks_from_system_ram) {
+    static const char SET[] = "[" ACH(4001, "Lives", "RAM byte $C010 is 9", 5, "0xH0010=9") "]";
+    ra_fake_t f = {0};
+    f.hash = HASH;
+    f.achievements = SET;
+    f.console = 11;
+    sms_t *s = smstu_boot(SMS_CONSOLE_SMS, SMS_SPIN, sizeof SMS_SPIN);
+    ra_memory_t m = {.peek = sms_view, .ctx = s};
+    ra_t *ra = new_ra();
+    ra_login_password(ra, "Tester", "secret");
+    ra_fake_serve(&f, ra);
+    ra_load_game(ra, HASH);
+    ra_fake_serve(&f, ra);
+    ra_idle(ra, &m);
+    CHECK_EQ(ra_game_status(ra, NULL), RA_OK);
+    ra_do_frame(ra, &m);
+    ra_do_frame(ra, &m);
+    drain(ra);
+    ra_event_t list[8];
+    CHECK_EQ(take_all(ra, list, 8), 0);
+    const char *code = "C010:09"; /* a raw cheat writes the byte at the frame's end */
+    const sms_cheat_type_t raw = SMS_CHEAT_RAW;
+    CHECK_EQ(sms_cheats_set(s, &code, &raw, 1), SMS_OK);
+    sms_run_frame(s);
+    ra_do_frame(ra, &m);
+    int count = take_all(ra, list, 8);
+    CHECK(find(list, count, RA_EVENT_UNLOCKED, 4001) != NULL);
+    ra_destroy(ra);
+    sms_destroy(s);
+}
+
+TEST(ra_sms_cartridge_ram_is_served) { /* before the game wrote it: else rcheevos switches off what watches it */
+    for (int c = SMS_CONSOLE_SMS; c <= SMS_CONSOLE_GG; c++) {
+        sms_t *s = smstu_boot((sms_console_t)c, SMS_SPIN, sizeof SMS_SPIN);
+        ra_memory_t m = {.peek = sms_view, .ctx = s};
+        uint8_t b[2] = {0xAA, 0xAA};
+        CHECK_EQ(ra_peek(&m, 0x2000, b, 2), 2);
+        CHECK_EQ(b[0], 0);
+        CHECK_EQ(ra_peek(&m, 0x9FFF, b, 2), 1); /* the block's last byte, and nothing after it */
+        sms_destroy(s);
+    }
 }

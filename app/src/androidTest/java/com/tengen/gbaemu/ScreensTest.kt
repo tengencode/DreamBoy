@@ -5,21 +5,27 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -100,7 +106,7 @@ class ScreensTest {
                     onChooseBios = {}, onBuiltInBios = {})
             }
         }
-        compose.onNodeWithText("Adds Turbo A and Turbo B to the built-in touch layouts. Not on imported skins.").performScrollTo()
+        compose.onNodeWithText("Adds a Turbo button for A and for B (2 and 1 in Sega games) to the built-in touch layouts. Not on imported skins.").performScrollTo()
         compose.onNodeWithText("Turbo buttons").performScrollTo().performClick()
         assertEquals(true, s.value.touchTurbo)
         compose.onNodeWithText("Presses a second while held. Also for the Turbo keys on a keyboard or controller.").performScrollTo()
@@ -121,11 +127,28 @@ class ScreensTest {
                     onChooseBios = {}, onBuiltInBios = {})
             }
         }
+        compose.onNodeWithText("In Sega games, A is button 2 and B is button 1.", substring = true).assertIsDisplayed() // 20b
         compose.onNodeWithText("Turbo A").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Turbo B").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Button Y").performScrollTo().performClick()
         assertEquals(listOf(KeyMap.TURBO_B to KeyBindings.CONTROLLER), picked)
         compose.onAllNodesWithText("—").assertCountEquals(3) // Turbo A on both, Turbo B's keyboard key: unbound
+    }
+
+    /** 20b: with five families, the editor says whose layout it is, in the settings rows' words. */
+    @Test
+    fun theLayoutEditorNamesTheConsole() {
+        val console = mutableStateOf(Console.GBA)
+        compose.setContent {
+            AppTheme {
+                LayoutEditor(false, emptyMap(), null, Settings.LOOK_NORMAL, onSave = {}, onCancel = {}, console = console.value)
+            }
+        }
+        for ((c, name) in listOf(Console.GBA to "GBA", Console.GB to "Game Boy", Console.NES to "NES",
+            Console.SMS to "Master System", Console.GG to "Game Gear")) {
+            console.value = c
+            compose.onNodeWithText("$name upright layout").assertIsDisplayed()
+        }
     }
 
     @Test
@@ -162,9 +185,9 @@ class ScreensTest {
         settingsAt(SettingsPage.MAIN) { github++ }
         compose.onNodeWithText("About DreamBoy").performScrollTo().performClick()
         compose.onNodeWithText("Version 1.0.0").assertIsDisplayed()
-        compose.onNodeWithText("An NES, Game Boy, Game Boy Color and Game Boy Advance emulator for Android.").assertIsDisplayed()
+        compose.onNodeWithText("A Game Boy Advance, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000 emulator for Android.").assertIsDisplayed()
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("1.5.0", ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName) // 19b: DreamBoy 1.5.0
+        assertEquals("1.6.0", ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName) // 20b: DreamBoy 1.6.0
         for (row in listOf("GitHub page", "Open-source licences", "Privacy policy")) compose.onNodeWithText(row).assertIsDisplayed()
         compose.onNodeWithText("GitHub page").performClick()
         assertEquals(1, github)
@@ -261,12 +284,53 @@ class ScreensTest {
         assertEquals(1, changed.skin) // a built-in skin: the imported one is no longer chosen
         assertEquals(0, changed.skinImport)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: Bumble · Game Boy: ${Skins.at(5).name} · NES: ${Skins.at(5).name}").assertIsDisplayed() // the Skin row names each family's skin
+        compose.onNodeWithText("GBA: Bumble · Game Boy: ${Skins.at(5).name} · NES: ${Skins.at(5).name} · Sega: ${Skins.at(5).name}").assertIsDisplayed() // the Skin row names each family's skin
         compose.onNodeWithText("This skin sets its own layout").assertIsDisplayed() // upright: the skin covers it
         compose.onNodeWithText("Edit GBA upright layout").performClick()
         compose.onNodeWithText("Edit GBA sideways layout").performClick()
         compose.onNodeWithText("For GBA games").assertIsDisplayed() // 19b: the GBA rows say whose they are, as the others do
         assertEquals(listOf(true), edited) // only sideways opens
+    }
+
+    /** One imported skin per family that can have one, each with both layouts, all three chosen. */
+    private val threeSkins = listOf(ImportedSkin(2, "Bumble", null, upright = true, sideways = true),
+        ImportedSkin(3, "Pocket", null, upright = true, sideways = true, family = "gb"),
+        ImportedSkin(4, "Brick", null, upright = true, sideways = true, family = "nes"))
+    private val allImported = Settings(skin = 1, skinImport = 2, skinImportGb = 3, skinImportNes = 4)
+
+    /** 20b: Sega games have no imported skins, so the built-in one is in use whatever the other consoles chose. */
+    @Test
+    fun theBuiltInSkinStaysInUseForSegaGames() {
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.SKIN, allImported, KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {}, importedSkins = threeSkins)
+            }
+        }
+        compose.onNodeWithText("Ice").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Plain").performScrollTo().assertIsNotSelected()
+        for (s in threeSkins) compose.onNodeWithText(s.name).performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Master System, Game Gear and SG-1000 games use the built-in skin", substring = true)
+            .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theTouchPageNeverSaysASkinSetsASegaLayout() {
+        val edited = ArrayList<Pair<Boolean, String>>()
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.TOUCH, allImported, KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, family -> edited += side to family }, importedSkins = threeSkins)
+            }
+        }
+        compose.onAllNodesWithText("This skin sets its own layout").assertCountEquals(6) // the GBA, Game Boy and NES rows
+        compose.onAllNodesWithText("For Master System and SG-1000 games").assertCountEquals(2)
+        compose.onAllNodesWithText("For Game Gear games").assertCountEquals(2)
+        compose.onNodeWithText("Edit Master System upright layout").performScrollTo().performClick()
+        compose.onNodeWithText("Edit Game Gear sideways layout").performScrollTo().performClick()
+        assertEquals(listOf(false to "sms", true to "gg"), edited)
     }
 
     @Test
@@ -292,7 +356,7 @@ class ScreensTest {
         compose.onNodeWithText("Ice").performScrollTo().performClick() // a built-in skin: back from both
         assertEquals(Settings(skin = 1), changed)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: Plain · Game Boy: Pocket · NES: Plain").assertIsDisplayed()
+        compose.onNodeWithText("GBA: Plain · Game Boy: Pocket · NES: Plain · Sega: Plain").assertIsDisplayed()
         for (row in listOf("Edit GBA upright layout", "Edit GBA sideways layout", "Edit Game Boy upright layout", "Edit Game Boy sideways layout")) {
             compose.onNodeWithText(row).performScrollTo().performClick()
         }
@@ -318,7 +382,7 @@ class ScreensTest {
         compose.onNodeWithText("Bumble").performScrollTo().performClick() // a GBA skin: the NES choice stays
         assertEquals(Settings(skin = 3, skinImport = 2, skinImportNes = 4), changed)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: ${Skins.at(3).name} · Game Boy: ${Skins.at(3).name} · NES: Famous").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("GBA: ${Skins.at(3).name} · Game Boy: ${Skins.at(3).name} · NES: Famous · Sega: ${Skins.at(3).name}").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Edit NES upright layout").performScrollTo().performClick() // the skin sets its own: off
         compose.onNodeWithText("Edit NES sideways layout").performScrollTo().performClick()
         assertEquals(listOf(true to "nes"), edited)
@@ -378,6 +442,70 @@ class ScreensTest {
         compose.waitForIdle()
         assertEquals(KeyMap.A, pressAt(gbaA.cx, gbaA.cy) and KeyMap.A)
         assertEquals(0, pressAt(nesA.cx, nesA.cy) and KeyMap.A)
+    }
+
+    /** Review focus 2 (20b): a Master System game shows the sms layout, a Game Gear game the gg one, an NES game its own. */
+    @Test
+    fun theLayoutFollowsTheSegaGamesFamily() {
+        val console = mutableStateOf(Console.SMS)
+        var mask = 0
+        val layouts = LayoutStore.Layouts().with(false, mapOf(LayoutItem.A to Place(0.85f, 0.45f)), "sms")
+            .with(false, mapOf(LayoutItem.A to Place(0.5f, 0.52f)), "gg") // free spots
+        compose.setContent {
+            AppTheme {
+                GameScreen(controlsHidden = false, fastOn = false, onTouchMask = { mask = it }, onShowControls = {},
+                    onDrawFailed = {}, layouts = layouts, console = console.value, buzz = false)
+            }
+        }
+        val size = compose.onRoot().fetchSemanticsNode().size
+        val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        fun layout(c: Console, edits: Map<LayoutItem, Place> = layouts.of(false, c.family)) =
+            TouchLayout(size.width.toFloat(), size.height.toFloat(), density, false, edits, console = c)
+        val smsA = layout(Console.SMS).buttons.first { it.bit == KeyMap.A }
+        val ggA = layout(Console.GG).buttons.first { it.bit == KeyMap.A }
+        val nesA = layout(Console.NES).buttons.first { it.bit == KeyMap.A }
+        val own = mapOf(Console.SMS to smsA, Console.GG to ggA, Console.NES to nesA)
+        for ((c, mine) in own) for (b in own.values - mine) {
+            assertEquals("$c: nothing at another family's A", 0, layout(c).buttonsAt(b.cx, b.cy))
+        }
+        val at = compose.onRoot().fetchSemanticsNode().positionOnScreen
+        val inst = InstrumentationRegistry.getInstrumentation()
+        fun pressAt(b: TouchLayout.Button): Int { // real touches on the screen: they reach the buttons' own view
+            val t = SystemClock.uptimeMillis()
+            inst.sendPointerSync(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, at.x + b.cx, at.y + b.cy, 0))
+            compose.waitForIdle()
+            val held = mask
+            inst.sendPointerSync(MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_UP, at.x + b.cx, at.y + b.cy, 0))
+            compose.waitForIdle()
+            return held and KeyMap.A
+        }
+        assertEquals(listOf(KeyMap.A, 0, 0), listOf(smsA, ggA, nesA).map(::pressAt))
+        console.value = Console.GG
+        compose.waitForIdle()
+        assertEquals(listOf(0, KeyMap.A, 0), listOf(smsA, ggA, nesA).map(::pressAt))
+        console.value = Console.NES
+        compose.waitForIdle()
+        assertEquals(listOf(0, 0, KeyMap.A), listOf(smsA, ggA, nesA).map(::pressAt))
+    }
+
+    /** 20b: the Master System and Game Gear families have their own layout rows. */
+    @Test
+    fun theTouchPageHasSegaLayoutRows() {
+        val edited = ArrayList<Pair<Boolean, String>>()
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.TOUCH, Settings(), KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, family -> edited += side to family })
+            }
+        }
+        compose.onNodeWithText("Edit Master System upright layout").performScrollTo().performClick()
+        compose.onNodeWithText("Edit Master System sideways layout").performScrollTo().performClick()
+        compose.onNodeWithText("Edit Game Gear upright layout").performScrollTo().performClick()
+        compose.onNodeWithText("Edit Game Gear sideways layout").performScrollTo().performClick()
+        assertEquals(listOf(false to "sms", true to "sms", false to "gg", true to "gg"), edited)
+        compose.onAllNodesWithText("For Master System and SG-1000 games").onFirst().assertExists()
+        compose.onAllNodesWithText("For Game Gear games").onFirst().assertExists()
     }
 
     @Test
@@ -479,6 +607,28 @@ class ScreensTest {
         compose.onNodeWithText("GBA · Never played").assertIsDisplayed() // a plain game as before
     }
 
+    /** 20b: "SG-1000" is the longest mark; with large text the line wraps rather than losing the day. */
+    @Test
+    fun anSg1000CartsDayIsNotCutOffWithLargeText() {
+        val seated = GameEntry("s", "u:s", "Sky Dig", lastPlayed = 2000)
+        val game = GameEntry("g", "u:g", "Moon Dig", console = Console.SG, lastPlayed = 1000)
+        compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current.density
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density, 1.3f)) {
+                AppTheme {
+                    LibraryScreen(listOf(seated, game), "Games", scanning = false, message = null, refresh = 0,
+                        picture = { null }, onPlay = {}, onHold = {}, onOpenGame = {}, onChangeFolder = {}, onSettings = {})
+                }
+            }
+        }
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNodeWithText("SG-1000 · ", substring = true, useUnmergedTree = true) // the line alone, not the whole card
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val line = layouts.single()
+        assertEquals("the line is cut off: ${line.layoutInput.text}", false, line.hasVisualOverflow)
+    }
+
     @Test
     fun aCartridgeWithoutItsOriginalSaysSo() {
         val pick = GameEntry("p", "u:p", "Hack One", patch = PatchKind.IPS)
@@ -549,6 +699,24 @@ class ScreensTest {
         assertEquals(GameSettings.TV_NTSC, changed?.tv)
     }
 
+    /** 20b: a Master System game's Game settings are the NES's TV system row. */
+    @Test
+    fun aMasterSystemGamesSettingsShowTheTvSystem() {
+        var changed: GameSettings.Game? = null
+        compose.setContent {
+            AppTheme {
+                GameSettingsDialog("Demo (Europe)", GameSettings.Game(), null, onChange = { changed = it }, onDone = {},
+                    console = Console.SMS, detectedTv = GameSettings.TV_PAL)
+            }
+        }
+        compose.onNodeWithText("TV system").assertIsDisplayed()
+        compose.onNodeWithText("Auto").assertIsDisplayed()
+        compose.onNodeWithText("Auto chose 50 Hz the last time", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Save type").assertDoesNotExist()
+        compose.onNodeWithText("60 Hz").performClick()
+        assertEquals(GameSettings.TV_NTSC, changed?.tv)
+    }
+
     @Test
     fun aGbaGamesSettingsAreAsBefore() {
         compose.setContent {
@@ -571,6 +739,24 @@ class ScreensTest {
         }
         compose.onNodeWithText("Game settings").performClick()
         assertEquals(1, opened)
+    }
+
+    /** 20b: Game settings only where there is something to set (an SMS game's TV system; nothing for GG, SG, GBC). */
+    @Test
+    fun theGameSheetOffersSettingsOnlyWhereThereAreSome() {
+        var console by mutableStateOf(Console.SMS)
+        compose.setContent {
+            AppTheme {
+                GameHoldMenu(GameEntry("s", "u:s", "Demo", console = console), onStartFresh = {}, onImport = {},
+                    onExport = {}, onGameSettings = {}, onRemove = null, onClose = {}, onPlayWithPatch = {})
+            }
+        }
+        compose.onNodeWithText("Game settings").assertExists()
+        for (c in listOf(Console.GG, Console.SG, Console.GBC)) {
+            console = c
+            compose.waitForIdle()
+            compose.onNodeWithText("Game settings").assertDoesNotExist()
+        }
     }
 
     @Test

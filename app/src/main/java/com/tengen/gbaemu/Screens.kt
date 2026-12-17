@@ -293,7 +293,7 @@ private fun EmptyLibrary(folderName: String?, scanning: Boolean, onChangeFolder:
         }
         if (!scanning) {
             Spacer(Modifier.height(20.dp))
-            Text("Put .gba, .gb, .gbc, .nes or .zip files there, or pick another folder.", textAlign = TextAlign.Center,
+            Text("Put .gba, .gb, .gbc, .nes, .sms, .gg, .sg or .zip files there, or pick another folder.", textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(20.dp))
             Button(onClick = onChangeFolder, modifier = Modifier.heightIn(min = 52.dp)) {
@@ -440,10 +440,10 @@ private fun GameCartridge(game: GameEntry, note: String?, refresh: Int, picture:
         }
         Row(Modifier.fillMaxWidth().gripRidges(LocalPak.current.shade).padding(start = 2.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            // a patch cartridge's line is longer ("GBA · IPS patch · Today", or its state): up to three lines (large text), so its state is never cut
+            // up to three lines, so a long line ("GBA · IPS patch · Today", a patch's state, "SG-1000 · …") is not cut with large text
             Text(gripLine(game.console, note ?: playedDay(game.lastPlayed), game.outside, game.patch),
                 style = MaterialTheme.typography.bodySmall.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (game.patch != null) 3 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             IconButton(onClick = { onHold(game) }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = "${game.name}: more", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -483,8 +483,9 @@ fun GameHoldMenu(game: GameEntry, onStartFresh: () -> Unit, onImport: () -> Unit
         SheetItem(Icons.Filled.FileDownload, "Import save", onClick = onImport),
         SheetItem(Icons.Filled.FileUpload, "Export save", onClick = onExport),
         // (a Game Boy cartridge says itself what it saves with, and its clock is always on: a grey game has its
-        // colours to set, a Game Boy Color game nothing; an NES game its TV system)
-        if (game.console != Console.GBC) SheetItem(Icons.Filled.Tune, "Game settings", onClick = onGameSettings) else null,
+        // colours to set, a Game Boy Color game nothing; an NES or Master System game its TV system; a Game Gear or
+        // SG-1000 game nothing)
+        if (game.console !in listOf(Console.GBC, Console.GG, Console.SG)) SheetItem(Icons.Filled.Tune, "Game settings", onClick = onGameSettings) else null,
         SheetItem(Icons.Filled.Image, "Choose box art", onClick = onChooseBox),
         if (hasBox) SheetItem(Icons.Filled.HideImage, "Remove box art", onClick = onRemoveBox) else null,
         onRemove?.let { SheetItem(Icons.Filled.RemoveCircleOutline, "Remove from list", danger = true, onClick = it) },
@@ -772,6 +773,7 @@ private fun SaveSticker(slot: Int, picture: Bitmap?, date: Pair<String, String>?
 val CHEAT_TYPES = listOf("Auto", "Action Replay v3", "GameShark v1/v2", "CodeBreaker", "address:value")
 val GB_CHEAT_TYPES = listOf("Auto", "Game Genie", "GameShark") // Game Boy and Game Boy Color games (17c)
 val NES_CHEAT_TYPES = listOf("Auto", "Game Genie", "Raw") // NES games (19): nes_cheat_type_t
+val SMS_CHEAT_TYPES = listOf("Auto", "Pro Action Replay", "Game Genie", "Raw") // Sega games (20): sms_cheat_type_t
 
 /**
  * The game's cheats: one row each (name, on/off switch); a tap on the name edits it. Below: Add cheat, Import cheat

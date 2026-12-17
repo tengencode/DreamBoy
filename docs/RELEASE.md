@@ -59,9 +59,11 @@ sign in to RetroAchievements again (the sign-in is never in backups). Uninstall 
 ## 4. The repo page — once (you, with Claude's commands)
 
 ```bash
-gh repo edit tengencode/DreamBoy --description "DreamBoy: a fast, free NES, Game Boy, Game Boy Color and Game Boy Advance emulator for Android" --homepage "https://github.com/tengencode/DreamBoy/releases/latest"
-gh repo edit tengencode/DreamBoy --add-topic android --add-topic emulator --add-topic gba --add-topic game-boy-advance --add-topic gameboy-advance-emulator --add-topic gba-emulator --add-topic retroachievements --add-topic kotlin --add-topic arm64 --add-topic jetpack-compose --add-topic gameboy --add-topic gameboy-color --add-topic gb-emulator --add-topic gbc-emulator --add-topic nes --add-topic nes-emulator --add-topic famicom
+gh repo edit tengencode/DreamBoy --description "DreamBoy: a fast, free GBA, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000 emulator for Android" --homepage "https://github.com/tengencode/DreamBoy/releases/latest"
+gh repo edit tengencode/DreamBoy --add-topic android --add-topic emulator --add-topic gba --add-topic game-boy-advance --add-topic gameboy-advance-emulator --add-topic gba-emulator --add-topic retroachievements --add-topic kotlin --add-topic arm64 --add-topic jetpack-compose --add-topic gameboy --add-topic gameboy-color --add-topic gb-emulator --add-topic gbc-emulator --add-topic nes --add-topic nes-emulator --add-topic famicom --add-topic sega-master-system --add-topic game-gear --add-topic sg-1000
 ```
+
+That makes 20 topics, the most GitHub allows: a new one means dropping an old one.
 
 Then on GitHub: the repo → Settings → General → Social preview → upload `docs/images/social-preview.png` (GitHub has no
 command for this).
@@ -74,10 +76,10 @@ better than being found out.
 
 ### r/EmulationOnAndroid
 
-> **Title:** DreamBoy: a free, open-source NES, Game Boy, Game Boy Color and GBA emulator for Android
+> **Title:** DreamBoy: a free, open-source GBA, Game Boy, NES, Master System and Game Gear emulator for Android
 >
-> I made DreamBoy, an emulator for NES, Game Boy, Game Boy Color and Game Boy Advance games on Android. It's free and open
-> source (GPL-3.0). No ads, no tracking, no account needed.
+> I made DreamBoy, an emulator for Game Boy Advance, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000
+> games on Android. It's free and open source (GPL-3.0). No ads, no tracking, no account needed.
 >
 > What it has:
 >
@@ -89,8 +91,8 @@ better than being found out.
 > - Colour correction (on by default) for GBA and Game Boy Color games, and LCD grid or scanline filters
 > - Turbo A and Turbo B, on keys, gamepad buttons or touch buttons
 > - Screenshots from the pause menu
-> - NES games at 60 Hz or 50 Hz (European games), chosen by itself or per game
-> - Cheats: Game Genie, GameShark, Action Replay, CodeBreaker, raw codes, and libretro .cht files
+> - NES and Master System games at 60 Hz or 50 Hz (European games), chosen by itself or per game
+> - Cheats: Game Genie, GameShark, (Pro) Action Replay, CodeBreaker, raw codes, and libretro .cht files
 > - RetroAchievements with your own account. Hardcore and leaderboard scores wait until RetroAchievements approves the app.
 > - Imported Delta skins (one each for your GBA, Game Boy and NES games), 13 built-in skins and a touch layout editor
 > - Controllers and keyboards
@@ -98,22 +100,23 @@ better than being found out.
 > - Rumble and tilt cartridges, the cartridge clock, and the GBA gyro and solar sensors
 > - Box art, and a backup of everything in one zip
 >
-> Missing: link cable, Super Game Boy borders, the Famicom Disk System, and rarer Game Boy and NES cartridge types. You bring your own games. A
+> Missing: link cable, Super Game Boy borders, the Famicom Disk System, the Master System's FM sound, and rarer cartridge
+> types. Delta has no skins for the Sega consoles, so those games use the built-in ones. You bring your own games. A
 > built-in GBA BIOS means you don't need a BIOS file.
 >
-> I built it with a lot of help from an AI assistant (Claude), and the commits say so. Over 1,800 automated tests
-> and public test ROMs check it, and I ran 47 games through it. Bug reports are welcome.
+> I built it with a lot of help from an AI assistant (Claude), and the commits say so. Over 2,000 automated tests
+> and public test ROMs check it, and a script plays more than 50 games through it. Bug reports are welcome.
 >
 > Download the APK (Obtainium works too): https://github.com/tengencode/DreamBoy/releases/latest
 
 ### Hacker News ("Show HN")
 
-> **Title:** Show HN: DreamBoy, an NES, Game Boy and GBA emulator for Android with an ARM64 assembly core
+> **Title:** Show HN: DreamBoy, a GBA, NES and Game Gear emulator for Android with ARM64 assembly
 >
 > **URL:** https://github.com/tengencode/DreamBoy
 >
-> **Text:** DreamBoy is a free, open-source (GPL-3.0) NES, Game Boy, Game Boy Color and Game Boy Advance emulator for
-> Android. It runs its own cores in C. The GBA core's CPU loop is hand-written ARM64 assembly, and it draws and mixes
+> **Text:** DreamBoy is a free, open-source (GPL-3.0) emulator for Android. It plays Game Boy Advance, Game Boy, Game
+> Boy Color, NES, Master System, Game Gear and SG-1000 games. It runs its own cores in C. The GBA core's CPU loop is hand-written ARM64 assembly, and it draws and mixes
 > sound with NEON. Each fast path has a plain C twin, and the tests check that both give the same pictures and sound.
 > That keeps it at full speed on the small cores of old phones. The app is Kotlin and Jetpack Compose.
 >
@@ -122,7 +125,7 @@ better than being found out.
 
 ### Emulation General wiki
 
-On the wiki's Game Boy Advance emulators page (and the Game Boy / Game Boy Color and NES ones), in the Android table: DreamBoy,
+On the wiki's Game Boy Advance emulators page (and the Game Boy / Game Boy Color, NES, Master System, Game Gear and SG-1000 ones), in the Android table: DreamBoy,
 latest version, active, GPL-3.0, link to `https://github.com/tengencode/DreamBoy`, and a short note ("own cores, the GBA
 one with ARM64 assembly; RetroAchievements; Delta skins; ROM patches").
 Follow the page's existing format.
@@ -130,7 +133,39 @@ Follow the page's existing format.
 ### Awesome lists
 
 A pull request to a list that has an Android-emulator or GBA-emulator section, one line in the list's own format:
-`[DreamBoy](https://github.com/tengencode/DreamBoy) - Free, open-source NES, Game Boy, Game Boy Color and GBA emulator for Android with RetroAchievements, Delta skins and ROM patches.`
+`[DreamBoy](https://github.com/tengencode/DreamBoy) - Free, open-source GBA, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000 emulator for Android with RetroAchievements, Delta skins and ROM patches.`
+
+### Release notes and a short post for 1.6.0 (Master System, Game Gear and SG-1000)
+
+> **DreamBoy 1.6.0: Master System, Game Gear and SG-1000 games**
+>
+> DreamBoy now plays Master System (`.sms`), Game Gear (`.gg`) and SG-1000 (`.sg`) games, also in a `.zip`, next to your
+> GBA, Game Boy, Game Boy Color and NES games. One new emulator core of its own runs all three, with what the other
+> consoles have:
+>
+> - Save states, rewind, fast-forward, in-game saves (the usual `.sav`) and box art
+> - **Buttons 1, 2 and Start**, with touch layouts of their own you can edit: one for Master System and SG-1000 games,
+>   one for Game Gear games. On the Master System and the SG-1000, Start is the console's Pause button. On a keyboard
+>   or gamepad, your A is 2 and your B is 1.
+> - **The common cartridge types:** the Sega mapper, the Codemasters and Korean boards, and for the SG-1000 plain
+>   cartridges and those with extra RAM at $8000
+> - **50 Hz and 60 Hz:** European Master System games run at the European speed (50 frames a second) and the others at
+>   60. The app chooses from the file's name, such as "(Europe)"; if it guesses wrong, hold the game → Game settings →
+>   TV system.
+> - **Japanese or overseas console:** some games show other text on a Japanese console. A file with "(Japan)" in its name
+>   gets one; every other file gets an overseas console.
+> - Cheats: Pro Action Replay, Game Genie and raw codes, typed in, from libretro `.cht` files, or with Find cheats online
+> - RetroAchievements with your own account
+> - The player kit: patches as games of their own, Turbo 1 and 2, the screen filters and screenshots, and the 13
+>   built-in console skins
+>
+> Not there yet: the Master System's FM sound, so games play with their normal sound. Not supported: rarer cartridge
+> types (among them SG-1000 boards with extra RAM elsewhere, whose games may crash), the light gun, paddle and 3-D
+> glasses. These games have no rumble, tilt, clock or colour correction, and Delta has no skins for them.
+>
+> If you once opened a Sega game in an older DreamBoy (it was taken for a GBA game and stayed black), it now opens as
+> what it is. Nothing changes for your other games, saves and states. Update by installing the new APK over the old one (or let
+> Obtainium do it): https://github.com/tengencode/DreamBoy/releases/latest
 
 ### Release notes and a short post for 1.5.0 (the NES)
 

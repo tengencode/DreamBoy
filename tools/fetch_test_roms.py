@@ -4,7 +4,7 @@
 - jsmolka/gba-tests: pinned commit, sizes checked.
 - Tonc demos: tonc-bin.zip from coranac.com; only the demos listed in TONC_DEMOS are kept.
 - mGBA test suite: suite-latest.zip from mGBA's storage, SHA-256 pinned; suite.gba is kept.
-- Homebrew games for the game check (GBA, Game Boy, NES): pinned URLs, sizes and SHA-256s (HOMEBREW), in
+- Homebrew games for the game check (GBA, Game Boy, NES, Master System, Game Gear, SG-1000): pinned URLs, sizes and SHA-256s (HOMEBREW), in
   tests/roms/homebrew/.
 - Game Boy / Game Boy Color test ROMs (milestone 17), in tests/roms/gb/: blargg's test ROMs (a pinned commit of the
   retrio/gb-test-roms collection), the mooneye test suite's prebuilt package, dmg-acid2 and cgb-acid2 with their
@@ -13,6 +13,9 @@
   (blargg's ROMs, nestest and its log, and more), checked against a pinned SHA-256; and Holy Mapperel (tepples'
   mapper test, zlib licence) in tests/roms/nes/holy_mapperel/, its pinned release .7z unpacked with bsdtar (Windows'
   own tar.exe; elsewhere install bsdtar / libarchive-tools).
+- Master System test ROMs (milestone 20), in tests/roms/sms/: ZEXDOC and ZEXALL in Maxim's Master System port (the
+  zip's .sms files into zexall/; GPL-2.0), FluBBa's SMS VDP Test (its .sms into vdptest/) and sverx's SMS Test Suite
+  (SMSTestSuite.sms). Each download is checked against a pinned SHA-256.
 Files that are already present with the right size are not downloaded again.
 """
 import hashlib
@@ -198,6 +201,18 @@ HOMEBREW.update({
 })
 
 
+# Master System test ROMs (milestone 20), downloaded with the user's OK on 2026-12-13; each was downloaded twice and
+# the copies matched before pinning. URL, size in bytes, SHA-256, and the .sms files kept from a zip (into a folder).
+SMS_TESTS = {
+    "zexall": ("https://github.com/maxim-zhao/zexall-sms/releases/download/v0.21/ZEXALL-SMS-0.21.zip", 52991,
+               "704e39402516fba832b923395c7579b617896e1f00d2f036696342ab4b5fde7c", ["zexall.sms", "zexdoc.sms"]),
+    "vdptest": ("https://www.smspower.org/uploads/Homebrew/SMSVDPTest-SMS-1.31.zip", 33456,
+                "6b8f113e54c084d542ae2f87951451724b4dfa85eae95f3b9a5121e6b1bd1179", ["VDPTEST.sms"]),
+    "SMSTestSuite.sms": ("https://github.com/sverx/SMSTestSuite/releases/download/v0.38/SMSTestSuite.sms", 32768,
+                         "edbe62071e94cbd10faa51f9035159f36b1b2fae8e3e4bec2a0f20848d877ebb", None),
+}
+
+
 def fetch(url):
     # coranac.com drops requests carrying Python's default User-Agent.
     request = urllib.request.Request(url, headers={"User-Agent": "gba-emulator-fetch/1.0"})
@@ -262,6 +277,38 @@ def fetch_mgba_suite():
     out.write_bytes(rom)
     print(f"mgba/suite.gba: {len(rom)} bytes")
 
+
+# Homebrew for the Master System, Game Gear and SG-1000 (milestone 20; the user OK'd these downloads with the
+# milestone 20 spec, 2026-12-13); free downloads from their authors, for local testing only (never committed). Each
+# was downloaded twice on 2026-12-14 and the copies matched before pinning. Licences: MIT (Waternet for the Master
+# System and the Game Gear, each a zip with its README and licence; River Strike, a zip; Scorched SMS, kept as
+# scorched_(Europe).sms so every tool runs it at 50 Hz), GPL-3.0 (Tunnel), LGPL-3.0 (Mojon Twins' SG-1000 games, the
+# NTSC builds from a pinned commit of their loves_the_sg1000 repository).
+HOMEBREW.update({
+    "Waternet.Sega.Master.System.zip": (
+        "https://github.com/joyrider3774/waternet/releases/download/v1.0/Waternet.Sega.Master.System.zip",
+        4422919, "b0abd1c7ca992709c4a3fcb4fb3e8a0ffaf42aa2fe216784d00d683347ba2581"),
+    "Waternet.Sega.Game.Gear.zip": (
+        "https://github.com/joyrider3774/waternet/releases/download/v1.0/Waternet.Sega.Game.Gear.zip",
+        4955162, "16a06f51168717c252b08687abe6dd5980a4090d5cbe228f5e01d4ed28579fee"),
+    "river_strike.0.10.sms.zip": (
+        "https://github.com/haroldo-ok/river-strike/releases/download/v0.10/river_strike.0.10.sms.zip",
+        19864, "a9bab03f19daa589801405b9a09c9d2b112d7c8f820d5fa3f06f3f195bc56c33"),
+    "scorched_(Europe).sms": (
+        "https://github.com/haroldo-ok/scorched-sms/releases/download/v1.1.0/scorched-sms.v1.1.0.sms",
+        49152, "2b3d393edd1c5d7803eb028484724bcc98e17a82adb8cc0bd3f034292d0f1087"),
+    "tunnel.gg": (
+        "https://github.com/liamhays/tunnel/releases/download/v1.0/tunnel.gg",
+        32768, "becd29c22054b670f78aaed8e7c168c2388bea01d719e041ee77e0f2ff09cb73"),
+    "cheril_perils_ntsc.sg": (
+        "https://raw.githubusercontent.com/mojontwins/loves_the_sg1000/a25be2647792f3ce03f4af26e124ca8cbefde7ac/"
+        "examples/cheril_perils_ntsc.sg",
+        49152, "ef6ae32487d47f6aa8e09d7d072b58efe8aa3b6bf76f2449eadf19da132847f7"),
+    "jet_paco_ntsc.sg": (
+        "https://raw.githubusercontent.com/mojontwins/loves_the_sg1000/a25be2647792f3ce03f4af26e124ca8cbefde7ac/"
+        "examples/jet_paco_ntsc.sg",
+        49152, "0cbd1429f1cfee4dce0eb5cff524fe56b0f7c5109d30041e196b26786b777580"),
+})
 
 def fetch_homebrew():
     out_dir = ROOT / "homebrew"
@@ -406,7 +453,29 @@ def fetch_gb_acid():
         print(f"gb/acid/{name}: {len(data)} bytes")
 
 
+def fetch_sms():
+    out_dir = ROOT / "sms"
+    for name, (url, size, sha256, keep) in SMS_TESTS.items():
+        targets = [out_dir / name / k for k in keep] if keep else [out_dir / name]
+        if all(t.exists() for t in targets):
+            continue
+        data = fetch(url)
+        if len(data) != size:
+            sys.exit(f"{name}: expected {size} bytes, got {len(data)}")
+        check_pin(name, hashlib.sha256(data).hexdigest(), sha256)
+        if keep:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                for k, t in zip(keep, targets):
+                    t.parent.mkdir(parents=True, exist_ok=True)
+                    t.write_bytes(z.read(k))
+        else:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            targets[0].write_bytes(data)
+        print(f"sms/{name}: {len(data)} bytes")
+
+
 def main():
+    fetch_sms()
     fetch_gb_acid()
     fetch_gb_blargg()
     fetch_gb_mooneye()

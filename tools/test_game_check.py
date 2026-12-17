@@ -143,7 +143,10 @@ class GameFiles(unittest.TestCase):
         self.assertEqual(gc.game_member(["a/b/shock.gb", "__MACOSX/shock.gb", "notes.md"]), "a/b/shock.gb")
         self.assertEqual(gc.game_member(["city.gbc"]), "city.gbc")
         self.assertEqual(gc.game_member(["docs/manual.pdf", "Quest (Europe).nes"]), "Quest (Europe).nes")
-        for bad in [["a.gba", "b.gb"], ["readme.txt"], [], ["a.nes", "b.nes"]]:
+        self.assertEqual(gc.game_member(["LICENSE", "README.pdf", "quest.sms", "quest.sms.png"]), "quest.sms")
+        self.assertEqual(gc.game_member(["quest.GG", "notes.txt"]), "quest.GG")
+        self.assertEqual(gc.game_member(["examples/quest_ntsc.sg"]), "examples/quest_ntsc.sg")
+        for bad in [["a.gba", "b.gb"], ["readme.txt"], [], ["a.nes", "b.nes"], ["a.sms", "a.gg"], ["a.sg", "b.sg"]]:
             with self.assertRaises(ValueError):
                 gc.game_member(bad)
 
@@ -152,13 +155,17 @@ class GameFiles(unittest.TestCase):
         self.assertEqual(gc.run_file_name("x.NES"), "x.NES")
         self.assertEqual(gc.run_file_name("City.GBA"), "game.gba")
         self.assertEqual(gc.run_file_name("a/b/shock.gb"), "game.gb")
+        # so does a Master System, Game Gear or SG-1000 game (its TV system and region)
+        self.assertEqual(gc.run_file_name("roms/Quest (Europe).sms"), "Quest (Europe).sms")
+        self.assertEqual(gc.run_file_name("Quest (Japan).GG"), "Quest (Japan).GG")
+        self.assertEqual(gc.run_file_name("quest_ntsc.sg"), "quest_ntsc.sg")
 
     def test_game_boy_games_have_no_shoulder_buttons_or_rotation_sensor(self):
         gc.check_keys("x.gba", [gc.key_mask("L+R+CW"), gc.key_mask("A")])
         gc.check_keys("x.gb", [gc.key_mask("A+B+START+SELECT+UP"), 0])
         gc.check_keys("x.nes", [gc.key_mask("A+B+START+SELECT+UP"), 0])
         for keys in ["L", "R", "CW", "CCW", "A+R"]:
-            for name in ["x.gb", "x.GBC", "x.nes"]:
+            for name in ["x.gb", "x.GBC", "x.nes", "x.sms", "x.GG", "x.sg"]:
                 with self.assertRaises(ValueError):
                     gc.check_keys(name, [0, gc.key_mask(keys)])
 

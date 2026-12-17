@@ -145,6 +145,11 @@ class SettingsTest {
     fun nesGamesAreNotColourCorrected() = assertEquals(NativeBridge.COLOUR_NONE, Settings.colourMode(true, Console.NES))
 
     @Test
+    fun segaGamesAreNotColourCorrected() {
+        for (c in listOf(Console.SMS, Console.GG, Console.SG)) assertEquals("$c", NativeBridge.COLOUR_NONE, Settings.colourMode(true, c))
+    }
+
+    @Test
     fun colourModeFollowsTheConsole() {
         assertEquals(NativeBridge.COLOUR_GBA, Settings.colourMode(true, Console.GBA))
         assertEquals(NativeBridge.COLOUR_GBC, Settings.colourMode(true, Console.GBC))
@@ -205,5 +210,30 @@ class SettingsTest {
         val s = Settings(skinImport = 2, skinImportGb = 5, skinImportNes = 8)
         assertEquals(Settings(skinImport = 2, skinImportGb = 5), s.withoutImported(8))
         assertEquals(Settings(skinImportGb = 5, skinImportNes = 8), s.withoutImported(2))
+    }
+
+    /** Review focus 1 (20b): the imported skins a 1.5.0 user chose stay chosen, and nothing new is stored for Sega games. */
+    @Test
+    fun aSettingsFileFrom150ReadsAsBefore() {
+        val store = MemoryStore()
+        store.put("touch_skin_import", 3)
+        store.put("touch_skin_import_gb", 4)
+        store.put("touch_skin_import_nes", 5)
+        val s = Settings.load(store)
+        assertEquals(listOf(3, 4, 5, 0, 0), Console.FAMILIES.map(s::skinImportFor))
+        val again = MemoryStore()
+        s.save(again)
+        assertEquals(s, Settings.load(again))
+    }
+
+    /** Review focus 1 (20b): a Game Boy skin never leaks onto a Sega game, nor is it lost because of one. */
+    @Test
+    fun segaFamiliesNeverGetAnImportedSkin() {
+        val s = Settings(skin = 4, skinImport = 2, skinImportGb = 5, skinImportNes = 8)
+        for (family in listOf("sms", "gg")) {
+            assertEquals(family, 0, s.skinImportFor(family))
+            assertEquals(family, s, s.withImported(family, 3))
+            assertEquals(family, s, s.withImported(family, 0)) // (the missing-skin pass would do this)
+        }
     }
 }

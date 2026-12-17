@@ -118,6 +118,21 @@ class ChtFileTest {
         assertEquals(2, m.already)
     }
 
+    /** 20b: the code forms of libretro's Sega files; a template with no value ("XX") is left out and counted. */
+    @Test
+    fun aSegaChtFileMerges() {
+        val text = listOf("cheats = 4",
+            "cheat0_desc = \"Counter held\"", "cheat0_code = \"0080-0002\"",
+            "cheat1_desc = \"Long jump\"", "cheat1_code = \"3A0-12F+3A0-12F-E66\"",
+            "cheat2_desc = \"Two places\"", "cheat2_code = \"C010:05+C011?00:06\"",
+            "cheat3_desc = \"Pick a level\"", "cheat3_code = \"00C0-17XX\"").joinToString("\n")
+        val asked = ArrayList<String>()
+        val m = ChtFile.merge(emptyList(), ChtFile.parse(text)) { asked += it; "X" !in it }
+        assertEquals(listOf("0080-0002", "3A0-12F\n3A0-12F-E66", "C010:05\nC011?00:06", "00C0-17XX"), asked)
+        assertEquals(asked.dropLast(1), m.cheats.map { it.codes })
+        assertEquals("Added 3 cheats. 1 couldn't be read.", ChtFile.note(m))
+    }
+
     @Test
     fun theNoteSaysWhatHappened() {
         fun note(added: Int, unreadable: Int, already: Int) = ChtFile.note(ChtFile.Merge(emptyList(), added, unreadable, already))

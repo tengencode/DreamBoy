@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -171,7 +172,7 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
     val chosenNes = chosen(Console.NES.family)
     val builtIn = Skins.at(s.skin).name
     val skinName = if (chosenGba == null && chosenGb == null && chosenNes == null) builtIn
-        else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn} · NES: ${chosenNes?.name ?: builtIn}"
+        else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn} · NES: ${chosenNes?.name ?: builtIn} · Sega: $builtIn"
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) { // the sign-in fields stay above the keyboard
             ScreenHeader(page.title, onBack = onBack, subtitle = if (page == SettingsPage.LICENCE) Licences.SHIPPED[licence].part else null)
@@ -240,7 +241,7 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         }
                         Group { // Turbo (18): the speed is here because the touch buttons are where most players meet it
                         SwitchRow("Turbo buttons", s.touchTurbo, { onChange(s.copy(touchTurbo = it)) },
-                            help = "Adds Turbo A and Turbo B to the built-in touch layouts. Not on imported skins.")
+                            help = "Adds a Turbo button for A and for B (2 and 1 in Sega games) to the built-in touch layouts. Not on imported skins.")
                         ChoiceRow("Turbo speed", Settings.TURBO_NAMES, Settings.TURBO_FRAMES.indexOf(s.turboFrames),
                             { onChange(s.copy(turboFrames = Settings.TURBO_FRAMES[it])) },
                             help = "Presses a second while held. Also for the Turbo keys on a keyboard or controller.")
@@ -265,17 +266,26 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         NavRow(Icons.Filled.StayCurrentPortrait, "Edit NES upright layout", if (chosenNes?.upright == true) own else nes,
                             enabled = chosenNes?.upright != true) { onEditLayout(false, "nes") }
                         NavRow(Icons.Filled.StayCurrentLandscape, "Edit NES sideways layout", if (chosenNes?.sideways == true) own else nes,
-                            enabled = chosenNes?.sideways != true, last = true) { onEditLayout(true, "nes") }
+                            enabled = chosenNes?.sideways != true) { onEditLayout(true, "nes") }
+                        // Master System and SG-1000 games (20b): a 4:3 picture, buttons 1 and 2, no Select; Game Gear games
+                        // the Game Boy's picture shape with those buttons. No imported skins for them, so never "own".
+                        val sms = "For Master System and SG-1000 games"
+                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit Master System upright layout", sms) { onEditLayout(false, "sms") }
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit Master System sideways layout", sms) { onEditLayout(true, "sms") }
+                        val gg = "For Game Gear games"
+                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit Game Gear upright layout", gg) { onEditLayout(false, "gg") }
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit Game Gear sideways layout", gg, last = true) { onEditLayout(true, "gg") }
                         }
                     }
                     SettingsPage.SKIN -> {
-                        // The built-in skin is in use wherever a family has no imported one.
-                        SkinGrid(if (chosenGba != null && chosenGb != null && chosenNes != null) -1 else s.skin, importedSkins,
+                        // The built-in skin is always in use: Sega games have no imported ones (20b).
+                        SkinGrid(s.skin, importedSkins,
                             setOfNotNull(chosenGba?.number, chosenGb?.number, chosenNes?.number), onPick = { onChange(s.withBuiltIn(it)) },
                             onPickImported = { n, family -> onChange(s.withImported(family, n)) }, onImport = onImportSkin,
                             onRemove = onRemoveSkin)
                         Help("Import skins made for the Delta emulator (.deltaskin files) for NES, Game Boy, Game Boy Color or GBA. " +
                             "Each console keeps its own imported skin; a built-in skin is for every console. " +
+                            "Master System, Game Gear and SG-1000 games use the built-in skin. " +
                             "Press and hold an imported skin to remove it.")
                     }
                     SettingsPage.BACKUP -> {
@@ -428,8 +438,8 @@ private sealed interface Tile {
 
 /**
  * The Skin page (8b, 9): every built-in skin as a small phone in its colours, then the imported Delta skins (their
- * picture and their console's printed mark), then Import; the chosen ones — an imported skin per console family (17c),
- * the built-in one where a family has none — with an accent border. A tap picks it at once; pressing and holding an imported
+ * picture and their console's printed mark), then Import; the chosen ones — an imported skin per console family (17c)
+ * and the built-in one, which every other game uses — with an accent border. A tap picks it at once; pressing and holding an imported
  * skin asks to remove it. Rows of tiles (the page already scrolls): 3 across upright, more on a wide screen.
  */
 @Composable
@@ -469,7 +479,7 @@ private fun ImportedTile(skin: ImportedSkin, chosen: Boolean, onClick: () -> Uni
     val shape = MaterialTheme.shapes.medium
     Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer,
         border = chosenBorder(chosen),
-        modifier = modifier.clip(shape).combinedClickable(onClick = onClick, onLongClick = onHold)) {
+        modifier = modifier.clip(shape).semantics { selected = chosen }.combinedClickable(onClick = onClick, onLongClick = onHold)) {
         Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().aspectRatio(0.5f).clip(RoundedCornerShape(8.dp)).background(Color.Black),
                 contentAlignment = Alignment.Center) {
@@ -512,7 +522,7 @@ fun SkinErrorDialog(message: String, onOk: () -> Unit) {
 
 @Composable
 private fun SkinTile(skin: Skin, chosen: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
+    Surface(selected = chosen, onClick = onClick, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
         border = chosenBorder(chosen), modifier = modifier) {
         Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(Modifier.fillMaxWidth().aspectRatio(0.5f).clip(RoundedCornerShape(8.dp))) { drawSkinPhone(skin) }
@@ -605,7 +615,7 @@ private fun KeyTable(keys: KeyBindings, keysChanged: Int, onPickKey: (Int, Int) 
             Triple(b, KeyBindings.keyName(keys.key(b.bit, KeyBindings.KEYBOARD)), KeyBindings.keyName(keys.key(b.bit, KeyBindings.CONTROLLER)))
         }
     }
-    Help("Tap a key, then press the new one. A key already used moves here; its old button shows \"—\". The phone's touch buttons stay as they are.")
+    Help("Tap a key, then press the new one. A key already used moves here; its old button shows \"—\". The phone's touch buttons stay as they are. In Sega games, A is button 2 and B is button 1.")
     Group(Modifier.padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {
             for (h in listOf("GBA", "Keyboard", "Controller")) {
@@ -679,13 +689,13 @@ fun LookDialog(look: Int, strips: List<IntArray>, first: String?, onPick: (Int) 
 
 /**
  * Game settings (a game's sheet → Game settings). A GBA game: save type and clock, Auto showing what was detected.
- * A grey Game Boy game ([grey]): its colours.
+ * A grey Game Boy game: its colours. An NES or Master System game: its TV system.
  */
 @Composable
 fun GameSettingsDialog(name: String, game: GameSettings.Game, detected: Pair<Int, Boolean>?, onChange: (GameSettings.Game) -> Unit,
                        onDone: () -> Unit, console: Console = Console.GBA, lookStrips: List<IntArray> = emptyList(),
                        detectedTv: Int? = null) {
-    if (console == Console.NES) { // 19b: an NES game's one setting, its TV system
+    if (console == Console.NES || console == Console.SMS) { // 19b, 20b: an NES or Master System game's one setting, its TV system
         val tvs = listOf(GameSettings.AUTO, GameSettings.TV_NTSC, GameSettings.TV_PAL)
         AlertDialog(
             onDismissRequest = onDone,

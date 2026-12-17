@@ -70,10 +70,10 @@ class MainActivity : ComponentActivity() {
     private var skinError by mutableStateOf<String?>(null) // why an import failed
     private var editLayout by mutableStateOf<Boolean?>(null) // the layout editor: sideways, upright, or closed
     private var editPicture: Bitmap? = null // the paused game's picture behind the editor
-    private var editConsole = Console.GBA // whose layout the editor edits: GBA, Game Boy or NES games'
+    private var editConsole = Console.GBA // whose layout the editor edits (its console family's)
     private var orientationBeforeEditor = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     private var editGame by mutableStateOf<Triple<String, String, GameSettings.Game>?>(null) // name, id, its settings
-    private var editConsoleOf = Console.GBA // … of this console's game: a grey game's colours, an NES game's TV system
+    private var editConsoleOf = Console.GBA // … of this console's game: a grey game's colours, an NES or Master System game's TV system
     /** Each look's four background colours, in [Looks.CHOICES]' order (none for Automatic), for the lists. */
     private val lookStrips by lazy {
         Looks.CHOICES.map { l -> if (l == Looks.AUTO) IntArray(0) else IntArray(4) { Looks.argb(NativeBridge.lookColours(l)[it].toInt()) } }
@@ -892,7 +892,7 @@ class MainActivity : ComponentActivity() {
         NativeBridge.setBios(bios)
         val own = gameSettings.of(gameId)
         NativeBridge.setGameOverrides(own.saveType, own.clock, own.tv)
-        NativeBridge.setGameName(entry.name) // an NES game's TV system on Auto reads it (a "(Europe)" tag)
+        NativeBridge.setGameName(entry.name) // the TV system on Auto reads it (a "(Europe)" tag), and a Sega game's region
         NativeBridge.setLook(Looks.forGame(settings, own))
         val console = entry.console ?: Console.GBA
         val loadError = NativeBridge.loadGame(rom, File(saves, "$gameId.sav").path, console.native)
@@ -901,7 +901,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (own.detects) NativeBridge.cartSetup().let { gameSettings.remember(gameId, it[0], it[1]) }
-        if (own.tv == GameSettings.AUTO) gameSettings.rememberTv(gameId, NativeBridge.tvSystem()) // (NES games only)
+        if (own.tv == GameSettings.AUTO) gameSettings.rememberTv(gameId, NativeBridge.tvSystem()) // (NES and Master System games only)
         hardware = NativeBridge.cartHardware()
         manualLight = null
         val played = entry.copy(id = gameId, lastPlayed = System.currentTimeMillis(),

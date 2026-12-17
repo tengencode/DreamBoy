@@ -7,3 +7,8 @@ gb_geometrix | homebrew/geometrix.gbc | - | 200:A,240:-,400:START,440:-,600:LEFT
 gb_libbet    | homebrew/libbet.gb | - | 200:A,240:-,400:START,440:-,600:LEFT,700:RIGHT,800:UP,900:DOWN,1000:A,1040:-,1200:B,1240:-,1400:RIGHT,1600:DOWN,1800:- | 60 | 1800 | 9df987ef6cc7f11f | 48e94ef562de5e85
 nes_demo     | own_roms/nes_demo.nes | - | - | 60 | 1800 | f522019a3f89e845 | 89db0ed47ac69b1d
 nes_twin_dragons | homebrew/twin_dragons.nes | - | 200:START,210:-,400:RIGHT,600:RIGHT+A,620:RIGHT,900:RIGHT+A,920:RIGHT,1200:LEFT,1300:LEFT+A,1320:LEFT,1500:RIGHT,1700:RIGHT+A,1720:RIGHT | 60 | 1800 | b5bd42ebcf053e5e | 478952f6aaf30eb5
+sms_demo     | own_roms/sms_demo.sms | - | - | 60 | 1800 | 65a4b047052ef7b5 | 72cc74f9ce66f899
+sms_scorched_pal | homebrew/scorched_(Europe).sms | - | 200:B,210:-,300:DOWN,310:-,330:DOWN,340:-,360:DOWN,370:-,390:DOWN,400:-,420:DOWN,430:-,450:DOWN,460:-,480:DOWN,490:-,510:DOWN,520:-,540:DOWN,550:-,570:DOWN,580:-,600:DOWN,610:-,700:B,710:-,900:B,910:-,1000:A,1010:-,1200:LEFT,1300:B,1340:-,1500:RIGHT,1600:B,1640:-,1800:- | 60 | 1800 | e211e45762a94788 | 76148719c1bb1c9d
+gg_demo      | own_roms/gg_demo.gg | - | - | 60 | 1800 | 27b4f123da707625 | 0a1d3647c1cd8e0d
+gg_tunnel    | homebrew/tunnel.gg | - | 200:START,210:-,300:RIGHT,500:LEFT,700:START,710:-,800:RIGHT,1000:LEFT,1200:START,1210:-,1300:RIGHT,1500:LEFT,1700:START,1710:- | 60 | 1800 | 9292cfeaa462f9bb | a40810d7447cd4b5
+sg_cheril_perils | homebrew/cheril_perils_ntsc.sg | - | 200:B,240:-,400:B,440:-,600:LEFT,700:RIGHT,800:UP,900:DOWN,1000:B,1040:-,1200:A,1240:-,1400:RIGHT,1600:DOWN,1800:- | 60 | 1800 | 6a7e4f5f3ff8d510 | 8e08fb3937b0a9c1

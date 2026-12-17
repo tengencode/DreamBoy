@@ -1,8 +1,11 @@
 /*
  * gbaview: play a ROM in a window, with sound.
- *   gbaview <rom> [--bios <file>] [--tv auto|ntsc|pal] [--mute] [--autotest <frames> <out.png>]
- * The ROM: a Game Boy Advance, Game Boy, Game Boy Color or NES game. --tv picks an NES game's TV system (auto: from
- * the NES 2.0 header, else the file name's region tags, else NTSC; PAL runs at 50.0070 fps).
+ *   gbaview <rom> [--bios <file>] [--tv auto|ntsc|pal] [--region auto|japan|overseas] [--console sms|gg|sg] [--mute]
+ *           [--autotest <frames> <out.png>]
+ * The ROM: a Game Boy Advance, Game Boy, Game Boy Color, NES, Master System, Game Gear or SG-1000 game. --tv picks an
+ * NES or Master System game's TV system (auto: an NES 2.0 header, else the file name's region tags, else NTSC; PAL
+ * runs at 50.0070 fps on NES, 49.7015 on the Master System). --region picks a Master System or Game Gear game's
+ * console (auto: the file name's tags); --console runs a .sms / .gg / .sg game as that console's.
  * Keys: arrows = D-pad, Z = A, X = B, A = L, S = R, Enter = Start, Backspace = Select,
  *       F12 = screenshot (gbaview-<n>.png), Esc = quit.
  * Cartridge extras: I/J/K/L tilt, Q/E turn (gyro), [ and ] light -/+ (solar); the clock is set
@@ -29,6 +32,7 @@
 #include "machine.h"
 #include "nes.h"
 #include "png.h"
+#include "sms.h"
 
 #define SCALE 3
 #define AUDIO_BUFFERS 8
@@ -295,18 +299,21 @@ static void wait_until(double target) {
 }
 
 static int usage(void) {
-    fprintf(stderr, "usage: gbaview <rom> [--bios <file>] [--tv auto|ntsc|pal] [--mute]\n"
+    fprintf(stderr, "usage: gbaview <rom> [--bios <file>] [--tv auto|ntsc|pal] [--region auto|japan|overseas]\n"
+                    "               [--console sms|gg|sg] [--mute]\n"
                     "               [--autotest <frames> <out.png>]\n");
     return 3;
 }
 
 int main(int argc, char **argv) {
-    const char *rom_path = NULL, *bios_path = NULL, *auto_png = NULL, *tv = "auto";
+    const char *rom_path = NULL, *bios_path = NULL, *auto_png = NULL, *tv = "auto", *region = "auto", *console = NULL;
     long auto_frames = 0;
     bool mute = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--bios") && i + 1 < argc) bios_path = argv[++i];
         else if (!strcmp(argv[i], "--tv") && i + 1 < argc) tv = argv[++i];
+        else if (!strcmp(argv[i], "--region") && i + 1 < argc) region = argv[++i];
+        else if (!strcmp(argv[i], "--console") && i + 1 < argc) console = argv[++i];
         else if (!strcmp(argv[i], "--mute")) mute = true;
         else if (!strcmp(argv[i], "--autotest") && i + 2 < argc) {
             auto_frames = strtol(argv[++i], NULL, 0);
@@ -314,7 +321,10 @@ int main(int argc, char **argv) {
         } else if (argv[i][0] != '-' && !rom_path) rom_path = argv[i];
         else return usage();
     }
-    if (!rom_path || (strcmp(tv, "auto") && strcmp(tv, "ntsc") && strcmp(tv, "pal"))) return usage();
+    if (!rom_path || (strcmp(tv, "auto") && strcmp(tv, "ntsc") && strcmp(tv, "pal")) ||
+        (strcmp(region, "auto") && strcmp(region, "japan") && strcmp(region, "overseas")) ||
+        (console && strcmp(console, "sms") && strcmp(console, "gg") && strcmp(console, "sg")))
+        return usage();
 
     size_t rom_size;
     uint8_t *rom = read_file(rom_path, &rom_size);
@@ -322,19 +332,30 @@ int main(int argc, char **argv) {
         fprintf(stderr, "cannot read %s\n", rom_path);
         return 3;
     }
-    machine = machine_create(machine_detect(rom, rom_size, rom_path));
+    machine_kind_t kind = machine_detect(rom, rom_size, rom_path);
+    if (console && kind >= MACHINE_SMS && kind <= MACHINE_SG)
+        kind = !strcmp(console, "gg") ? MACHINE_GG : !strcmp(console, "sg") ? MACHINE_SG : MACHINE_SMS;
+    machine = machine_create(kind);
     if (!machine) {
-        fprintf(stderr, "%s: not a Game Boy, Game Boy Color, Game Boy Advance or NES ROM\n", rom_path);
+        fprintf(stderr, "%s: not a Game Boy, Game Boy Color, Game Boy Advance, NES, Master System, Game Gear or SG-1000 ROM\n",
+                rom_path);
         return 1;
     }
     gba = machine_gba(machine);
+    const char *file = rom_path; /* the name's region tags, not its folders' */
+    for (const char *c = rom_path; *c; c++)
+        if (*c == '/' || *c == '\\') file = c + 1;
     if (machine_nes(machine)) {
-        const char *file = rom_path; /* the name's region tags, not its folders' */
-        for (const char *c = rom_path; *c; c++)
-            if (*c == '/' || *c == '\\') file = c + 1;
         nes_set_timing(machine_nes(machine), !strcmp(tv, "pal")    ? NES_PAL
                                              : !strcmp(tv, "ntsc") ? NES_NTSC
                                                                    : nes_timing_auto(rom, rom_size, file));
+    }
+    if (machine_sms(machine)) {
+        sms_t *sms = machine_sms(machine);
+        sms_set_tv(sms, !strcmp(tv, "pal") ? SMS_PAL : !strcmp(tv, "ntsc") ? SMS_NTSC : sms_tv_auto(file));
+        sms_set_region(sms, !strcmp(region, "japan")      ? SMS_REGION_JAPAN
+                            : !strcmp(region, "overseas") ? SMS_REGION_OVERSEAS
+                                                          : sms_region_auto(file));
     }
     width = machine_width(machine);
     height = machine_height(machine);

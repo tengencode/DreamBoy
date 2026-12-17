@@ -10,9 +10,11 @@
  * --roms (default: the current folder); a ROM name starting with tonc/ or homebrew/ is read from tests/roms/, one
  * starting with own_roms/ from tests/, when --roms holds no such file. The save is only read, never written. The
  * clock of every cartridge is fixed (2026-01-01 12:00 UTC), so runs are identical. An NES game runs at the TV
- * system its NES 2.0 header or its file name's region tags name (else NTSC).
+ * system its NES 2.0 header or its file name's region tags name (else NTSC); a Master System, Game Gear or SG-1000
+ * game at the TV system and region its file name's tags name (else NTSC, overseas).
  * Per scene it prints the timed part's best frames per second of --runs runs (default 3), as × real time (the
- * console's own frame rate: 59.7275 for GBA and Game Boy, 60.0988 / 50.0070 for NES),
+ * console's own frame rate: 59.7275 for GBA and Game Boy, 60.0988 / 50.0070 for NES, 59.9227 / 49.7015 for the
+ * Master System family),
  * and the picture hash after the last frame + the hash of all the sound, with ok / DIFFERENT against the
  * list ("-" in the list: not checked). Every run of a scene must give the same hashes.
  * The warm-up is played once; every timed run starts from a save state of its end, in a new machine.
@@ -41,6 +43,7 @@
 #include "machine.h"
 #include "key_script.h"
 #include "nes.h"
+#include "sms.h"
 #include "png.h"
 #include "ra.h"
 #include "ra_fake.h"
@@ -274,11 +277,13 @@ static void profile_stop(void) {}
 /* A new machine with the scene's game, its save and the fixed clock; NULL (printed) when it does not load. */
 static machine_t *new_machine(const scene_t *sc, const uint8_t *rom, size_t rom_size, const uint8_t *save, size_t save_size) {
     machine_t *m = machine_create(machine_detect(rom, rom_size, sc->rom));
-    if (m && machine_nes(m)) {
-        const char *file = sc->rom; /* the name's region tags, not its folders' */
-        for (const char *c = sc->rom; *c; c++)
-            if (*c == '/' || *c == '\\') file = c + 1;
-        nes_set_timing(machine_nes(m), nes_timing_auto(rom, rom_size, file));
+    const char *file = sc->rom; /* the name's region tags, not its folders' */
+    for (const char *c = sc->rom; *c; c++)
+        if (*c == '/' || *c == '\\') file = c + 1;
+    if (m && machine_nes(m)) nes_set_timing(machine_nes(m), nes_timing_auto(rom, rom_size, file));
+    if (m && machine_sms(m)) {
+        sms_set_tv(machine_sms(m), sms_tv_auto(file));
+        sms_set_region(machine_sms(m), sms_region_auto(file));
     }
     if (!m || machine_load_rom(m, rom, rom_size) != MACHINE_OK) {
         fprintf(stderr, "%s: cannot load %s\n", sc->name, sc->rom);
@@ -368,12 +373,14 @@ static bool bench_ra_start(int n) {
     return true;
 }
 
-/* --ra on a Game Boy or NES scene: the core's own view (gb_ra_peek / nes_ra_peek), and zeros where that console has
- * nothing at a made-up GBA address — so every made-up achievement stays armed and costs what it costs on a GBA scene. */
+/* --ra on a Game Boy, NES, Master System, Game Gear or SG-1000 scene: the core's own view (gb_ra_peek / nes_ra_peek /
+ * sms_ra_peek), and zeros where that console has nothing at a made-up GBA address — so every made-up achievement stays
+ * armed and costs what it costs on a GBA scene. */
 static uint32_t bench_peek(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
     machine_t *m = ctx;
-    uint32_t got = machine_nes(m) ? nes_ra_peek(machine_nes(m), address, buffer, count)
-                                  : gb_ra_peek(machine_gb(m), address, buffer, count);
+    uint32_t got = machine_nes(m)   ? nes_ra_peek(machine_nes(m), address, buffer, count)
+                   : machine_sms(m) ? sms_ra_peek(machine_sms(m), address, buffer, count)
+                                    : gb_ra_peek(machine_gb(m), address, buffer, count);
     memset(buffer + got, 0, count - got);
     return count;
 }

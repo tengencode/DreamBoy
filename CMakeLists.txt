@@ -15,6 +15,7 @@ add_subdirectory(core_common) # the rewind ring both cores share
 add_subdirectory(core)
 add_subdirectory(core_gb) # the Game Boy / Game Boy Color core (milestone 17)
 add_subdirectory(core_nes) # the NES core (milestone 19)
+add_subdirectory(core_sms) # the Master System, Game Gear and SG-1000 core (milestone 20)
 add_subdirectory(machine) # one layer over both cores
 
 # The speed benchmark: on the PC with the other tools, for Android on its own (tools/dev.sh phone-bench).
@@ -36,6 +37,8 @@ if(NOT ANDROID)
         add_test(NAME public_scan_tools COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/test_public_scan.py)
         # core_nes/src/palette.c is what tools/gen_nes_palette.py writes, byte for byte.
         add_test(NAME nes_palette_table COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_nes_palette.py --check)
+        # core_sms/src/palette.c is what tools/gen_sms_palette.py writes, byte for byte.
+        add_test(NAME sms_palette_table COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_sms_palette.py --check)
     endif()
     add_subdirectory(tools/common)
     add_subdirectory(tools/testrunner)
@@ -89,6 +92,26 @@ if(NOT ANDROID)
              COMMAND testrunner ${PROJECT_SOURCE_DIR}/tests/own_roms/nes_demo.nes --frames 200
                      --cheat ${PROJECT_SOURCE_DIR}/tests/own_roms/nes_demo_cheat.txt
                      --expect-hash ee384115fc1a31bf --expect-audio-hash 93583e08da126ab9)
+
+    # Our own Master System demo (20a Task 12) on the European TV system through a save state half-way, on a Japanese
+    # console (its region block), and twice on one save file (the seconds counter in the cartridge RAM carries on).
+    # Its NTSC picture and sound, and the other own ROMs', are in expected_frames.json.
+    set(SMS_DEMO ${PROJECT_SOURCE_DIR}/tests/own_roms/sms_demo.sms)
+    add_test(NAME own_sms_demo_pal_state
+             COMMAND testrunner ${SMS_DEMO} --tv pal --state-at 100 --frames 200
+                     --expect-hash feafd7f6b4bb32c5 --expect-audio-hash 6596d71408f84a29)
+    add_test(NAME own_sms_demo_japan
+             COMMAND testrunner ${SMS_DEMO} --region japan --frames 200
+                     --expect-hash adefbd8fc25242c5 --expect-audio-hash 3a8c0073c54adc59)
+    add_test(NAME own_sms_demo_save
+             COMMAND ${CMAKE_COMMAND} -DTR=$<TARGET_FILE:testrunner> -DROM=${SMS_DEMO}
+                     -DSAVE=${CMAKE_CURRENT_BINARY_DIR}/own_sms_demo_save.sav -DFIRST=6f16fe3067e934b5
+                     -DSECOND=51a15b50311ab3b5 -P ${PROJECT_SOURCE_DIR}/tests/sms_save_twice.cmake)
+    # A raw cheat patches reads of the demo's seconds counter at $8000 (20a Task 13): the tone it picks stays, the
+    # counter's colour (written as the read value + 1) does not change at frame 200.
+    add_test(NAME own_sms_demo_cheat
+             COMMAND testrunner ${SMS_DEMO} --frames 200 --cheat ${PROJECT_SOURCE_DIR}/tests/own_roms/sms_demo_cheat.txt
+                     --expect-hash feafd7f6b4bb32c5 --expect-audio-hash d62aab1bc907ba21)
 
     # Approved frame fingerprints; each runs a ROM for N frames and compares the picture hash.
     set(FRAMES_FILE ${PROJECT_SOURCE_DIR}/tests/expected_frames.json)
@@ -205,6 +228,48 @@ if(NOT ANDROID)
             endif()
             add_test(NAME nes_${n_name} COMMAND testrunner "${NES_DIR}/${n_rom}" ${n_args})
             set_tests_properties(nes_${n_name} PROPERTIES SKIP_RETURN_CODE 77)
+        endforeach()
+    endif()
+
+    # Master System, Game Gear and SG-1000 test ROMs (tests/roms/sms/, fetched by tools/fetch_test_roms.py):
+    # tests/sms_tests.json lists each ROM and how it reports - "sramtext" (ZEXALL's text in the cartridge RAM;
+    # "expect") or "hash" (the picture after "frames"); "tv", "region", "console" and "keys" (a button script) are
+    # optional; "slow": true runs it only in the optimised build (tools/dev.sh test runs those from build/release,
+    # label "slow").
+    set(SMS_TESTS_FILE ${PROJECT_SOURCE_DIR}/tests/sms_tests.json)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SMS_TESTS_FILE})
+    file(READ ${SMS_TESTS_FILE} SMS_TESTS_JSON)
+    string(JSON sms_count LENGTH "${SMS_TESTS_JSON}" tests)
+    if(sms_count GREATER 0)
+        math(EXPR last_sms "${sms_count} - 1")
+        set(SMS_DIR ${PROJECT_SOURCE_DIR}/tests/roms/sms)
+        foreach(i RANGE ${last_sms})
+            string(JSON s_name GET "${SMS_TESTS_JSON}" tests ${i} name)
+            string(JSON s_rom GET "${SMS_TESTS_JSON}" tests ${i} rom)
+            string(JSON s_mode GET "${SMS_TESTS_JSON}" tests ${i} mode)
+            string(JSON s_frames ERROR_VARIABLE no_frames GET "${SMS_TESTS_JSON}" tests ${i} frames)
+            if(no_frames)
+                set(s_frames 600)
+            endif()
+            if(s_mode STREQUAL "sramtext")
+                string(JSON s_expect GET "${SMS_TESTS_JSON}" tests ${i} expect)
+                set(s_args --sms-sramtext ${s_expect} --frames ${s_frames})
+            else()
+                string(JSON s_hash GET "${SMS_TESTS_JSON}" tests ${i} hash)
+                set(s_args --frames ${s_frames} --expect-hash ${s_hash})
+            endif()
+            foreach(opt tv region console keys)
+                string(JSON s_opt ERROR_VARIABLE no_opt GET "${SMS_TESTS_JSON}" tests ${i} ${opt})
+                if(NOT no_opt)
+                    list(APPEND s_args --${opt} ${s_opt})
+                endif()
+            endforeach()
+            add_test(NAME sms_${s_name} COMMAND testrunner "${SMS_DIR}/${s_rom}" ${s_args})
+            set_tests_properties(sms_${s_name} PROPERTIES SKIP_RETURN_CODE 77)
+            string(JSON s_slow ERROR_VARIABLE no_slow GET "${SMS_TESTS_JSON}" tests ${i} slow)
+            if(NOT no_slow AND s_slow)
+                set_tests_properties(sms_${s_name} PROPERTIES LABELS slow TIMEOUT 3600)
+            endif()
         endforeach()
     endif()
 

@@ -21,6 +21,7 @@
 #include "resampler.h"
 #include "save_file.h"
 #include "save_timer.h"
+#include "sms.h"
 #include "turbo.h"
 
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "gbaemu", __VA_ARGS__)
@@ -37,7 +38,7 @@ struct emu {
     gba_t *g; /* the machine's Game Boy Advance core, for what only that console has; NULL for a Game Boy game */
     size_t pixels;    /* in a frame */
     int clock_frames; /* a Game Boy cartridge clock is told the time about once a second */
-    uint8_t *debug_save; /* emu_debug_saveram's copy of a Game Boy or NES game's save bytes */
+    uint8_t *debug_save; /* emu_debug_saveram's copy of a save file (all but a GBA game) */
     atomic_int look;  /* a grey game's colours as last asked for */
     int look_set;     /* … and as the machine has them (the emulation thread's) */
     triple_buffer_t tb;
@@ -249,10 +250,18 @@ static uint32_t nes_memory(void *ctx, uint32_t address, uint8_t *buffer, uint32_
     return nes_ra_peek(ctx, address, buffer, count);
 }
 
+static uint32_t sms_memory(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
+    return sms_ra_peek(ctx, address, buffer, count);
+}
+
 static ra_memory_t memory_of(emu_t *e) {
     if (machine_nes(e->m)) { /* an NES game: rcheevos' NES layout (19) */
         ra_memory_t nes = {.peek = nes_memory, .ctx = machine_nes(e->m)};
         return nes;
+    }
+    if (machine_sms(e->m)) { /* a Master System, Game Gear or SG-1000 game: each console's layout (20b) */
+        ra_memory_t sms = {.peek = sms_memory, .ctx = machine_sms(e->m)};
+        return sms;
     }
     if (!e->g) { /* a Game Boy game: its own layout (17c) */
         ra_memory_t gb = {.peek = gb_memory, .ctx = machine_gb(e->m)};
@@ -283,7 +292,7 @@ static void play_frame(emu_t *e, int speed) {
     int turbo_frames = atomic_load(&e->turbo_frames);
     if (turbo_frames != e->turbo.frames) turbo_init(&e->turbo, turbo_frames);
     uint16_t keys = turbo_apply(&e->turbo, key_latch_take(&e->keys)); /* per game frame, so also at fast-forward */
-    if (!e->g) keys &= 0xFF; /* a Game Boy and an NES have no L and R */
+    if (!e->g) keys &= 0xFF; /* only a GBA has L and R */
     atomic_fetch_or(&e->keys_seen, keys);
     machine_set_keys(e->m, keys);
     apply_sensors(e);
@@ -433,11 +442,8 @@ emu_t *emu_create(const uint8_t *rom, size_t size, const char *save_path, const 
     emu_t *e = calloc(1, sizeof *e);
     /* Which console: as the caller says, else by the ROM's header; a ROM with no header to go by is taken for a
      * Game Boy Advance one (as before there were two consoles). */
-    machine_kind_t kind = o.console == EMU_CONSOLE_GB    ? MACHINE_GB
-                          : o.console == EMU_CONSOLE_GBC ? MACHINE_GBC
-                          : o.console == EMU_CONSOLE_GBA ? MACHINE_GBA
-                          : o.console == EMU_CONSOLE_NES ? MACHINE_NES
-                                                         : machine_detect(rom, size, NULL);
+    machine_kind_t kind = o.console >= EMU_CONSOLE_GBA && o.console <= EMU_CONSOLE_SG ? (machine_kind_t)(o.console + 1)
+                                                                                     : machine_detect(rom, size, NULL);
     if (kind == MACHINE_NONE) kind = MACHINE_GBA;
     if (!e || !(e->m = machine_create(kind))) {
         free(e);
@@ -449,6 +455,10 @@ emu_t *emu_create(const uint8_t *rom, size_t size, const char *save_path, const 
     if (*err == GBA_OK) {
         if (machine_nes(e->m)) /* the TV system, before the load (spec §5.6) */
             nes_set_timing(machine_nes(e->m), o.tv == EMU_AUTO ? nes_timing_auto(rom, size, o.name) : (nes_timing_t)o.tv);
+        if (machine_sms(e->m)) { /* the TV system and the region, before the load (spec §5.6) */
+            sms_set_tv(machine_sms(e->m), o.tv == EMU_AUTO ? sms_tv_auto(o.name) : (sms_tv_t)o.tv);
+            sms_set_region(machine_sms(e->m), sms_region_auto(o.name));
+        }
         int load = machine_load_rom(e->m, rom, size);
         *err = load == MACHINE_OK            ? GBA_OK
                : load == MACHINE_ERR_UNSUPPORTED ? EMU_ERR_UNSUPPORTED
@@ -631,7 +641,8 @@ void emu_frame_size(const emu_t *e, int *width, int *height) {
 
 int emu_tv(const emu_t *e) {
     struct nes *n = machine_nes(e->m);
-    return n ? (int)nes_timing(n) : -1;
+    if (n) return (int)nes_timing(n);
+    return machine_kind(e->m) == MACHINE_SMS ? (int)sms_tv(machine_sms(e->m)) : -1;
 }
 
 double emu_fps(const emu_t *e) {
@@ -726,7 +737,7 @@ size_t emu_debug_saveram(emu_t *e, const uint8_t **data) {
         *data = gba_saveram(e->g);
         return gba_saveram_size(e->g);
     }
-    size_t size = machine_save_size(e->m); /* a Game Boy or NES game: its save file's bytes */
+    size_t size = machine_save_size(e->m); /* any other game: its save file's bytes */
     free(e->debug_save);
     e->debug_save = size ? malloc(size) : NULL;
     *data = e->debug_save;

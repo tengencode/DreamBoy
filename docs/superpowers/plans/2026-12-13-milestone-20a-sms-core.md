@@ -244,9 +244,9 @@ Task 5).
 the timing table row `{ cpu_hz, lines, cycles_per_line = 228 }`. Test helper `uint8_t *smstu_rom(size_t kib, size_t
 *size)` (a zeroed ROM, the byte at offset $2000 of every 16 KiB bank = its bank number; caller frees).
 
-- [ ] **Step 0:** `git checkout main && git pull --ff-only` (nothing to pull is fine) and
+- [x] **Step 0:** `git checkout main && git pull --ff-only` (nothing to pull is fine) and
   `git checkout -b milestone-20`.
-- [ ] **Step 1: Failing tests** (`test_sms_load.c`)
+- [x] **Step 1: Failing tests** (`test_sms_load.c`)
   - `sms_load_sizes` (Review Focus 1): size 0, 1, 8 KiB − 1 and 4 MiB + 1 → `SMS_ERR_ROM`; 8 KiB, 32 KiB, 40 KiB,
     48 KiB, 4 MiB → `SMS_OK` for each console; a NULL ROM → `SMS_ERR_ROM`; on an error a loaded machine is unchanged
     (its next frame's hash equals an untouched twin's — from Task 6 on; here its CRC).
@@ -257,7 +257,7 @@ the timing table row `{ cpu_hz, lines, cycles_per_line = 228 }`. Test helper `ui
     included (decided here: spec §5.5's builder's call — the whole file, as the game id and the patches use).
   - `sms_create_consoles`: each console reports itself; `sms_width` / `height` 256 × 192 (SMS, SG), 160 × 144 (GG);
     `sms_create(3)` → NULL.
-- [ ] **Step 2: Failing tests** (`test_sms_names.c`)
+- [x] **Step 2: Failing tests** (`test_sms_names.c`)
   - `sms_tv_from_name` (Review Focus 5) — the pinned list, case-insensitive, only inside `(…)` or `[…]`, groups split
     on commas: PAL for `(Europe)`, `(E)`, `(PAL)`, `(Australia)`, `(A)`, `(Germany)`, `(G)`, `(France)`, `(F)`,
     `(Spain)`, `(S)`, `(Italy)`, `(I)`, `(Sweden)`, `(Sw)`, `(Netherlands)`, `(Scandinavia)`, `(UK)`, `(Europe,
@@ -269,11 +269,11 @@ the timing table row `{ cpu_hz, lines, cycles_per_line = 228 }`. Test helper `ui
     any other region is an overseas release).
   - `sms_fps_values`: NTSC `sms_fps` within 0.0001 of 3579545 / 59736 (59.9227); PAL of 3546893 / 71364 (49.7015);
     a Game Gear or SG-1000 machine with `sms_set_tv(PAL)` → `sms_tv` NTSC, fps 59.9227.
-- [ ] **Step 3:** `bash tools/dev.sh unit sms_` → fails to build (no `sms.h`).
-- [ ] **Step 4: Implement.** Power-on memory all zero (decided here; stable tests). The timing table in
+- [x] **Step 3:** `bash tools/dev.sh unit sms_` → fails to build (no `sms.h`).
+- [x] **Step 4: Implement.** Power-on memory all zero (decided here; stable tests). The timing table in
   `sms_internal.h` has both rows from now on.
-- [ ] **Step 5:** `bash tools/dev.sh unit sms_` → pass; `bash tools/dev.sh unit` → the old tests still pass.
-- [ ] **Step 6:** Commit `sms: the core's skeleton, loading a cartridge, the TV system and the region`.
+- [x] **Step 5:** `bash tools/dev.sh unit sms_` → pass; `bash tools/dev.sh unit` → the old tests still pass.
+- [x] **Step 6:** Commit `sms: the core's skeleton, loading a cartridge, the TV system and the region`.
 
 ### Task 2: The Z80 — the main, CB and ED tables, interrupts
 
@@ -293,7 +293,7 @@ cycle it happens at within the instruction, for Task 6's catch-up: `IN A,(n)` / 
 Documented" timing tables). Test helper `sms_t *smstu_boot(sms_console_t c, const uint8_t *code, size_t n)` (a 32 KiB
 ROM: `JP $0100` at $0000, `EI; RETI` at $0038, `RETN` at $0066, `code` at $0100, powered on).
 
-- [ ] **Step 1: Failing tests** — each runs code with `smstu_boot` + `sms_debug_step`, checking registers and
+- [x] **Step 1: Failing tests** — each runs code with `smstu_boot` + `sms_debug_step`, checking registers and
   `sms_debug_cycles`:
   - `sms_z80_power_on`: after power-on PC = $0000, SP = $DFF0, IM 1, IFF1 = IFF2 = 0 and every other register as SMS
     Power!'s page on the state the BIOS leaves lists them (pin the page's values in the test, naming the page; a
@@ -326,11 +326,11 @@ ROM: `JP $0100` at $0000, `EI; RETI` at $0038, `RETN` at $0066, `code` at $0100,
     by 59,736 ± 0 each (`HALT` cycles divide the frame); an `EI; JR -3` loop with no interrupt source → the same.
   - `sms_z80_ei_chain` (Review Focus 4): 4,000 `EI`s then `NOP` with an interrupt pending (the test holds /INT low
     with the internal `sms_z80_irq(s, 1)`) → no entry until after the `NOP`; `sms_run_frame` returns once a frame meanwhile.
-- [ ] **Step 2:** run → fail.
-- [ ] **Step 3: Implement** a `switch` interpreter (ponytail: no table generator) with one helper per operand
+- [x] **Step 2:** run → fail.
+- [x] **Step 3: Implement** a `switch` interpreter (ponytail: no table generator) with one helper per operand
   pattern; the flags from small lookup tables built at create (S Z P X Y of a byte); `WZ` kept as the paper says.
-- [ ] **Step 4:** `bash tools/dev.sh unit sms_` → pass.
-- [ ] **Step 5:** Commit `sms: the Z80 — the main, CB and ED tables, interrupts`.
+- [x] **Step 4:** `bash tools/dev.sh unit sms_` → pass.
+- [x] **Step 5:** Commit `sms: the Z80 — the main, CB and ED tables, interrupts`.
 
 ### Task 3: The Z80 — the IX / IY tables and the undocumented rest
 
@@ -342,13 +342,13 @@ T-states; a chain of prefixes: only the last counts, each +4 T-states, interrupt
 `FDCB` (the result also copied into the register the low 3 bits name, unless 6), `SLL` (CB 30–37: shift left, bit 0
 set), `OUT (C),0` (ED 71), `IN (C)` (ED 70: flags only).
 
-- [ ] **Step 1: Failing tests:** `sms_z80_ix_iy` (every `DD` / `FD` form against the HL form's result, with a
+- [x] **Step 1: Failing tests:** `sms_z80_ix_iy` (every `DD` / `FD` form against the HL form's result, with a
   displacement −128, −1, 0, +127 and an index at $FFFF wrapping), `sms_z80_ixh_ixl` (the undocumented halves, `LD
   IXH,IYL` is not one — `DD` then `FD` = the `FD` form), `sms_z80_ddcb` (every `DDCB d op`, the register copy,
   `BIT n,(IX+d)` X / Y from the address's high byte, 23 / 20 T-states), `sms_z80_sll`, `sms_z80_prefix_chains`
   (`DD DD FD 21 34 12` loads IY; R +3; no interrupt between the prefixes), `sms_z80_ed_io_undocumented`.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `sms: the Z80 — the IX / IY tables and the undocumented opcodes`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `sms: the Z80 — the IX / IY tables and the undocumented opcodes`.
 
 ### Task 4: Memory, the ports, the cartridge types, the controllers and the region
 
@@ -392,7 +392,7 @@ port control" pages and the Game Gear's "GG ports" notes); `sms_set_keys`; the s
   Power!'s "Region detection" page says a Japanese console reads them (pin the page's values in the test). Game Gear
   — port $00 bit 6. **No FM unit:** port $F2 behaves as any other even port in $C0–$FF (it reads `$DC`).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `sms_sega_mapper_banks` (each slot, the fixed first 1 KiB of slot 0, the RAM halves at $8000, RAM written through
     the mapper registers' mirror at $DFFC–$DFFF reads back), `sms_mapper_banks_wrap` (Review Focus 2: every register
     0x00 / 0xFF on a 32 KiB, a 40 KiB and a 64 KiB ROM; read all of $0000–$FFFF — no sanitizer error),
@@ -406,8 +406,8 @@ port control" pages and the Game Gear's "GG ports" notes); `sms_set_keys`; the s
     (`sms_set_keys` → `$DC` bits; Select does nothing), `sms_pause_nmi_edge` (Review Focus 4: held 600 frames → one NMI;
     released and pressed → a second), `gg_start_port`, `sms_region_answers` (overseas / Japan, Master System and Game
     Gear), `sms_no_fm_unit` (writes 0–7 to $F2, each read returns `$DC`'s value).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `sms: memory, ports, the cartridge types, controllers and the region`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `sms: memory, ports, the cartridge types, controllers and the region`.
 
 ### Task 5: The machine layer, the test runner, ZEXDOC and ZEXALL
 
@@ -434,7 +434,7 @@ complete","frames":2000000,"slow":true}, {"name":"…","rom":"…","mode":"hash"
 `build_release && ctest --test-dir build/release -L slow "$@"` (the Debug + sanitizer build is about 10× too slow for
 the exercisers' several billion T-states). Say this in `dev.sh`'s help.
 
-- [ ] **Step 1: Failing unit tests** (`test_machine.c`): `machine_detect_sms_family` (Review Focus 1: `.sms` / `.gg` /
+- [x] **Step 1: Failing unit tests** (`test_machine.c`): `machine_detect_sms_family` (Review Focus 1: `.sms` / `.gg` /
   `.sg` in any case; an `NES\x1A` file named `x.sms` → NES; a real-shaped Game Boy file (logo + checksum) named
   `x.gg` → Game Boy; a `.sms` file that passes the Game Boy size + checksum test but has no logo → SMS; a nameless
   file with `TMR SEGA` at $7FF0 and region nibble 4 → SMS, 6 → GG, 1 → NONE; at $3FF0 and $1FF0 likewise; a nameless
@@ -443,19 +443,19 @@ the exercisers' several billion T-states). Say this in `dev.sh`'s help.
   59.9227 (± 0.0001); `machine_sms_no_extras`; `machine_kind_numbers_unchanged` gains `MACHINE_SMS == 5`,
   `MACHINE_GG == 6`, `MACHINE_SG == 7`; `machine_state_kind_mismatch` gains a Master System state into a Game Gear
   machine (refused).
-- [ ] **Step 2–3:** fail; implement (`struct machine` gets a fourth pointer).
-- [ ] **Step 4: Port the tools.** `bash tools/dev.sh test` → every existing CTest test passes unchanged.
+- [x] **Step 2–3:** fail; implement (`struct machine` gets a fourth pointer).
+- [x] **Step 4: Port the tools.** `bash tools/dev.sh test` → every existing CTest test passes unchanged.
   `bash tools/dev.sh apk` → the app still builds (it links `machine`).
-- [ ] **Step 5: Fetch.** Add to `tools/fetch_test_roms.py` (`fetch_sms()`, into `tests/roms/sms/`): the ZEXALL-SMS
+- [x] **Step 5: Fetch.** Add to `tools/fetch_test_roms.py` (`fetch_sms()`, into `tests/roms/sms/`): the ZEXALL-SMS
   zip (its `.sms` files into `zexall/`), the VDP test zip (its `.sms` into `vdptest/`), `SMSTestSuite.sms` — the URLs
   and sizes in the table above, each pinned by SHA-256 after two matching downloads. Update the module's docstring. Run
   it.
-- [ ] **Step 6:** `zexdoc` and `zexall` in `sms_tests.json` (check the zip's file names). They need the VDP only to
+- [x] **Step 6:** `zexdoc` and `zexall` in `sms_tests.json` (check the zip's file names). They need the VDP only to
   the point of not hanging (their text also goes to cartridge RAM); if they wait on a frame interrupt that Task 6
   brings, mark them in PROGRESS.md and finish this step after Task 6. `ctest --test-dir build/release -R sms_zex` →
   every group `OK` in both. Every failing group is a CPU bug: fix it test-first with superpowers:systematic-debugging.
   Record the frames each took in `sms_tests.json`'s `frames` (rounded up by 25 %) and the run times in PROGRESS.md.
-- [ ] **Step 7:** Commit `machine: the Master System, Game Gear and SG-1000 join the machine layer; ZEXALL passes`.
+- [x] **Step 7:** Commit `machine: the Master System, Game Gear and SG-1000 join the machine layer; ZEXALL passes`.
 
 ### Task 6: The picture chip — registers, counters and interrupts
 
@@ -497,11 +497,11 @@ All numbers from Charles MacDonald's VDP notes (SMS Power!'s "Sega Master System
 - **The SG-1000 (TMS9918)** has the same ports with the TMS rules: status bit 7 frame flag, bit 6 the fifth-sprite
   flag with bits 0–4 its number, bit 5 collision; no line counter; no H counter; registers 0–7 only.
 
-- [ ] **Step 1: Failing register tests:** `sms_vdp_control_latch` (each code; reading status between the bytes resets
+- [x] **Step 1: Failing register tests:** `sms_vdp_control_latch` (each code; reading status between the bytes resets
   it), `sms_vdp_read_buffer`, `sms_vdp_vram_wrap`, `sms_vdp_cram_sms` (6-bit; the address wraps at 32),
   `gg_vdp_cram_latch` (an odd write alone with no even before writes the latch's old byte; 12-bit values read back
   from `sms_debug_cram`), `sms_vdp_status_clears`, `sms_vdp_register_write`, `sg_vdp_status_bits`.
-- [ ] **Step 2: Failing timing tests:** `sms_vdp_frame_lines` (NTSC 262 × 228, PAL 313 × 228, `sms_debug_vdp_pos`
+- [x] **Step 2: Failing timing tests:** `sms_vdp_frame_lines` (NTSC 262 × 228, PAL 313 × 228, `sms_debug_vdp_pos`
   after `sms_run_frame` = line 192 ± 1 instruction), `sms_vdp_vcounter_jumps` (every mode above, NTSC and PAL: the
   sequence read with `IN A,($7E)` at a known cycle of each line), `sms_vdp_hcounter_latch`, `sms_vdp_line_irq` (register
   10 = 0 → every line; 31 → lines 31, 63, …; reloaded in the blank area; changing register 10 mid-frame takes effect at
@@ -511,9 +511,9 @@ All numbers from Charles MacDonald's VDP notes (SMS Power!'s "Sega Master System
   every `sms_run_frame` returns, one frame each, 59,736 cycles ± 1 instruction), `sms_vdp_port_access_synced` (a
   status read whose I/O cycle falls one CPU cycle before the frame flag's cycle sees it clear, one at that cycle sees
   it set: the catch-up is exact).
-- [ ] **Step 3–4:** fail; implement; pass.
-- [ ] **Step 5:** if Task 5 Step 6 waited for this task, finish it now (both exercisers pass).
-- [ ] **Step 6:** Commit `sms: the picture chip's registers, counters and interrupts`.
+- [x] **Step 3–4:** fail; implement; pass.
+- [x] **Step 5:** if Task 5 Step 6 waited for this task, finish it now (both exercisers pass).
+- [x] **Step 6:** Commit `sms: the picture chip's registers, counters and interrupts`.
 
 ### Task 7: The picture — mode 4 backgrounds, the palettes, the Game Gear window
 
@@ -525,7 +525,7 @@ into VRAM, `smstu_name(s, col, row, uint16_t entry)`).
 lines, from the registers and memory at that moment); `sms_framebuffer`. Colours: Master System `bgr555(r, g, b)` from
 2-bit channels as 0, 10, 21, 31; Game Gear 4-bit channels `x * 31 / 15` rounded to nearest.
 
-- [ ] **Step 1: Failing drawing tests** (pixel-exact scenes): a 32×28 name table of 2-byte entries (pattern 9 bits,
+- [x] **Step 1: Failing drawing tests** (pixel-exact scenes): a 32×28 name table of 2-byte entries (pattern 9 bits,
   H / V flip, palette select, priority) at register 2's address (bits 1–3); X scroll (register 8: the picture moves
   right as the value grows; the column shift and the fine pixel shift) and Y scroll (mod 224 rows in the 192-line mode); the top-2-rows
   X-scroll lock (rows 0–1 unscrolled), the right-8-columns Y-scroll lock; the left column blank (register 0 bit 5:
@@ -533,10 +533,10 @@ lines, from the registers and memory at that moment); `sms_framebuffer`. Colours
   written between `sms_debug_step`s at a known line shows from the next line (the split-screen case); the 224-line mode
   draws 224 lines and the shown picture is lines 16–207; `gg_window` (the 160×144 picture is x 48–207, y 24–167;
   12-bit colours); per-tile priority recorded for Task 8.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** run `SMSTestSuite.sms` (release build, `--screenshot` after 300 frames) and look at its first
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** run `SMSTestSuite.sms` (release build, `--screenshot` after 300 frames) and look at its first
   screen (Claude's eye check: text readable, colours plausible); no hash yet (sprites come next).
-- [ ] **Step 6:** Commit `sms: mode 4 backgrounds, the palettes and the Game Gear window`.
+- [x] **Step 6:** Commit `sms: mode 4 backgrounds, the palettes and the Game Gear window`.
 
 ### Task 8: The picture — mode 4 sprites; FluBBa's VDP test and the SMS Test Suite
 
@@ -545,21 +545,21 @@ lines, from the registers and memory at that moment); `sms_framebuffer`. Colours
 **Interfaces — produces:** mode 4 sprites in `sms_vdp_draw_line`; the overflow and collision flags (set at the line
 their sprites are drawn, as the notes say).
 
-- [ ] **Step 1: Failing tests:** 64 sprites (Y at the table's start, X / pattern pairs at +128), Y = $D0 ends the list
+- [x] **Step 1: Failing tests:** 64 sprites (Y at the table's start, X / pattern pairs at +128), Y = $D0 ends the list
   in the 192-line mode only; a sprite on line Y + 1 … Y + 8 (16 for 8×16, where bit 0 of the pattern is ignored);
   register 6 bit 2 picks the pattern half; the first 8 per line drawn, the 9th sets overflow (status bit 6) and is not
   drawn; collision (bit 5) when two opaque sprite pixels meet; register 0 bit 3 shifts every sprite 8 pixels left;
   zoom (register 1 bit 0) doubles every sprite both ways (the 315-5246 does all of them); sprites under the left blank
   column hidden; background priority tiles cover sprites only where the tile's pixel is not colour 0; a sprite at
   Y = $D0 in the 224-line mode is drawn; the Game Gear's sprites clipped to its window like the background.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests (time-boxed:** stop after two debugging rounds bring nothing; record each result in
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests (time-boxed:** stop after two debugging rounds bring nothing; record each result in
   PROGRESS.md). FluBBa's VDP test: its readme says what each screen checks — run each part (`--keys` to step through
   its menu), screenshot, read the results by eye, fix what is fixable, lock each screen's hash in `sms_tests.json`
   (mode `hash`). The SMS Test Suite as Master System and as Game Gear (`"console": "gg"`): its video screens (by eye:
   the drop-shadow / striped-sprite / grid screens right), locked the same way. Record in PROGRESS.md a table of each
   screen: right / wrong and why.
-- [ ] **Step 6:** Commit `sms: mode 4 sprites; the VDP test and the SMS Test Suite`.
+- [x] **Step 6:** Commit `sms: mode 4 sprites; the VDP test and the SMS Test Suite`.
 
 ### Task 9: The legacy TMS9918 modes and their palettes
 
@@ -570,26 +570,26 @@ their sprites are drawn, as the notes say).
 **Interfaces — produces:** `extern const uint16_t sms_tms_palette[16]` (the SG-1000's TMS9918 colours, BGR555) and
 `extern const uint16_t sms_legacy_palette[16]` (the colours a Master System shows legacy modes in).
 
-- [ ] **Step 1: Failing drawing tests:** Graphics I (32×24 names, the 32-entry colour table by groups of 8 patterns),
+- [x] **Step 1: Failing drawing tests:** Graphics I (32×24 names, the 32-entry colour table by groups of 8 patterns),
   Graphics II (the pattern and colour tables split in three by screen thirds, with register 3 / 4's masks), Text
   (40×24 of 6-pixel cells, colours from register 7, an 8-pixel border each side), Multicolor (4×4 blocks); 32 sprites
   (Y = $D0 ends the list), 8×8 / 16×16 by register 1 bit 1, magnified by bit 0; 4 per line, the fifth sets status bit 6
   and its number in bits 0–4; the early-clock bit (shift 32 left); collision; colour 0 transparent, the backdrop from
   register 7. The same scenes on a Master System use `sms_legacy_palette`.
-- [ ] **Step 2: Failing palette tests:** `sms_palette_fixed_points` — TMS colour 0 and 1 black (`0x0000`), 15 white
+- [x] **Step 2: Failing palette tests:** `sms_palette_fixed_points` — TMS colour 0 and 1 black (`0x0000`), 15 white
   (`0x7FFF`) within 1 step; 2 (medium green) G > R and G > B; 4 (dark blue) B > R and B > G; 6 (dark red) R > G and
   R > B; 14 grey with R = G = B ± 1; every entry ≤ 0x7FFF; `sms_legacy_palette` entries are each one of the 64 mode-4
   colours. `sms_palette_table` (CTest): the script regenerates `palette.c` byte for byte.
-- [ ] **Step 3:** `tools/gen_sms_palette.py` — the TMS9918 colours from Texas Instruments' TMS9918A / TMS9928A /
+- [x] **Step 3:** `tools/gen_sms_palette.py` — the TMS9918 colours from Texas Instruments' TMS9918A / TMS9928A /
   TMS9929A data manual (its table of each colour's luminance Y and colour-difference R−Y and B−Y voltages): normalised
   so colour 1 (black) is 0 and colour 15 (white) is 1, then R = Y + (R−Y), B = Y + (B−Y), G = (Y − 0.299 R − 0.114 B)
   / 0.587, clipped, rounded to 5 bits; the Master System's legacy colours from SMS Power!'s VDP page (the fixed 6-bit
   colour each of the 16 TMS colours maps to), through the mode-4 conversion. Each constant carries a comment naming its
   source. Writes `core_sms/src/palette.c`; `--check` exits 1 when the file differs.
-- [ ] **Step 4–5:** fail; implement; pass. Then run the two SG-1000 homebrew games (fetched in Task 15 — fetch them now
+- [x] **Step 4–5:** fail; implement; pass. Then run the two SG-1000 homebrew games (fetched in Task 15 — fetch them now
   if not yet: add their two `HOMEBREW` entries in this task) for 600 frames with a Start press and look at the
   screenshots (Claude's eye check: title screen readable, colours in the TMS hue order).
-- [ ] **Step 6:** Commit `sms: the TMS9918 modes and our own legacy palettes`.
+- [x] **Step 6:** Commit `sms: the TMS9918 modes and our own legacy palettes`.
 
 ### Task 10: Sound — the SN76489 and the Game Gear's stereo
 
@@ -615,16 +615,16 @@ From SMS Power!'s "SN76489" page:
 - The output box-averaged to 32,768 Hz (an error accumulator adding 32,768 per PSG clock; a sample due when it
   reaches the PSG clock).
 
-- [ ] **Step 1: Failing tests:** `sms_psg_latch_data`, `sms_psg_tone_period` (period N → a square of N × 32 CPU
+- [x] **Step 1: Failing tests:** `sms_psg_latch_data`, `sms_psg_tone_period` (period N → a square of N × 32 CPU
   cycles a cycle), `sms_psg_period_zero` (Sega vs TI), `sms_psg_noise_lfsr` (the first 32 output bits of each chip's
   white and periodic noise against sequences worked out by hand from the taps), `sms_psg_noise_tone2_rate`,
   `sms_psg_volume_table` (each step 2 dB ± 0.05), `gg_stereo_register` (channel 0 right only → left = 0),
   `sms_audio_samples_per_frame` (600 NTSC frames → 600 × 32768 / 59.9227 ± 2 samples; PAL 600 × 32768 / 49.7015 ± 2),
   `sms_audio_mono_equal_sides`, silence = 0.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** the SMS Test Suite's sound screens (by ear is impossible: `--wav`, then `python tools/wav_probe.py`
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** the SMS Test Suite's sound screens (by ear is impossible: `--wav`, then `python tools/wav_probe.py`
   on the file — the tone test's pitch as its screen names it, the volume test's levels stepping); record.
-- [ ] **Step 6:** Commit `sms: the SN76489 sound chip and the Game Gear's stereo`.
+- [x] **Step 6:** Commit `sms: the SN76489 sound chip and the Game Gear's stereo`.
 
 ### Task 11: The other TV system and the other modes, end to end
 
@@ -633,15 +633,15 @@ From SMS Power!'s "SN76489" page:
 **Interfaces — produces:** nothing new in the API: a PAL machine from `sms_set_tv(s, SMS_PAL)` before the load; the
 224- and 240-line modes through the whole frame (Task 6 has their counters, Task 7 their drawing).
 
-- [ ] **Step 1: Failing tests:** `sms_pal_frame_cycles` (60 frames × 71,364 cycles ± 1 instruction; 313 lines),
+- [x] **Step 1: Failing tests:** `sms_pal_frame_cycles` (60 frames × 71,364 cycles ± 1 instruction; 313 lines),
   `sms_pal_frame_irq_line` (the same line 193 / 225 / 241 rule), `sms_pal_240_mode` (240 lines drawn, the shown
   picture lines 24–215 — decided here, the middle 192 as for 224), `sms_ntsc_unchanged` (a scene's frame and audio
   hashes equal those recorded before this task), `sms_mode_switch_mid_frame` (192 → 224 at line 100: the counters and
   the next frame follow, no out-of-bounds line under the sanitizer).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests (`"tv": "pal"`):** the SMS Test Suite's system screen under PAL (it reports the TV system it
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests (`"tv": "pal"`):** the SMS Test Suite's system screen under PAL (it reports the TV system it
   detects: by eye, then hash); the VDP test's counter screens under PAL if it has any (record).
-- [ ] **Step 6:** Commit `sms: European (PAL) timing and the taller modes, end to end`.
+- [x] **Step 6:** Commit `sms: European (PAL) timing and the taller modes, end to end`.
 
 ### Task 12: The save file, save states and rewind; our own test ROMs
 
@@ -658,7 +658,7 @@ State format: magic `"SMSS"`, format version 1, the console, ROM CRC-32, the TV 
 tagged versioned chunks as `core_nes/src/state.c` does (one per component struct; the system RAM, VRAM, CRAM and the
 cartridge RAM as their own chunks sized from the machine; never the ROM; never cheats).
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `sms_state_round_trip` (save → load into a new machine → save: identical bytes; then 30 frames each: identical
     frame and audio hashes) for a Sega-mapper, a Codemasters and a Korean program, Master System NTSC and PAL, Game
     Gear and SG-1000;
@@ -671,8 +671,8 @@ cartridge RAM as their own chunks sized from the machine; never the ROM; never c
   - `sms_rewind_steps_back` (as `test_nes_state.c` does);
   - `sms_save_survives_reset` (the cartridge RAM is the save: `sms_reset` keeps it, `sms_load_rom` of another ROM
     clears it).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: Our own ROMs.** `tools/build_sms_test_roms.py` (Z80 machine code with labels — a small `Code` class as
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: Our own ROMs.** `tools/build_sms_test_roms.py` (Z80 machine code with labels — a small `Code` class as
   `build_nes_test_roms.py` has: `op`, `abs` for 16-bit addresses, `rel` for `JR` / `DJNZ`; no assembler). Each ROM
   ends with a `TMR SEGA` header (region nibble 4, or 7 for the Game Gear one).
   - `sms_demo.sms` — 64 KiB, Sega mapper: mode 4; a still bar on the top 32 lines and a background below that
@@ -689,7 +689,7 @@ cartridge RAM as their own chunks sized from the machine; never the ROM; never c
   `tools/wav_probe.py` (the tone's pitch from its period; for `gg_demo` the left / right energy per second), lock them
   in `expected_frames.json` (picture and audio) and the three CTests above. `bash tools/dev.sh test` → the new
   `frame_` / `state_` / `rewind_own_*` pass; every old one unchanged.
-- [ ] **Step 6:** Commit `sms: save states, rewind and the save file; our own test ROMs`.
+- [x] **Step 6:** Commit `sms: save states, rewind and the save file; our own test ROMs`.
 
 ### Task 13: Cheats and the RetroAchievements memory view
 
@@ -718,50 +718,50 @@ for the three consoles use them (read while planning: `Sega - Master System - Ma
   RAM at $2000, 0x4000–0x5FFF RAM at $8000 — each only when the machine has that RAM; it stops at the first address not
   served.
 
-- [ ] **Step 1: Failing tests:** `sms_par_decode`, `sms_par_writes_ram`, `gg_genie_decode` (6- and 9-character codes
+- [x] **Step 1: Failing tests:** `sms_par_decode`, `sms_par_writes_ram`, `gg_genie_decode` (6- and 9-character codes
   against values worked out by hand from the rule above — made-up codes, no game's), `gg_genie_patches_reads`
   (the compare form only while the ROM byte equals it; through a mapper bank switch), `sms_raw_codes`,
   `sms_cheat_check_lines` (bad line numbers, blank lines counted, auto picks per code), `sms_cheats_too_many`,
   `sms_cheats_not_in_state`; `sms_ra_peek_map` (each console; 0x0000 = $C000; 0x2000 = cartridge RAM[0] only when the
   game has RAM; SG-1000 0x0400 stops on a 1 KiB machine), `sms_ra_peek_no_side_effects` (a state saved before and after
   1,000 peeks over the whole range: identical).
-- [ ] **Step 2–4:** fail; implement; pass. `own_sms_demo_cheat` CTest (a made-up raw code freezing the demo's counter
+- [x] **Step 2–4:** fail; implement; pass. `own_sms_demo_cheat` CTest (a made-up raw code freezing the demo's counter
   at $8000 … through `--cheat tests/own_roms/sms_demo_cheat.txt`, hash locked).
-- [ ] **Step 5:** Commit `sms: cheats and the RetroAchievements memory view`.
+- [x] **Step 5:** Commit `sms: cheats and the RetroAchievements memory view`.
 
 ### Task 14: The viewer, the speed bench and the speed stand-in
 
 **Files:** modify `tools/viewer/main.c`, `tools/bench/main.c`, `tests/bench/scenes.txt`, `tools/dev.sh` (help text:
 `.sms` / `.gg` / `.sg`, `--region`, `--console`).
 
-- [ ] **Step 1:** `gbaview` opens these ROMs through `machine_*` (window sized to the console's picture × 3), the TV
+- [x] **Step 1:** `gbaview` opens these ROMs through `machine_*` (window sized to the console's picture × 3), the TV
   system and region from the file name like the test runner, `--tv`, `--region`, `--console` to force them; the
   no-sound timer already uses `machine_fps`. Claude's own check: `bash tools/dev.sh view tests/own_roms/sms_demo.sms`
   shows the picture; Waternet (Master System) plays with sound at 59.9227 Hz; `scorched_(Europe).sms` runs at 50 Hz
   (the window's frame counter; or the test runner's `--wav` length = frames ÷ 49.7015 seconds); Tunnel (Game Gear) and
   Cheril Perils (SG-1000) play.
-- [ ] **Step 2:** `gbabench` runs these scenes through `machine_*`: the TV system and region from the ROM name, "×
+- [x] **Step 2:** `gbabench` runs these scenes through `machine_*`: the TV system and region from the ROM name, "×
   real time" from `machine_fps`. Add scenes to `tests/bench/scenes.txt`: `sms_demo`, `sms_waternet`,
   `sms_scorched_pal` (`homebrew/scorched_(Europe).sms`), `gg_tunnel`, `gg_waternet`, `sg_cheril_perils` — the
   homebrew ones once Task 15's downloads are in (fetch them now if not yet: their `HOMEBREW` entries move into this
   task).
-- [ ] **Step 3: The speed stand-in** (spec §5.7): on a quiet PC (the phone emulator off) `bash tools/dev.sh bench
+- [x] **Step 3: The speed stand-in** (spec §5.7): on a quiet PC (the phone emulator off) `bash tools/dev.sh bench
   --runs 3` → every Master System, Game Gear and SG-1000 scene ≥ **1.5 × the slowest GBA scene's** frames per second in
   the same run; GBA scenes within the 97 % floors; NES scenes within 97 % of their last bench. Record the numbers in
   PROGRESS.md. A miss: profile with `gbabench --profile` and `tools/bench/profile_report.py` (ask before installing
   anything) and fix before going on — every hash unchanged.
-- [ ] **Step 4:** Commit `tools: the viewer and the bench play Master System, Game Gear and SG-1000 games`.
+- [x] **Step 4:** Commit `tools: the viewer and the bench play Master System, Game Gear and SG-1000 games`.
 
 ### Task 15: The game check — homebrew; 20a exit
 
 **Files:** modify `tools/game_check.py`, `tools/test_game_check.py`, `tests/games/games.txt`,
 `tools/fetch_test_roms.py`, `tests/bench/scenes.txt`; docs.
 
-- [ ] **Step 1:** `game_check.py` accepts `.sms`, `.gg` and `.sg` (and a zip holding one; extra non-game files in the
+- [x] **Step 1:** `game_check.py` accepts `.sms`, `.gg` and `.sg` (and a zip holding one; extra non-game files in the
   zip are fine, two game files are not); these games keep their own file name in the run (`run_file_name`), so the TV
   system and region come from it; L / R / CW / CCW are refused for them as for Game Boy games; contact sheets keep the
   console's shape (160×144 for the Game Gear). Tool tests first (`python tools/test_game_check.py`).
-- [ ] **Step 2: Homebrew.** Pin in `fetch_test_roms.py`'s `HOMEBREW` (URL, size, SHA-256, downloaded twice) every
+- [x] **Step 2: Homebrew.** Pin in `fetch_test_roms.py`'s `HOMEBREW` (URL, size, SHA-256, downloaded twice) every
   homebrew game of the table above not pinned yet — local names `Waternet.Sega.Master.System.zip`,
   `Waternet.Sega.Game.Gear.zip`, `river_strike.0.10.sms.zip`, `scorched_(Europe).sms`, `tunnel.gg`,
   `cheril_perils_ntsc.sg`, `jet_paco_ntsc.sg` — with a comment naming each licence (MIT, GPL-3.0, LGPL-3.0). List them
@@ -769,18 +769,18 @@ for the three consoles use them (read while planning: `Sega - Master System - Ma
   `sg_cheril_perils`, `sg_jet_paco`) with the standard button script (`200-5400/40:A,900-5400/700:START,…` as the NES
   entries; check that START does not keep a Master System game paused: it is the Pause button there — use button 1 / 2
   to start those games). No commercial titles.
-- [ ] **Step 3:** `bash tools/dev.sh games` → look at every new contact sheet (status bars steady, no garbage lines,
+- [x] **Step 3:** `bash tools/dev.sh games` → look at every new contact sheet (status bars steady, no garbage lines,
   sprites where expected; Game Gear pictures 160×144) and probe every sound file with `tools/wav_probe.py` (no silence
   or clipping; the length = frames ÷ the game's fps; Scorched at 49.7015). Anything wrong is a core bug: fix it
   test-first. Then `games --lock` each new game; `games --check` → all pass (47 + 7).
-- [ ] **Step 4: Exit checks:** `bash tools/dev.sh test` (all, the slow exercisers included), `games --check`, `bench
+- [x] **Step 4: Exit checks:** `bash tools/dev.sh test` (all, the slow exercisers included), `games --check`, `bench
   --runs 3` (the 1.5× stand-in, the GBA floors, NES within 97 %), `bash tools/dev.sh apk`, `python
   tools/public_scan.py --history` clean, `ponytail-review` of the whole branch diff, fix what it finds.
-- [ ] **Step 5: Documents:** PROGRESS.md (20a done; a results table of every test-ROM group: passed / time-boxed and
+- [x] **Step 5: Documents:** PROGRESS.md (20a done; a results table of every test-ROM group: passed / time-boxed and
   why; the speed numbers; Next = write 20b's plan), this plan's boxes, the spec's status line and §10.1, `CLAUDE.md` key
   files, the parent spec §10 row 20, `docs/BUILDING.md` layout (`core_sms/`), `third_party/README.md` untouched. README
   is **not** changed yet (the app cannot play these games until 20b).
-- [ ] **Step 6:** Commit `milestone 20a done: the Master System, Game Gear and SG-1000 core on the PC`. Stay on branch
+- [x] **Step 6:** Commit `milestone 20a done: the Master System, Game Gear and SG-1000 core on the PC`. Stay on branch
   `milestone-20` (20b continues there; it merges into `main` with 1.6.0).
 
 ## Self-review notes

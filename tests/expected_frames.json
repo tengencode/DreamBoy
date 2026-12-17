@@ -28,6 +28,34 @@
       "audio": "e7d6d05bd4047261"
     },
     {
+      "name": "own_sms_demo",
+      "rom": "../own_roms/sms_demo.sms",
+      "frames": 200,
+      "hash": "feafd7f6b4bb32c5",
+      "audio": "f000140f08e2a259"
+    },
+    {
+      "name": "own_sms_codemasters",
+      "rom": "../own_roms/sms_codemasters.sms",
+      "frames": 200,
+      "hash": "79e067473e612325",
+      "audio": "01b30dec7448bb35"
+    },
+    {
+      "name": "own_sms_korean",
+      "rom": "../own_roms/sms_korean.sms",
+      "frames": 200,
+      "hash": "79e067473e612325",
+      "audio": "01b30dec7448bb35"
+    },
+    {
+      "name": "own_gg_demo",
+      "rom": "../own_roms/gg_demo.gg",
+      "frames": 200,
+      "hash": "27b4f123da707625",
+      "audio": "a779a91545d96219"
+    },
+    {
       "name": "gb_cgb_acid2",
       "rom": "gb/acid/cgb-acid2.gbc",
       "frames": 60,

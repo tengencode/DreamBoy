@@ -9,12 +9,12 @@ typedef struct {
 } fit_rect_t;
 
 /* The largest rectangle of the frame's shape (frame_w : frame_h — 3:2 for a Game Boy Advance, 10:9 for a Game
- * Boy) inside a width x height surface, centred, in whole pixels (x and y are the offsets of the free space on
- * each side; all zero for an empty surface). */
+ * Boy or a Game Gear, 4:3 for a Master System) inside a width x height surface, centred, in whole pixels (x and y are
+ * the offsets of the free space on each side; all zero for an empty surface). */
 fit_rect_t fit_rect(int width, int height, int frame_w, int frame_h);
 
-/* A frame's width and height from its pixel count: 240x160 (GBA), 160x144 (Game Boy) or 256x224 (NES); false for any
- * other count. */
+/* A frame's width and height from its pixel count: 240x160 (GBA), 160x144 (Game Boy, Game Gear), 256x224 (NES) or
+ * 256x192 (Master System, SG-1000); false for any other count. */
 bool frame_shape(int pixels, int *w, int *h);
 
 /* How the picture fills the surface (Settings → Picture → Size). */

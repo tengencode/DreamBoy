@@ -8,10 +8,13 @@
 #include "machine.h"
 #include "nes.h"
 #include "nes_debug.h"
+#include "sms.h"
+#include "sms_debug.h"
 #include "test.h"
 
 /* From nestestutil.h, whose internal header cannot share a file with the Game Boy one (both name a cart_info_t). */
 uint8_t *nestu_rom(size_t prg_kib, size_t chr_kib, int mapper, uint8_t flags6, size_t *size);
+uint8_t *smstu_rom(size_t kib, size_t *size); /* smstestutil.h */
 
 /* A 0x200-byte ROM with a valid Game Boy Advance header and "b ." at its start. */
 static uint8_t *gba_rom(void) {
@@ -239,6 +242,9 @@ TEST(machine_kind_numbers_unchanged) { /* the app keeps these numbers (settings,
     CHECK_EQ(MACHINE_GB, 2);
     CHECK_EQ(MACHINE_GBC, 3);
     CHECK_EQ(MACHINE_NES, 4);
+    CHECK_EQ(MACHINE_SMS, 5);
+    CHECK_EQ(MACHINE_GG, 6);
+    CHECK_EQ(MACHINE_SG, 7);
 }
 
 TEST(machine_detect_nes) {
@@ -310,6 +316,21 @@ TEST(machine_fps_each_console) {
     CHECK(near(machine_fps(m), 50.0070));
     machine_destroy(m);
     free(rom);
+    rom = smstu_rom(32, &size);
+    m = machine_create(MACHINE_SMS);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    CHECK(near(machine_fps(m), 59.9227));
+    sms_set_tv(machine_sms(m), SMS_PAL);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    CHECK(near(machine_fps(m), 49.7015));
+    machine_destroy(m);
+    for (int k = MACHINE_GG; k <= MACHINE_SG; k++) {
+        m = machine_create((machine_kind_t)k);
+        CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+        CHECK(near(machine_fps(m), 59.9227));
+        machine_destroy(m);
+    }
+    free(rom);
 }
 
 TEST(machine_nes_no_extras) {
@@ -370,4 +391,171 @@ TEST(machine_nes_cheats) {
     CHECK_EQ(machine_cheats_set(m, &bad_text, &type, 1), MACHINE_ERR_CHEAT);
     CHECK_EQ(machine_cheats_set(m, NULL, NULL, 0), MACHINE_OK);
     machine_destroy(m);
+}
+
+/* Review Focus 1: the Master System family has no magic; the content checks come first, but a file named .sms, .gg
+ * or .sg counts as a Game Boy or GBA ROM only with the logo's first bytes too. */
+TEST(machine_detect_sms_family) {
+    size_t size;
+    uint8_t *rom = smstu_rom(32, &size);
+    CHECK_EQ(machine_detect(rom, size, "x.sms"), MACHINE_SMS);
+    CHECK_EQ(machine_detect(rom, size, "x.SMS"), MACHINE_SMS);
+    CHECK_EQ(machine_detect(rom, size, "dir/x.Gg"), MACHINE_GG);
+    CHECK_EQ(machine_detect(rom, size, "x.sg"), MACHINE_SG);
+    CHECK_EQ(machine_detect(rom, size, NULL), MACHINE_NONE);
+    CHECK_EQ(machine_detect(rom, size, "x.bin"), MACHINE_NONE);
+    /* passes the Game Boy size and checksum test (byte $148 = 0, the sum fits) but has no logo */
+    rom[0x14D] = 0xE7;
+    CHECK_EQ(machine_detect(rom, size, NULL), MACHINE_GB);
+    CHECK_EQ(machine_detect(rom, size, "x.sms"), MACHINE_SMS);
+    static const uint8_t logo[8] = {0xCE, 0xED, 0x66, 0x66, 0xCC, 0x0D, 0x00, 0x0B};
+    memcpy(rom + 0x104, logo, 8);
+    CHECK_EQ(machine_detect(rom, size, "x.gg"), MACHINE_GB); /* a real Game Boy ROM under a Game Gear name */
+    free(rom);
+    rom = gba_rom();
+    CHECK_EQ(machine_detect(rom, 0x200, "x.sms"), MACHINE_SMS); /* no GBA logo */
+    static const uint8_t gba_logo[8] = {0x24, 0xFF, 0xAE, 0x51, 0x69, 0x9A, 0xA2, 0x21};
+    memcpy(rom + 4, gba_logo, 8);
+    CHECK_EQ(machine_detect(rom, 0x200, "x.sms"), MACHINE_GBA);
+    free(rom);
+    rom = nestu_rom(32, 8, 0, 0, &size);
+    CHECK_EQ(machine_detect(rom, size, "x.sms"), MACHINE_NES);
+    free(rom);
+    /* no telling name: the TMR SEGA header's region nibble */
+    static const size_t at[3] = {0x7FF0, 0x3FF0, 0x1FF0};
+    static const struct {
+        uint8_t nibble;
+        machine_kind_t kind;
+    } regions[] = {{3, MACHINE_SMS}, {4, MACHINE_SMS}, {5, MACHINE_GG}, {6, MACHINE_GG}, {7, MACHINE_GG},
+                   {1, MACHINE_NONE}, {0xF, MACHINE_NONE}};
+    for (int i = 0; i < 3; i++)
+        for (size_t r = 0; r < sizeof regions / sizeof regions[0]; r++) {
+            rom = smstu_rom(32, &size);
+            memcpy(rom + at[i], "TMR SEGA", 8);
+            rom[at[i] + 15] = (uint8_t)(regions[r].nibble << 4 | 0x0C);
+            CHECK_EQ(machine_detect(rom, size, NULL), regions[r].kind);
+            CHECK_EQ(machine_detect(rom, size, "game.bin"), regions[r].kind);
+            CHECK_EQ(machine_detect(rom, 0x2000, NULL), at[i] < 0x2000 ? regions[r].kind : MACHINE_NONE);
+            free(rom);
+        }
+}
+
+TEST(machine_sms_runs) {
+    static const struct {
+        machine_kind_t kind;
+        int w, h;
+    } each[] = {{MACHINE_SMS, 256, 192}, {MACHINE_GG, 160, 144}, {MACHINE_SG, 256, 192}};
+    size_t size;
+    uint8_t *rom = smstu_rom(32, &size);
+    for (int i = 0; i < 3; i++) {
+        machine_t *m = machine_create(each[i].kind);
+        CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+        CHECK_EQ(machine_kind(m), each[i].kind);
+        CHECK_EQ(machine_width(m), each[i].w);
+        CHECK_EQ(machine_height(m), each[i].h);
+        CHECK(machine_sms(m) != NULL);
+        CHECK(machine_nes(m) == NULL && machine_gb(m) == NULL && machine_gba(m) == NULL);
+        machine_run_frame(m);
+        uint64_t before = sms_debug_cycles(machine_sms(m));
+        machine_run_frame(m);
+        uint64_t ran = sms_debug_cycles(machine_sms(m)) - before;
+        CHECK(ran > 59736 - 24 && ran < 59736 + 24);
+        CHECK(machine_framebuffer(m) != NULL);
+        CHECK(!strcmp(machine_title(m), ""));
+        CHECK_EQ(machine_crc32(m), sms_rom_crc32(machine_sms(m)));
+        CHECK_EQ(machine_load_rom(m, rom, 10), MACHINE_ERR_ROM);
+        machine_destroy(m);
+    }
+    free(rom);
+    machine_t *m = machine_create(MACHINE_GB);
+    CHECK(machine_sms(m) == NULL);
+    machine_destroy(m);
+}
+
+TEST(machine_sms_no_extras) {
+    size_t size;
+    uint8_t *rom = smstu_rom(32, &size);
+    machine_t *m = machine_create(MACHINE_SMS);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    CHECK_EQ(machine_has_rumble(m), 0);
+    CHECK_EQ(machine_rumble_active(m), 0);
+    CHECK_EQ(machine_has_tilt(m), 0);
+    machine_set_tilt(m, 32767, -32767);
+    machine_set_look(m, 1);
+    machine_set_rtc(m, 1700000000, 3600);
+    machine_set_keys(m, 0xFFFF);
+    machine_run_frame(m);
+    CHECK_EQ(machine_save_size(m), 0);
+    machine_destroy(m);
+}
+
+/* The machine layer passes a Master System machine's sound on: a frame's worth of samples each frame. */
+TEST(machine_sms_sound) {
+    size_t size;
+    uint8_t *rom = smstu_rom(32, &size);
+    machine_t *m = machine_create(MACHINE_SMS);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    int16_t buf[4096];
+    long total = 0;
+    for (int f = 0; f < 60; f++) {
+        machine_run_frame(m);
+        total += (long)machine_audio_read(m, buf, 2048);
+    }
+    CHECK(labs(total - 32810) <= 600); /* 60 x 32768 / 59.9227; the first frame is short (power-on starts at line 0) */
+    machine_destroy(m);
+}
+
+/* The machine layer reads and sets these consoles' cheats (types 0 auto, 1 Pro Action Replay, 2 Game Genie, 3 raw). */
+TEST(machine_sms_cheats) {
+    int bad;
+    CHECK_EQ(machine_cheat_check(MACHINE_GG, "00C1-23AB", 0, &bad), 1);
+    CHECK_EQ(bad, 0);
+    CHECK_EQ(machine_cheat_check(MACHINE_SG, "3A9-F7E", 2, &bad), 2);
+    CHECK_EQ(bad, 0);
+    machine_cheat_check(MACHINE_SMS, "nonsense", 0, &bad);
+    CHECK_EQ(bad, 1);
+    size_t size;
+    uint8_t *rom = smstu_rom(32, &size);
+    machine_t *m = machine_create(MACHINE_SMS);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    const char *text = "C010:5A";
+    int type = 3;
+    CHECK_EQ(machine_cheats_set(m, &text, &type, 1), MACHINE_OK);
+    machine_run_frame(m);
+    CHECK_EQ(sms_ram(machine_sms(m))[0x10], 0x5A);
+    text = "zz";
+    CHECK_EQ(machine_cheats_set(m, &text, &type, 1), MACHINE_ERR_CHEAT);
+    machine_destroy(m);
+}
+
+/* A Master System state never goes into a Game Gear machine. */
+TEST(machine_sms_state_kind_mismatch) {
+    size_t size;
+    uint8_t *rom = smstu_rom(32, &size);
+    machine_t *sms = machine_create(MACHINE_SMS), *gg = machine_create(MACHINE_GG);
+    CHECK_EQ(machine_load_rom(sms, rom, size), MACHINE_OK);
+    CHECK_EQ(machine_load_rom(gg, rom, size), MACHINE_OK);
+    free(rom);
+    size_t n = machine_state_size(sms);
+    CHECK(n > 0);
+    uint8_t *state = malloc(n ? n : 1);
+    size_t saved = machine_state_save(sms, state, n);
+    CHECK_EQ(saved, n);
+    CHECK_EQ(machine_state_load(gg, state, saved), MACHINE_ERR_STATE);
+    machine_t *twin = machine_create(MACHINE_SMS); /* and into its own kind it goes */
+    rom = smstu_rom(32, &size);
+    CHECK_EQ(machine_load_rom(twin, rom, size), MACHINE_OK);
+    free(rom);
+    CHECK_EQ(machine_state_load(twin, state, saved), MACHINE_OK);
+    CHECK_EQ(machine_rewind_configure(twin, 1u << 20, 1), MACHINE_OK);
+    machine_run_frame(twin);
+    machine_run_frame(twin);
+    CHECK_EQ(machine_rewind_step_back(twin), 1);
+    machine_destroy(twin);
+    free(state);
+    machine_destroy(sms);
+    machine_destroy(gg);
 }

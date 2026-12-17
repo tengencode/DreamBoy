@@ -177,4 +177,33 @@ class GameBytesTest {
         assertNotEquals(nesGame.id, GameId.of(read.bytes))
         assertArrayEquals(nesRom, file) // the original unchanged
     }
+
+    @Test
+    fun aPatchedMasterSystemGameOpensPatched() {
+        val smsRom = ByteArray(0x8000) { (it * 5).toByte() }
+        val smsGame = GameEntry("docs/M.sms", "content://tree/M.sms", "M", id = GameId.of(smsRom), console = Console.SMS)
+        val cart = GameEntry("docs/M.ips", "content://tree/M.ips", "M", patch = PatchKind.IPS, original = smsGame.id)
+        val file = smsRom.copyOf()
+        val read = GameBytes.read(cart, listOf(smsGame, cart), opener(smsGame.uri to file, cart.uri to ips(0x100, 0x42)))
+        assertArrayEquals(smsRom.copyOf().also { it[0x100] = 0x42 }, read.bytes)
+        assertNotEquals(smsGame.id, GameId.of(read.bytes))
+        assertEquals(Console.SMS, Console.of(read.bytes, read.nameHint))
+        assertArrayEquals(smsRom, file) // the original unchanged
+    }
+
+    private fun segaRom(region: Int) = ByteArray(0x8000) { (it * 5).toByte() }.also {
+        "TMR SEGA".toByteArray().copyInto(it, 0x7FF0)
+        it[0x7FFF] = (region shl 4 or 0x0C).toByte()
+    }
+
+    /** Spec 5.8 of milestone 20: a name that says nothing, then the header's region tells the console. */
+    @Test
+    fun aFileWithAnOddNameOpensByItsSegaHeader() {
+        val odd = GameEntry("docs/quest.bin", "content://one/quest.bin", "quest.bin", outside = true)
+        fun console(file: ByteArray) = GameBytes.read(odd, listOf(odd), opener(odd.uri to file)).let { Console.of(it.bytes, it.nameHint) }
+        assertEquals(Console.SMS, console(segaRom(4)))
+        assertEquals(Console.GG, console(segaRom(7)))
+        assertEquals(Console.GG, console(zip("quest.bin", segaRom(7))))
+        assertEquals(Console.GBA, console(ByteArray(0x8000))) // nothing known: tried as a GBA game, as before
+    }
 }

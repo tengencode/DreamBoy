@@ -19,6 +19,12 @@ class SaveFilesTest {
         for (n in listOf(528, 32784, 131088)) assertTrue("$n: mGBA's 16-byte clock footer", SaveFiles.validSize(n))
     }
 
+    /** Review focus 5: a Master System save is 8, 16 or 32 KiB (its cartridge RAM as far as the game wrote it). */
+    @Test
+    fun segaSaveSizesAreValid() {
+        for (n in listOf(8192, 16384, 32768)) assertTrue("$n", SaveFiles.validSize(n))
+    }
+
     @Test
     fun aPickedFileIsReadOnlyUpToTheBiggestSave() {
         val endless = EndlessStream()

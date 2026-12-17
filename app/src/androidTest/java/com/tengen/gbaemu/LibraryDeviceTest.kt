@@ -72,6 +72,26 @@ class LibraryDeviceTest {
         assertEquals("Demo", Library.nameOf("Demo.nes"))
     }
 
+    /** 20b: a `.sms` file and a zip holding a `.gg` one, as the folder scan lists them, open as what they are. */
+    @Test
+    fun segaGamesFromTheFolderAreListedAndOpen() {
+        dir.mkdirs()
+        File(dir, "Demo.sms").writeBytes(bytesOf("../own_roms/sms_demo.sms"))
+        File(dir, "Gear Zip.zip").writeBytes(ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { z -> z.putNextEntry(ZipEntry("Gear.GG")); z.write(bytesOf("../own_roms/gg_demo.gg")); z.closeEntry() }
+        }.toByteArray())
+        val listed = dir.listFiles()!!.filter { Library.isGameFile(it.name) }.sortedBy { it.name }
+        assertEquals(listOf("Demo.sms", "Gear Zip.zip"), listed.map { it.name })
+        for ((f, expected) in listed.zip(listOf(Console.SMS, Console.GG))) {
+            val named = RomFile.readNamed(f.inputStream())
+            val console = Console.of(named.bytes, named.zipName ?: f.name)
+            assertEquals(f.name, expected, console)
+            assertEquals(f.name, 0, NativeBridge.loadGame(direct(named.bytes), null, console!!.native))
+            assertEquals(f.name, expected, Console.ofNative(NativeBridge.console()))
+        }
+        assertEquals("Gear Zip", Library.nameOf("Gear Zip.zip"))
+    }
+
     @Test
     fun anExportedSaveImportsBackExactly() {
         val game = bytesOf("jsmolka/sram.gba")
