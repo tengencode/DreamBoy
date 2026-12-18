@@ -26,6 +26,7 @@ static snes_t *scene(uint8_t mode) {
         uint16_t c = (uint16_t)((i * 0x1F3 + 0x421) & 0x7FFF);
         s->ppu.cgram[i * 2] = (uint8_t)c, s->ppu.cgram[i * 2 + 1] = (uint8_t)(c >> 8);
     }
+    w(s, 0x2100, 0x0F); /* the picture on, full brightness */
     w(s, 0x2105, mode);
     for (unsigned bg = 0; bg < 4; bg++) {
         w(s, 0x2107 + bg, (uint8_t)(0x40 + bg * 4)); /* the maps at words $4000, $4400, $4800, $4C00 */
@@ -61,14 +62,20 @@ TEST(snes_ppu_bg_modes) {
             snestu_tile(s, bpp, 2, px); /* the right half of a 16-wide tile (modes 5 and 6) */
             fill_map(s, bg, 0x0801); /* tile 1, palette 2 */
             w(s, 0x212C, (uint8_t)(1 << bg));
+            w(s, 0x212D, (uint8_t)(1 << bg)); /* the sub screen gives modes 5 and 6 their even half-pixels */
             snes_run_frame(s);
             bool hires = mode >= 5;
             unsigned base = mode == 0 ? (unsigned)bg * 32 + 8 : bpp == 2 ? 8 : bpp == 4 ? 32 : 0;
             int bad = 0;
             for (unsigned y = 0; y < 16; y++)
                 for (unsigned x = 0; x < 16; x++) {
-                    unsigned hx = hires ? x * 2 + 1 : x; /* the main screen shows the odd half-pixels */
-                    uint16_t want = cg(s, base + pat(bpp, hx % 8, y % 8));
+                    uint16_t want = cg(s, base + pat(bpp, (hires ? x * 2 + 1 : x) % 8, y % 8));
+                    if (hires) { /* the floor average of the even (sub) and odd (main) half-pixels */
+                        uint16_t e = cg(s, base + pat(bpp, x * 2 % 8, y % 8)), o = want;
+                        want = 0;
+                        for (int c = 0; c < 15; c += 5)
+                            want |= (uint16_t)((((e >> c) & 31) + ((o >> c) & 31)) / 2 << c);
+                    }
                     if (snestu_px(s, x, y) != want) bad++;
                 }
             if (bad) fprintf(stderr, "  mode %d bg %d: %d pixels\n", mode, bg + 1, bad);

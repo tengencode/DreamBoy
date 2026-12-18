@@ -680,14 +680,14 @@ average each pair of half-pixels (sub screen on the left, main on the right) per
 (decided here). **Interlace** shows its own field at 224 lines: in modes 5 / 6 with interlace, line y shows BG row
 2y + field. **The 239-line mode** shows lines 8–231 of 1–239 (decided here: 7 dropped above, 8 below).
 
-- [ ] **Step 1: Failing tests:** `snes_obj_sizes`, `snes_obj_x_wrap_and_9th_bit`, `snes_obj_priorities`,
+- [x] **Step 1: Failing tests:** `snes_obj_sizes`, `snes_obj_x_wrap_and_9th_bit`, `snes_obj_priorities`,
   `snes_obj_range_time_over` (33 sprites → the 33rd dropped and range-over set; 35 tiles → time-over), `snes_obj_rotation`,
   `snes_window_logic` (each of OR / AND / XOR / XNOR, inverts, both screens), `snes_colour_math` (add, subtract, half,
   fixed colour, the backdrop, sprite palettes 0–3 excluded, clipping regions), `snes_brightness`, `snes_forced_blank`,
   `snes_hires_blend` (mode 5 text and pseudo hi-res: each output pixel = the floor average of its two halves),
   `snes_interlace_field`, `snes_overscan_239_middle`.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `snes: sprites, windows, colour math, brightness and the 256-wide picture`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `snes: sprites, windows, colour math, brightness and the 256-wide picture`.
 
 ### Task 12: Mode 7; the picture test ROMs
 

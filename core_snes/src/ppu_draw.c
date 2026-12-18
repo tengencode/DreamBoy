@@ -1,6 +1,11 @@
-/* The line renderer: the backgrounds of modes 0-6 into the 256-wide picture. Sources: SNESdev wiki, "Backgrounds",
- * "Tiles", "Tilemaps", "Offset-per-tile", "Mosaic" and "PPU registers"; fullsnes, "SNES PPU BG Control", "SNES PPU
- * Video Memory (VRAM)", "SNES PPU Offset-Per-Tile Mode", "SNES PPU Color Palette Memory (CGRAM)" (direct colour). */
+/* The line renderer: the backgrounds of modes 0-6, the sprites, windows and colour math into the 256-wide picture.
+ * Sources: SNESdev wiki, "Backgrounds", "Tiles", "Tilemaps", "Offset-per-tile", "Mosaic", "Sprites", "Windows",
+ * "Color math" and "PPU registers"; fullsnes, "SNES PPU BG Control", "SNES PPU Video Memory (VRAM)", "SNES PPU
+ * Offset-Per-Tile Mode", "SNES PPU Color Palette Memory (CGRAM)" (direct colour), "SNES PPU Sprites (OBJs)" (sizes,
+ * the 32-sprite and 34-tile limits, the first-sprite rotation), "SNES PPU Window", "SNES PPU Color-Math", "SNES PPU
+ * Control" (INIDISP's brightness, SETINI). */
+#include <string.h>
+
 #include "snes_internal.h"
 
 /* Each mode's layers and their depths (bits per pixel; 0: no layer). Mode 7 comes with Task 12. */
@@ -14,6 +19,9 @@ static const uint8_t rank_m0[4][2] = {{8, 11}, {7, 10}, {2, 5}, {1, 4}};
 static const uint8_t rank_m1[4][2] = {{6, 9}, {5, 8}, {1, 3}, {0, 0}};
 static const uint8_t rank_m1_bg3[4][2] = {{5, 8}, {4, 7}, {1, 10}, {0, 0}};
 static const uint8_t rank_m2[4][2] = {{3, 7}, {1, 5}, {0, 0}, {0, 0}};
+/* The sprites' places S0-S3 in the same orders. */
+static const uint8_t obj_m0[4] = {3, 6, 9, 12}, obj_m1[4] = {2, 4, 7, 10}, obj_m1_bg3[4] = {2, 3, 6, 9},
+                     obj_m2[4] = {2, 4, 6, 8};
 
 typedef struct {
     uint16_t col[256]; /* BGR555 */
@@ -56,7 +64,9 @@ static inline uint16_t direct(unsigned c, unsigned pal) {
                       ((c >> 6) << 3 | (pal & 4)) << 10);
 }
 
-static void bg_line(snes_ppu_t *p, int bg, int line, const uint8_t ranks[2], layer_t *out) {
+/* Layer bg's line. half: in modes 5 / 6 the half-pixel taken (1 odd: the main screen, 0 even: the sub screen).
+ * field: >= 0 for modes 5 / 6 with interlace (BG row 2 x line + field), else -1. */
+static void bg_line(snes_ppu_t *p, int bg, int line, int half, int field, const uint8_t ranks[2], layer_t *out) {
     int mode = p->bgmode & 7, bpp = depth[mode][bg];
     bool hires = mode == 5 || mode == 6, big = p->bgmode >> (4 + bg) & 1;
     bool opt = (mode == 2 || mode == 4 || mode == 6) && bg < 2;
@@ -95,8 +105,8 @@ static void bg_line(snes_ppu_t *p, int bg, int line, const uint8_t ranks[2], lay
                 }
             }
         }
-        unsigned X = hires ? (unsigned)sx * 2 + 1 + (hofs << 1) : (unsigned)sx + hofs;
-        unsigned Y = (unsigned)line + vofs;
+        unsigned X = hires ? (unsigned)sx * 2 + (unsigned)half + (hofs << 1) : (unsigned)sx + hofs;
+        unsigned Y = (field < 0 ? (unsigned)line : (unsigned)line * 2 + (unsigned)field) + vofs;
         unsigned tw = hires || big ? 4 : 3, th = big ? 4 : 3; /* log2 of a map entry's size in pixels */
         X &= (1u << (tw + 6)) - 1, Y &= (1u << (th + 6)) - 1; /* the 64-entry map's end */
         unsigned a = map_addr(sc, X >> tw, Y >> th);
@@ -119,23 +129,201 @@ static void bg_line(snes_ppu_t *p, int bg, int line, const uint8_t ranks[2], lay
     }
 }
 
+
+/* The OBSEL size pairs: width and height of the small and the large sprite. */
+static const uint8_t obj_size[8][2][2] = {{{8, 8}, {16, 16}},   {{8, 8}, {32, 32}},   {{8, 8}, {64, 64}},
+                                          {{16, 16}, {32, 32}}, {{16, 16}, {64, 64}}, {{32, 32}, {64, 64}},
+                                          {{16, 32}, {32, 64}}, {{16, 32}, {32, 32}}};
+
+/* The sprites of one line into o; pal4[x] is set where the sprite pixel's palette is 4-7 (only those take colour
+ * math). Sets STAT77's range-over and time-over flags. */
+static void obj_line(snes_t *s, int line, const uint8_t ranks[4], layer_t *o, uint8_t pal4[256]) {
+    snes_ppu_t *p = &s->ppu;
+    memset(o->rank, 0, sizeof o->rank);
+    int sz = p->obsel >> 5, field = (p->setini & 2) ? s->io.field : -1;
+    unsigned base = (unsigned)(p->obsel & 7) << 13, gap = ((unsigned)(p->obsel >> 3 & 3) + 1) << 12;
+    /* Range: up to 32 sprites on the line, from the first one (OAMADD's sprite when its bit 15 is set). */
+    uint8_t list[32], rows[32];
+    int n = 0, first = p->oam_prio ? p->oam_reload >> 2 & 0x7F : 0;
+    for (int k = 0; k < 128; k++) {
+        int i = (first + k) & 127;
+        const uint8_t *e = p->oam + i * 4;
+        int hb = p->oam[512 + i / 4] >> (i % 4) * 2, big = hb >> 1 & 1;
+        int wd = obj_size[sz][big][0], ht = obj_size[sz][big][1], x = e[0] | (hb & 1) << 8;
+        if (x >= 256) x -= 512;
+        int dy = (line - 1 - e[1]) & 0xFF, r = field < 0 ? dy : dy * 2 + field; /* OBJ interlace: every other row */
+        if (r >= ht || (x != -256 && (x <= -wd || x >= 256))) continue; /* X = -256 still counts (fullsnes) */
+        if (n == 32) {
+            p->range_over = true;
+            break;
+        }
+        list[n] = (uint8_t)i, rows[n++] = (uint8_t)r;
+    }
+    /* Time: 34 tiles (8-pixel slivers on screen), loaded from the last sprite in range back to the first, each
+     * sprite's from the left; the tiles that do not fit are lost. */
+    uint8_t cols[32] = {0}; /* the loaded slivers of each sprite in range, a bit each from the left */
+    int tiles = 0;
+    for (int j = n - 1; j >= 0; j--) {
+        int i = list[j], hb = p->oam[512 + i / 4] >> (i % 4) * 2, x = p->oam[i * 4] | (hb & 1) << 8;
+        if (x >= 256) x -= 512;
+        for (int c = 0; c < obj_size[sz][hb >> 1 & 1][0] / 8; c++) {
+            if (x + c * 8 <= -8 || x + c * 8 >= 256) continue;
+            if (tiles == 34) {
+                p->time_over = true;
+                goto draw;
+            }
+            tiles++, cols[j] |= (uint8_t)(1 << c);
+        }
+    }
+draw:
+    /* The lower place in the list wins a pixel whatever the priorities; the winner's priority places it. */
+    for (int j = 0; j < n; j++) {
+        int i = list[j];
+        const uint8_t *e = p->oam + i * 4;
+        int hb = p->oam[512 + i / 4] >> (i % 4) * 2, big = hb >> 1 & 1, x = e[0] | (hb & 1) << 8;
+        if (x >= 256) x -= 512;
+        int wd = obj_size[sz][big][0], ht = obj_size[sz][big][1], r = rows[j];
+        bool hflip = e[3] & 0x40;
+        if (e[3] & 0x80) r = ht - 1 - r;
+        unsigned pal = e[3] >> 1 & 7, name = (unsigned)e[2] | (e[3] & 1u) << 8;
+        uint8_t rank = ranks[e[3] >> 4 & 3];
+        for (int c = 0; c < wd / 8; c++) {
+            if (!(cols[j] & 1 << c)) continue;
+            int tc = hflip ? wd / 8 - 1 - c : c;
+            /* The tile grid is 16 wide: column and row add to the name's low and high nibbles separately. */
+            unsigned t = ((name + (unsigned)tc) & 0x0F) | ((name + ((unsigned)r >> 3 << 4)) & 0xF0);
+            uint8_t px[8];
+            tile_row(p, base + (name & 0x100 ? gap : 0), t, (unsigned)r & 7, 4, px);
+            for (int k = 0; k < 8; k++) {
+                int X = x + c * 8 + k;
+                unsigned v = px[hflip ? 7 - k : k];
+                if (X < 0 || X > 255 || !v || o->rank[X]) continue;
+                o->rank[X] = rank, o->col[X] = cgram(p, 128 + pal * 16 + v), pal4[X] = pal >= 4;
+            }
+        }
+    }
+}
+
+/* Whether x is inside a layer's window: sel = its 4 bits of W12SEL / W34SEL / WOBJSEL (bit 0 window 1 inverted,
+ * 1 window 1 on, 2 window 2 inverted, 3 window 2 on), logic = its 2 bits of WBGLOG / WOBJLOG (OR, AND, XOR, XNOR). */
+static bool in_window(const snes_ppu_t *p, unsigned sel, unsigned logic, int x) {
+    bool on1 = sel & 2, on2 = sel & 8;
+    bool w1 = (x >= p->wh[0] && x <= p->wh[1]) ^ (sel & 1), w2 = (x >= p->wh[2] && x <= p->wh[3]) ^ (sel >> 2 & 1);
+    if (!on1 || !on2) return on1 ? w1 : on2 && w2;
+    switch (logic & 3) {
+    case 0: return w1 || w2;
+    case 1: return w1 && w2;
+    case 2: return w1 != w2;
+    default: return w1 == w2;
+    }
+}
+
+/* CGWSEL's regions: 0 nowhere, 1 outside the colour window, 2 inside it, 3 everywhere. */
+static inline bool region(unsigned v, bool in) {
+    return v == 3 || (v == 1 && !in) || (v == 2 && in);
+}
+
+static uint16_t colour_math(uint16_t a, uint16_t b, bool sub, bool half) {
+    uint16_t out = 0;
+    for (int sh = 0; sh < 15; sh += 5) {
+        int x = a >> sh & 31, y = b >> sh & 31, v = sub ? x - y : x + y;
+        if (v < 0) v = 0;
+        if (half) v >>= 1;
+        if (v > 31) v = 31;
+        out |= (uint16_t)(v << sh);
+    }
+    return out;
+}
+
+/* The floor average of two colours, a 5-bit channel at a time. */
+static inline uint16_t average(uint16_t a, uint16_t b) {
+    return (uint16_t)((a & b) + (((a ^ b) & 0x7BDE) >> 1));
+}
+
+enum { SRC_OBJ = 4, SRC_BACK = 5 };
+
+/* One screen: the front layer of those in `on` that the window does not mask, per pixel (SRC_BACK: none). */
+static void screen(const layer_t *const l[5], uint8_t on, uint8_t masked, const uint8_t win[256], uint8_t src[256]) {
+    for (int x = 0; x < 256; x++) {
+        int best = 0;
+        src[x] = SRC_BACK;
+        for (int i = 0; i < 5; i++)
+            if ((on & 1 << i) && l[i]->rank[x] > best && !(masked & win[x] & 1 << i)) best = l[i]->rank[x], src[x] = (uint8_t)i;
+    }
+}
+
 void snes_ppu_draw_line(snes_t *s, int line) {
     snes_ppu_t *p = &s->ppu;
-    if (line == 1) p->mos_start = 1;
-    if (line < 1 || line > SNES_HEIGHT) return;
-    int mode = p->bgmode & 7;
-    const uint8_t(*ranks)[2] = mode == 0 ? rank_m0 : mode == 1 ? ((p->bgmode & 8) ? rank_m1_bg3 : rank_m1) : rank_m2;
-    uint16_t *row = s->fb + (line - 1) * SNES_WIDTH;
-    uint16_t back = cgram(p, 0);
-    uint8_t best[256];
-    for (int x = 0; x < 256; x++) row[x] = back, best[x] = 0;
-    uint8_t used = (p->tm | p->ts) & 0x0F;
-    for (int bg = 0; bg < 4; bg++) {
-        if (!depth[mode][bg] || !(used & 1 << bg)) continue; /* hidden layers cost nothing */
-        layer_t l;
-        bg_line(p, bg, line, ranks[bg], &l);
-        if (!(p->tm & 1 << bg)) continue; /* the sub screen is drawn in Task 11 */
-        for (int x = 0; x < 256; x++)
-            if (l.rank[x] > best[x]) best[x] = l.rank[x], row[x] = l.col[x];
+    if (line == 1) {
+        p->mos_start = 1;
+        if (!(p->inidisp & 0x80)) p->range_over = p->time_over = false; /* the flags clear as the frame starts */
     }
+    /* The picture is 224 lines: the 239-line mode shows lines 8-231 (7 dropped above, 8 below). */
+    int y = line - (s->io.overscan ? 8 : 1);
+    if (y < 0 || y >= SNES_HEIGHT) return;
+    uint16_t *row = s->fb + y * SNES_WIDTH;
+    int bright = p->inidisp & 15;
+    if ((p->inidisp & 0x80) || !bright) {
+        memset(row, 0, SNES_WIDTH * sizeof row[0]);
+        return;
+    }
+    int mode = p->bgmode & 7;
+    bool hires = mode == 5 || mode == 6, pseudo = hires || (p->setini & 8);
+    const uint8_t(*ranks)[2] = mode == 0 ? rank_m0 : mode == 1 ? ((p->bgmode & 8) ? rank_m1_bg3 : rank_m1) : rank_m2;
+    const uint8_t *oranks = mode == 0 ? obj_m0 : mode == 1 ? ((p->bgmode & 8) ? obj_m1_bg3 : obj_m1) : obj_m2;
+    int field = hires && (p->setini & 1) ? s->io.field : -1;
+    uint8_t on = p->tm | p->ts;
+    layer_t lm[5], ls[4], none;
+    const layer_t *main_l[5], *sub_l[5];
+    uint8_t pal4[256];
+    memset(none.rank, 0, sizeof none.rank);
+    for (int bg = 0; bg < 4; bg++) {
+        main_l[bg] = sub_l[bg] = &none;
+        if (!depth[mode][bg] || !(on & 1 << bg)) continue; /* hidden layers cost nothing */
+        if (p->tm & 1 << bg) bg_line(p, bg, line, 1, field, ranks[bg], &lm[bg]), main_l[bg] = &lm[bg];
+        if (p->ts & 1 << bg) {
+            if (hires || !(p->tm & 1 << bg)) bg_line(p, bg, line, 0, field, ranks[bg], &ls[bg]), sub_l[bg] = &ls[bg];
+            else sub_l[bg] = &lm[bg];
+        }
+    }
+    main_l[SRC_OBJ] = sub_l[SRC_OBJ] = &none;
+    if (on & 0x10) obj_line(s, line, oranks, &lm[SRC_OBJ], pal4), main_l[SRC_OBJ] = sub_l[SRC_OBJ] = &lm[SRC_OBJ];
+    /* Windows: bit i of win[x] set where layer i's window (5: the colour window) covers x. */
+    uint8_t win[256] = {0};
+    if (((p->tmw | p->tsw) & 0x1F) || (p->cgwsel & 0xF0)) {
+        const unsigned sel[6] = {p->w12sel & 15u, p->w12sel >> 4, p->w34sel & 15u, p->w34sel >> 4, p->wobjsel & 15u,
+                                 p->wobjsel >> 4};
+        const unsigned logic[6] = {p->wbglog, p->wbglog >> 2, p->wbglog >> 4, p->wbglog >> 6, p->wobjlog,
+                                   p->wobjlog >> 2};
+        for (int x = 0; x < 256; x++)
+            for (int i = 0; i < 6; i++) win[x] |= (uint8_t)(in_window(p, sel[i], logic[i], x) << i);
+    }
+    uint8_t msrc[256], ssrc[256];
+    screen(main_l, p->tm, p->tmw, win, msrc);
+    screen(sub_l, p->ts, p->tsw, win, ssrc);
+    uint16_t back = cgram(p, 0), fixed = (uint16_t)(p->coldata[0] | p->coldata[1] << 5 | p->coldata[2] << 10);
+    unsigned clip_v = p->cgwsel >> 6, stop_v = p->cgwsel >> 4 & 3;
+    for (int x = 0; x < 256; x++) {
+        unsigned m = msrc[x], sb = ssrc[x];
+        uint16_t c = m == SRC_BACK ? back : main_l[m]->col[x];
+        uint16_t sc = sb == SRC_BACK ? fixed : sub_l[sb]->col[x]; /* the sub screen's backdrop is the fixed colour */
+        bool cw = win[x] & 0x20, clip = region(clip_v, cw);
+        if (clip) c = 0;
+        if (!region(stop_v, cw) && (p->cgadsub >> m & 1) && (m != SRC_OBJ || pal4[x])) {
+            bool use_sub = p->cgwsel & 2;
+            /* Half is not applied to a pixel clipped to black, nor when the sub screen is clear (fixed colour). */
+            bool half = (p->cgadsub & 0x40) && !clip && !(use_sub && sb == SRC_BACK);
+            c = colour_math(c, use_sub ? sc : fixed, p->cgadsub & 0x80, half);
+        }
+        /* Hi-res: the sub screen's half-pixel (its backdrop CGRAM 0, no colour math) on the left of the main one's. */
+        if (pseudo) c = average(sb == SRC_BACK ? back : sub_l[sb]->col[x], c);
+        row[x] = c;
+    }
+    /* Brightness: each channel x (N + 1) / 16 (fullsnes, INIDISP; 15 leaves it as it is). */
+    if (bright < 15)
+        for (int x = 0; x < 256; x++) {
+            uint16_t c = row[x];
+            row[x] = (uint16_t)(((c & 31) * (bright + 1u) >> 4) | ((c >> 5 & 31) * (bright + 1u) >> 4) << 5 |
+                                ((c >> 10 & 31) * (bright + 1u) >> 4) << 10);
+        }
 }
