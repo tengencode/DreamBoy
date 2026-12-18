@@ -5,7 +5,8 @@
 #   tools/dev.sh unit [filter]    build, then run unit tests whose name contains filter
 #   tools/dev.sh test             build, then run every CTest test (the ones labelled "slow" - the Z80 exercisers - from
 #                                 the optimised build/release, after the rest passed)
-#   tools/dev.sh run <args>       build, then run tools/testrunner with args
+#   tools/dev.sh run <args>       build, then run tools/testrunner with args (also .sfc / .smc SNES test ROMs:
+#                                 --tv auto|ntsc|pal, --snes-screentext <text> [--text-base <n>])
 #   tools/dev.sh view <args>      build the optimised build/release, then run its gbaview (Windows): a .gba, .gb, .gbc,
 #                                 .nes, .sms, .gg or .sg game (--tv ntsc|pal forces an NES or Master System game's TV
 #                                 system, --region japan|overseas a Master System or Game Gear game's console,

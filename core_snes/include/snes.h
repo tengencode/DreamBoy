@@ -64,6 +64,8 @@ void snes_reset(snes_t *s); /* power off and on; nothing without a game */
  * returns once a frame. */
 void snes_run_frame(snes_t *s);
 void snes_set_keys(snes_t *s, uint16_t pressed); /* player 1, SNES_KEY_*; port 2 is a pad with nothing pressed */
+const uint16_t *snes_framebuffer(const snes_t *s); /* SNES_WIDTH x SNES_HEIGHT, BGR555 */
+size_t snes_audio_read(snes_t *s, int16_t *out, size_t max_frames); /* stereo frames at SNES_AUDIO_RATE */
 uint32_t snes_rom_crc32(const snes_t *s); /* of the whole file, a copier header included */
 const char *snes_title(const snes_t *s);  /* the header's title, trailing spaces trimmed (the app uses the file name) */
 const uint8_t *snes_wram(const snes_t *s); /* 128 KiB */

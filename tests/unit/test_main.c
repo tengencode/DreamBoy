@@ -1,9 +1,10 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "test.h"
 
-#define MAX_TESTS 1024
+#define MAX_TESTS 4096
 
 static struct {
     const char *name;
@@ -13,11 +14,13 @@ static int test_count;
 static int current_failed;
 
 void test_register(const char *name, test_fn fn) {
-    if (test_count < MAX_TESTS) {
-        tests[test_count].name = name;
-        tests[test_count].fn = fn;
-        test_count++;
+    if (test_count == MAX_TESTS) { /* never drop a test quietly: raise MAX_TESTS */
+        fprintf(stderr, "more than %d unit tests: %s not registered\n", MAX_TESTS, name);
+        exit(1);
     }
+    tests[test_count].name = name;
+    tests[test_count].fn = fn;
+    test_count++;
 }
 
 void test_fail(void) {

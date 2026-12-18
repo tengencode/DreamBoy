@@ -557,7 +557,7 @@ options with an SNES ROM are a usage error. `tests/snes_tests.json`: `{"tests": 
 "screentext"|"hash", "expect", "text_base", "hash", "audio", "frames", "keys", "tv", "slow"}]}` → CTest `snes_<name>`,
 skip code 77 when the ROM is missing; `"slow": true` → label `slow`, `TIMEOUT 3600`.
 
-- [ ] **Step 1: Failing unit tests** (`test_machine.c`): `machine_detect_snes` (Review Focus 1: `.sfc` / `.smc` in any
+- [x] **Step 1: Failing unit tests** (`test_machine.c`): `machine_detect_snes` (Review Focus 1: `.sfc` / `.smc` in any
   case; a nameless file with a valid LoROM or HiROM header → SNES; with the checksum pair broken → NONE; an `NES\x1A`
   file named `x.sfc` → NES; a real-shaped Game Boy file named `x.smc` → Game Boy; a `.sfc` that passes the Game Boy
   size + checksum test without the logo → SNES; a `.gba` file with a valid SNES-looking header → GBA as before),
@@ -566,10 +566,10 @@ skip code 77 when the ROM is missing; `"slow": true` → label `slow`, `TIMEOUT 
   `machine_snes_keys` (X and Y reach the SNES; a GBA machine given bits 14–15 behaves as without them),
   `machine_state_kind_mismatch` gains an SNES state into a Master System machine; `key_script_xy_and_sensors` (the
   names `X` / `Y`, and `CW` / `TILT_LEFT` still work at their new bits).
-- [ ] **Step 2–3:** fail; implement (`struct machine` gets a fifth pointer).
-- [ ] **Step 4: Port the tools.** `bash tools/dev.sh test` → every existing CTest test passes unchanged;
+- [x] **Step 2–3:** fail; implement (`struct machine` gets a fifth pointer).
+- [x] **Step 4: Port the tools.** `bash tools/dev.sh test` → every existing CTest test passes unchanged;
   `bash tools/dev.sh bench --check` → ok; `bash tools/dev.sh apk` → the app still builds.
-- [ ] **Step 5: Fetch.** `fetch_snes()` in `fetch_test_roms.py` (into `tests/roms/snes/`): gilyon's zip (its three `.sfc`
+- [x] **Step 5: Fetch.** `fetch_snes()` in `fetch_test_roms.py` (into `tests/roms/snes/`): gilyon's zip (its three `.sfc`
   and three `tests*.txt`); undisbeliever's zip (its 29 `.sfc`); the 240p zips (`240pSuite.sfc`, `240pSuite-PAL.sfc`);
   **PeterLemon** at the pinned commit, each `.sfc` with its `.png`, into folders by their path:
   `CPUTest/CPU/{ADC,AND,ASL,BIT,BRA,CMP,DEC,EOR,INC,JMP,LDR,LSR,MOV,MSC,ORA,PHL,PSR,RET,ROL,ROR,SBC,STR,TRN}/CPU*.sfc`,
@@ -590,7 +590,7 @@ skip code 77 when the ROM is missing; `"slow": true` → label `slow`, `TIMEOUT 
   `Motive-test-ROMs/{SplitScreen,HblankEmuTest}.sfc`, `93143-hblank-dma-vram/{hvdma.sfc,hvdma_max.sfc,expected-output.jpg}`.
   PeterLemon and higan files are pinned as sets (sorted `<path> <sha256>` lines). Several `.smc` files carry copier
   headers: that is part of what they test. Run it.
-- [ ] **Step 6: The CPU test ROMs** in `snes_tests.json` and run (release build, `ctest --test-dir build/release -R snes_`):
+- [x] **Step 6: The CPU test ROMs** in `snes_tests.json` and run (release build, `ctest --test-dir build/release -R snes_`):
   gilyon's `cputest-basic.sfc` and `cputest-full.sfc` (`screentext` "Success"; their "Press A for next tests"
   pages need a `keys` script, worked out from the screens), PeterLemon's 23 `CPU*.sfc` (`screentext` with the right
   `text_base`, or `hash` after comparing the screenshot with its `.png` by `tools/png_compare.py`), blargg's four
@@ -599,7 +599,7 @@ skip code 77 when the ROM is missing; `"slow": true` → label `slow`, `TIMEOUT 
   failing group is a CPU or timing bug: fix it test-first. These ROMs need the PPU's drawing of mode 0 / 1 text,
   which Task 10 brings. Until then, `screentext` reads VRAM directly. A `hash` entry whose picture is not drawn yet is
   added in Task 10 and noted in PROGRESS.md. Record each result in PROGRESS.md.
-- [ ] **Step 7:** Commit `machine: the SNES joins the machine layer; the CPU test ROMs pass`.
+- [x] **Step 7:** Commit `machine: the SNES joins the machine layer; the CPU test ROMs pass`.
 
 ### Task 9: DMA and HDMA
 

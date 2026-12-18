@@ -38,6 +38,7 @@ uint64_t snes_debug_frames(const snes_t *s);                          /* frames 
 const uint8_t *snes_debug_vram(const snes_t *s);                      /* 64 KiB */
 const uint8_t *snes_debug_cgram(const snes_t *s);                     /* 512 bytes */
 const uint8_t *snes_debug_oam(const snes_t *s);                       /* 544 bytes */
+unsigned snes_debug_bg_map(const snes_t *s, int bg);                  /* BGnSC's tile map: its VRAM word address */
 
 #ifdef __cplusplus
 }

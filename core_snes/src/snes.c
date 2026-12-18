@@ -26,6 +26,7 @@ void snes_reset(snes_t *s) {
     /* Power-on memory: a fixed pattern, the same every time (spec §5.2). WRAM is $55; sound RAM, VRAM, CGRAM and
      * OAM power on as $00 when their tasks add them. */
     memset(s->wram, 0x55, sizeof s->wram);
+    memset(s->fb, 0, sizeof s->fb);
     s->clock = 0;
     s->mdr = 0;
     s->memsel = false;
@@ -59,6 +60,14 @@ void snes_set_keys(snes_t *s, uint16_t pressed) {
     for (int i = 0; i < 12; i++)
         if (pressed & order[i]) v |= (uint16_t)(0x8000u >> i);
     s->pad = v;
+}
+
+const uint16_t *snes_framebuffer(const snes_t *s) {
+    return s->fb;
+}
+
+size_t snes_audio_read(snes_t *s, int16_t *out, size_t max_frames) {
+    return 0; /* shortcut: no sound until Task 14 */
 }
 
 const uint8_t *snes_wram(const snes_t *s) {

@@ -391,8 +391,8 @@ static void play(machine_t *m, const scene_t *sc, long from, long to, uint64_t *
     size_t n;
     gba_t *g = machine_gba(m); /* NULL: a Game Boy or NES game (no rotation sensor; --ra peeks through bench_peek) */
     for (long frame = from; frame < to; frame++) {
-        uint16_t keys = key_script_at(&sc->keys, frame);
-        machine_set_keys(m, keys & 0x3FF);
+        uint32_t keys = key_script_at(&sc->keys, frame);
+        machine_set_keys(m, (uint16_t)(keys & 0xC3FF)); /* the buttons, the SNES's X and Y included */
         if (g) gba_set_gyro(g, (keys & KEY_CW) ? SPIN_RATE : (keys & KEY_CCW) ? -SPIN_RATE : 0);
         machine_run_frame(m);
         if (bench_ra && g) {

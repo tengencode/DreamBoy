@@ -14,7 +14,7 @@
  * --rtc <unix seconds> sets the cartridge clock; --hardware <rtc,solar,gyro,rumble,tilt|none> forces
  * the cartridge extras.
  * --keys holds buttons from the given frames on: "10:DOWN,12:-,14:A+B" (- = none). Key names: A B
- * SELECT START RIGHT LEFT UP DOWN R L; CW / CCW turn the rotation sensor while held, and TILT_LEFT / TILT_RIGHT /
+ * SELECT START RIGHT LEFT UP DOWN R L, X Y (the SNES's); CW / CCW turn the rotation sensor while held, and TILT_LEFT / TILT_RIGHT /
  * TILT_UP / TILT_DOWN tip a tilt cartridge. --keys @file reads the script from a file (any length).
  * --shots-every n (with --frames) writes a PNG every n frames into --shots-dir as <frame>.png (6 digits).
  * --notes prints the warning log as "NOTE <kind> <detail hex> <first frame> <count>" lines, and the game's own
@@ -54,6 +54,13 @@
  * --sms-sramtext <text>: ZEXALL's Master System port, which writes its text to the cartridge RAM too: run until that
  *   RAM holds <text>; PASS when its text has no "expected" (a failing group's line), else FAIL with the text. Within
  *   --frames (default 3600).
+ * SNES ROMs run through the same options as NES ones (not the --nes-... ones; --cheat, --state-at, --rewind-at and
+ * --save as their tasks add them to the core), plus:
+ * --tv auto|ntsc|pal (auto: the valid internal header's country, else the file name's region tags, else NTSC).
+ * --snes-screentext <text> [--text-base <n>]: the test ROMs that write their results as BG1 text: each frame, read
+ *   BG1's first 32x32 tile map (at BG1SC's address), each entry's tile number + n as a character (non-printable:
+ *   a space), rows joined with newlines; PASS when the text holds <text> and no "fail" in any case, FAIL (printing
+ *   the text) when it holds both. Within --frames (default 3600), else TIMEOUT with the text so far.
  * Exit codes: 0 pass/done, 1 fail, 2 timeout, 3 usage/load error, 77 ROM missing (CTest skip).
  */
 #include <inttypes.h>
@@ -75,6 +82,8 @@
 #include "png.h"
 #include "sms.h"
 #include "sms_debug.h"
+#include "snes.h"
+#include "snes_debug.h"
 #include "wav.h"
 
 #define REWIND_BUDGET (64u * 1024 * 1024)
@@ -86,9 +95,9 @@ enum { EXIT_PASS = 0, EXIT_FAILED = 1, EXIT_TIMEOUT = 2, EXIT_USAGE = 3, EXIT_SK
 
 /* The buttons, the tilt sensor while a TILT_ key is held (either console) and the rotation sensor while CW / CCW
  * are (as gbabench); a sensor is only touched once a script has moved it. */
-static void set_input(machine_t *m, uint16_t keys) {
+static void set_input(machine_t *m, uint32_t keys) {
     static bool turned, tilted;
-    machine_set_keys(m, keys & 0x3FF);
+    machine_set_keys(m, (uint16_t)(keys & 0xC3FF)); /* the buttons, X and Y included */
     if (keys & KEY_TILT_ANY) tilted = true;
     if (tilted) {
         machine_set_tilt(m, (int16_t)(((keys & KEY_TILT_RIGHT) ? TILT_HELD : 0) - ((keys & KEY_TILT_LEFT) ? TILT_HELD : 0)),
@@ -165,7 +174,7 @@ static int run_suite(machine_t *m, int group, long min_score, audio_out_t *audio
     long pressed_a = 10 + 4L * group;
     unsigned passed = 0, total = 0;
     for (long frame = 0; frame < SUITE_MAX_FRAMES; frame++) {
-        gba_set_keys(g, key_script_at(&ks, frame));
+        gba_set_keys(g, (uint16_t)key_script_at(&ks, frame));
         run_frame(m, audio);
         if (frame > pressed_a + 2 && read_suite_score(g, &passed, &total)) {
             printf("SUITE %s %u/%u\n", SUITE_GROUPS[group], passed, total);
@@ -215,6 +224,7 @@ static bool switch_machine(machine_t **m, const uint8_t *bios, size_t bios_size,
     uint8_t *state = malloc(size ? size : 1);
     machine_t *fresh = machine_create(machine_kind(*m));
     if (fresh && machine_nes(fresh)) nes_set_timing(machine_nes(fresh), nes_timing(machine_nes(*m)));
+    if (fresh && machine_snes(fresh)) snes_set_tv(machine_snes(fresh), snes_tv(machine_snes(*m)));
     if (fresh && machine_sms(fresh)) {
         sms_set_tv(machine_sms(fresh), sms_tv(machine_sms(*m)));
         sms_set_region(machine_sms(fresh), sms_region(machine_sms(*m)));
@@ -332,6 +342,48 @@ static int run_nes_log(nes_t *n, const char *log_path, const char *rom) {
     free(log);
     if (code == EXIT_PASS) printf("PASS %s (%d log lines)\n", rom, line_no);
     return code;
+}
+
+/* An SNES test ROM's BG1 text (see the top of this file) into text[]: 32 rows of 32 characters and newlines. */
+static void snes_screen_text(snes_t *s, int base, char text[32 * 33 + 1]) {
+    const uint8_t *vram = snes_debug_vram(s);
+    unsigned map = snes_debug_bg_map(s, 0);
+    char *p = text;
+    for (unsigned row = 0; row < 32; row++) {
+        for (unsigned col = 0; col < 32; col++) {
+            unsigned w = (map + row * 32 + col) & 0x7FFF;
+            int c = ((vram[w * 2] | vram[w * 2 + 1] << 8) & 0x3FF) + base;
+            *p++ = c >= 0x20 && c < 0x7F ? (char)c : ' ';
+        }
+        *p++ = '\n';
+    }
+    *p = '\0';
+}
+
+static bool has_fail(const char *text) {
+    for (const char *p = text; *p; p++)
+        if ((p[0] | 0x20) == 'f' && (p[1] | 0x20) == 'a' && (p[2] | 0x20) == 'i' && (p[3] | 0x20) == 'l') return true;
+    return false;
+}
+
+static int run_snes_screentext(machine_t *m, const char *expect, int base, long frames, const key_script_t *keys,
+                               audio_out_t *audio, const char *rom) {
+    static char text[32 * 33 + 1];
+    for (long frame = 0; frame < frames; frame++) {
+        set_input(m, key_script_at(keys, frame));
+        run_frame(m, audio);
+        snes_screen_text(machine_snes(m), base, text);
+        if (!strstr(text, expect)) continue;
+        if (has_fail(text)) {
+            printf("FAIL %s after %ld frames:\n%s", rom, frame + 1, text);
+            return EXIT_FAILED;
+        }
+        printf("PASS %s after %ld frames\n", rom, frame + 1);
+        return EXIT_PASS;
+    }
+    printf("TIMEOUT %s after %ld frames (pc=%02X:%04X):\n%s", rom, frames, snes_debug_cpu(machine_snes(m))->pbr,
+           snes_debug_cpu(machine_snes(m))->pc, text);
+    return EXIT_TIMEOUT;
 }
 
 /* blargg's NES protocol at $6000 (see the top of this file). */
@@ -473,7 +525,8 @@ static int usage(void) {
                     "                  [--shots-every <n> --shots-dir <dir>] [--notes] [--keys @<file>]\n"
                     "                  [--gb-serial <text> | --gb-memtext <text> | --gb-mooneye]\n"
                     "                  [--tv auto|ntsc|pal] [--nes-log <file> | --nes-memtext <text>]\n"
-                    "                  [--region auto|japan|overseas] [--console sms|gg|sg] [--sms-sramtext <text>]\n");
+                    "                  [--region auto|japan|overseas] [--console sms|gg|sg] [--sms-sramtext <text>]\n"
+                    "                  [--snes-screentext <text> [--text-base <n>]]\n");
     return EXIT_USAGE;
 }
 
@@ -501,6 +554,9 @@ int main(int argc, char **argv) {
     const char *gb_expect = "";
     const char *tv_arg = NULL, *nes_log = NULL, *nes_memtext = NULL;
     const char *region_arg = NULL, *console_arg = NULL, *sms_sramtext = NULL;
+    const char *snes_screentext = NULL;
+    long text_base = 0;
+    bool text_base_given = false;
     uint8_t *bios = NULL; /* kept for --state-at's new machine */
     size_t bios_size = 0;
     for (int i = 1; i < argc; i++) {
@@ -538,6 +594,11 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--region") && i + 1 < argc) region_arg = argv[++i];
         else if (!strcmp(argv[i], "--console") && i + 1 < argc) console_arg = argv[++i];
         else if (!strcmp(argv[i], "--sms-sramtext") && i + 1 < argc) sms_sramtext = argv[++i];
+        else if (!strcmp(argv[i], "--snes-screentext") && i + 1 < argc) snes_screentext = argv[++i];
+        else if (!strcmp(argv[i], "--text-base") && i + 1 < argc) {
+            text_base = strtol(argv[++i], NULL, 0);
+            text_base_given = true;
+        }
         else if (!strcmp(argv[i], "--cheat") && i + 1 < argc && cheat_count < MAX_CHEATS) cheat_paths[cheat_count++] = argv[++i];
         else if (!strcmp(argv[i], "--rewind-at") && i + 1 < argc) {
             char *end;
@@ -554,6 +615,7 @@ int main(int argc, char **argv) {
     if (hardware && !parse_hardware(hardware, &hw_flags)) return usage();
     if (tv_arg && strcmp(tv_arg, "auto") && strcmp(tv_arg, "ntsc") && strcmp(tv_arg, "pal")) return usage();
     if (nes_log && nes_memtext) return usage();
+    if (text_base_given && !snes_screentext) return usage();
     if (region_arg && strcmp(region_arg, "auto") && strcmp(region_arg, "japan") && strcmp(region_arg, "overseas"))
         return usage();
     if (console_arg && strcmp(console_arg, "sms") && strcmp(console_arg, "gg") && strcmp(console_arg, "sg"))
@@ -612,10 +674,11 @@ int main(int argc, char **argv) {
     gba_t *g = m ? machine_gba(m) : NULL; /* NULL: a Game Boy, NES or Master System family game */
     nes_t *nes = m ? machine_nes(m) : NULL;
     sms_t *sms = m ? machine_sms(m) : NULL;
+    snes_t *snes = m ? machine_snes(m) : NULL;
     audio_out_t audio = {AUDIO_HASH_INIT, {NULL, 0, 0}, false};
     int code = EXIT_USAGE;
     if (!m) {
-        fprintf(stderr, "%s: not a Game Boy, Game Boy Color, Game Boy Advance, NES, Master System, Game Gear or SG-1000 ROM\n",
+        fprintf(stderr, "%s: not a Game Boy, Game Boy Color, Game Boy Advance, NES, Master System, Game Gear, SG-1000 or SNES ROM\n",
                 rom_path);
         goto done;
     }
@@ -628,7 +691,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "%s: --cheat is for Game Boy Advance, NES, Master System, Game Gear and SG-1000 ROMs\n", rom_path);
         goto done;
     }
-    if (gb_test != GB_TEST_NONE && (g || nes || sms || state_at >= 0 || rewind_at >= 0 || shots_every > 0)) {
+    if (gb_test != GB_TEST_NONE && (g || nes || sms || snes || state_at >= 0 || rewind_at >= 0 || shots_every > 0)) {
         fprintf(stderr, "%s: the --gb-... test options are for Game Boy ROMs, without --state-at, --rewind-at or --shots-every\n",
                 rom_path);
         goto done;
@@ -637,8 +700,12 @@ int main(int argc, char **argv) {
         fprintf(stderr, "%s: --nes-log and --nes-memtext are for NES ROMs\n", rom_path);
         goto done;
     }
-    if (!nes && !sms && tv_arg) {
-        fprintf(stderr, "%s: --tv is for NES, Master System, Game Gear and SG-1000 ROMs\n", rom_path);
+    if (!nes && !sms && !snes && tv_arg) {
+        fprintf(stderr, "%s: --tv is for NES, Master System, Game Gear, SG-1000 and SNES ROMs\n", rom_path);
+        goto done;
+    }
+    if (!snes && snes_screentext) {
+        fprintf(stderr, "%s: --snes-screentext is for SNES ROMs\n", rom_path);
         goto done;
     }
     if (!sms && (region_arg || console_arg || sms_sramtext)) {
@@ -646,9 +713,9 @@ int main(int argc, char **argv) {
                 rom_path);
         goto done;
     }
-    bool nes_test = nes_log || nes_memtext || sms_sramtext;
+    bool nes_test = nes_log || nes_memtext || sms_sramtext || snes_screentext;
     if (nes_test && (state_at >= 0 || rewind_at >= 0 || shots_every > 0)) {
-        fprintf(stderr, "%s: the --nes-... and --sms-... test options go without --state-at, --rewind-at or --shots-every\n",
+        fprintf(stderr, "%s: the --nes-..., --sms-... and --snes-... test options go without --state-at, --rewind-at or --shots-every\n",
                 rom_path);
         goto done;
     }
@@ -662,6 +729,11 @@ int main(int argc, char **argv) {
         sms_set_region(sms, !region_arg || !strcmp(region_arg, "auto") ? sms_region_auto(file)
                             : !strcmp(region_arg, "japan")             ? SMS_REGION_JAPAN
                                                                        : SMS_REGION_OVERSEAS);
+    }
+    if (snes) {
+        snes_set_tv(snes, !tv_arg || !strcmp(tv_arg, "auto") ? snes_tv_auto(rom, rom_size, file)
+                          : !strcmp(tv_arg, "pal")             ? SNES_PAL
+                                                               : SNES_NTSC);
     }
     if (nes) {
         nes_set_timing(nes, !tv_arg || !strcmp(tv_arg, "auto") ? nes_timing_auto(rom, rom_size, file)
@@ -727,6 +799,8 @@ int main(int argc, char **argv) {
         code = run_nes_memtext(m, nes_memtext, frames, &audio, rom_path);
     } else if (sms_sramtext) {
         code = run_sms_sramtext(m, sms_sramtext, frames, &audio, rom_path);
+    } else if (snes_screentext) {
+        code = run_snes_screentext(m, snes_screentext, (int)text_base, frames, &keys, &audio, rom_path);
     } else {
         if (exact) {
             uint64_t *hash_before = NULL; /* the audio hash before each frame's sound was read */

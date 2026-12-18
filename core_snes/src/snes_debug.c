@@ -52,3 +52,7 @@ const uint8_t *snes_debug_cgram(const snes_t *s) {
 const uint8_t *snes_debug_oam(const snes_t *s) {
     return s->ppu.oam;
 }
+
+unsigned snes_debug_bg_map(const snes_t *s, int bg) {
+    return (unsigned)(s->ppu.bgsc[bg & 3] & 0xFC) << 8;
+}

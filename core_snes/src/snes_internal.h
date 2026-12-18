@@ -97,6 +97,7 @@ struct snes {
     uint16_t pad;     /* player 1's keys as the pad sends them (B first) */
     snes_io_t io;
     snes_ppu_t ppu;
+    uint16_t fb[SNES_WIDTH * SNES_HEIGHT];
     snes_page_t page[2048];
 };
 
