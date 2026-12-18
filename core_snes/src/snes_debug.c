@@ -57,6 +57,10 @@ const uint8_t *snes_debug_aram(const snes_t *s) {
     return s->apu.aram;
 }
 
+const uint8_t *snes_debug_dsp_regs(const snes_t *s) {
+    return s->dsp.reg;
+}
+
 const spc700_regs_t *snes_debug_smp(const snes_t *s) {
     return &s->apu.r;
 }

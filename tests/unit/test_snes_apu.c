@@ -216,8 +216,10 @@ TEST(snes_smp_stop_frame_returns) {
         CHECK_EQ(snes_debug_frames(s) - f0, 30);
         CHECK(snes_debug_clock(s) - c0 < 31 * 357368);
         CHECK(s->apu.r.stop || s->apu.r.sleep);
-        int16_t buf[4096];
-        CHECK_EQ(snes_audio_read(s, buf, 2048), 0); /* shortcut until Task 14: silence */
+        int16_t buf[4096 * 2];
+        size_t n = snes_audio_read(s, buf, 4096);
+        CHECK(n > 0); /* sound keeps coming: silence */
+        for (size_t i = 0; i < n * 2; i++) CHECK_EQ(buf[i], 0);
     }
     snes_destroy(s);
 }

@@ -40,6 +40,8 @@ if(NOT ANDROID)
         add_test(NAME nes_palette_table COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_nes_palette.py --check)
         # core_sms/src/palette.c is what tools/gen_sms_palette.py writes, byte for byte.
         add_test(NAME sms_palette_table COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_sms_palette.py --check)
+        # core_snes/src/gauss.c is what tools/gen_snes_gauss.py writes, byte for byte.
+        add_test(NAME snes_gauss_table COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_snes_gauss.py --check)
     endif()
     add_subdirectory(tools/common)
     add_subdirectory(tools/testrunner)

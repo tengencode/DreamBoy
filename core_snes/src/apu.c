@@ -25,7 +25,7 @@ uint8_t snes_smp_read(snes_t *s, uint16_t addr) {
         uint8_t v;
         switch (addr) {
         case 0xF2: return a->dsp_addr;
-        case 0xF3: return a->dsp[a->dsp_addr & 0x7F]; /* $80-$FF read $00-$7F */
+        case 0xF3: return snes_dsp_read(s, a->dsp_addr); /* $80-$FF read $00-$7F */
         case 0xF4: case 0xF5: case 0xF6: case 0xF7: return a->in[addr - 0xF4];
         case 0xF8: case 0xF9: return a->aram[addr];
         case 0xFD: case 0xFE: case 0xFF:
@@ -52,9 +52,7 @@ void snes_smp_write(snes_t *s, uint16_t addr, uint8_t v) {
         a->control = v;
         break;
     case 0xF2: a->dsp_addr = v; break;
-    case 0xF3:
-        if (a->dsp_addr < 0x80) a->dsp[a->dsp_addr] = v; /* $80-$FF: read-only mirrors */
-        break;
+    case 0xF3: snes_dsp_write(s, a->dsp_addr, v); break;
     case 0xF4: case 0xF5: case 0xF6: case 0xF7: a->out[addr - 0xF4] = v; break;
     case 0xFA: case 0xFB: case 0xFC: a->target[addr - 0xFA] = v; break;
     default: break;
@@ -81,6 +79,8 @@ void snes_apu_reset(snes_t *s) {
     memset(a, 0, sizeof *a); /* sound RAM powers on $00 (a fixed pattern, spec §5.2) */
     a->control = 0xB0;       /* the start-up program on, the ports cleared, the timers off */
     smp_reset(s);            /* PC from $FFFE: $FFC0 */
+    snes_dsp_reset(s);
+    memset(&s->audio, 0, sizeof s->audio);
 }
 
 int snes_apu_step(snes_t *s) {
@@ -102,6 +102,7 @@ void snes_apu_run(snes_t *s) {
         }
         a->acc -= n * hz;
     }
+    snes_dsp_run(s); /* the samples due by now */
 }
 
 uint8_t snes_apu_port_read(snes_t *s, unsigned port) {

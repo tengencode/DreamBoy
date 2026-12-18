@@ -108,12 +108,45 @@ typedef struct {
     spc700_regs_t r;
     uint8_t in[4], out[4];  /* in: the CPU's writes to $2140-$2143 (the SMP reads $F4-$F7); out: the SMP's */
     uint8_t control, test, dsp_addr; /* $F1, $F0, $F2 */
-    uint8_t dsp[128];       /* the S-DSP's registers (Task 14 gives them their voices) */
     uint8_t target[3], stage[3], counter[3]; /* $FA-$FC; each timer's stage; $FD-$FF (4 bits) */
     uint64_t cycles;        /* SMP cycles since power-on: the timers' dividers count them */
     uint64_t last;          /* the master clock the SMP has been caught up to */
     int64_t acc;            /* master clocks x 1,024,000 not yet run, less SMP cycles x the master rate (< 0: debt) */
 } snes_apu_t;
+
+/* One S-DSP voice (dsp.c). */
+typedef struct {
+    uint16_t brr;       /* the BRR block being decoded */
+    uint16_t cnt;       /* the pitch counter's fraction of a sample (12 bits; bits 4-11 index the interpolation) */
+    uint16_t env;       /* the envelope, 0-7FFh */
+    uint8_t nib, hdr;   /* the block's next nibble (0-16) and its header */
+    uint8_t mode;       /* attack, decay, sustain, release */
+    uint8_t kon_delay;  /* the empty samples left after a key-on */
+    int16_t hist[4];    /* the last decoded samples, 15 bits, oldest first */
+    int16_t out;        /* the last output (OUTX x 128; pitch modulation's source) */
+} snes_voice_t;
+
+/* The S-DSP (dsp.c) and the converter to 32,768 Hz (resample.c). Cleared at power-on. */
+typedef struct {
+    uint8_t reg[128];
+    snes_voice_t v[8];
+    uint8_t kon_new;    /* KON bits written since the last poll */
+    uint8_t echo_slot;  /* the newest of echo_hist */
+    uint16_t counter;   /* the envelope / noise rate counter, $77FF down to 0 */
+    uint16_t noise;     /* the 15-bit noise level */
+    uint16_t echo_pos, echo_len; /* the echo buffer's offset and its length (latched at offset 0) */
+    int16_t echo_hist[8][2];     /* the echo buffer's last 8 stereo samples, for the FIR filter */
+    uint32_t sample;    /* samples made since power-on (KON / KOFF are polled on the even ones) */
+    uint64_t done;      /* the SMP cycle the DSP has been run to (a sample every 32) */
+    int16_t rs_hist[4][2]; /* the converter's last four input samples, oldest first */
+    uint8_t rs_phase;   /* the converter's next output, in 128ths of an input sample */
+} snes_dsp_t;
+
+#define SNES_AUDIO_BUF 2048 /* stereo frames kept for snes_audio_read */
+typedef struct {
+    int16_t buf[SNES_AUDIO_BUF * 2]; /* the sound not yet read, oldest at head */
+    uint32_t head, count;
+} snes_audio_t;
 
 struct snes {
     uint8_t *rom;       /* the file without a copier header, mirrored up to a power of two (rom_mask + 1 bytes) */
@@ -137,6 +170,8 @@ struct snes {
     snes_ppu_t ppu;
     snes_dma_t dma;
     snes_apu_t apu;
+    snes_dsp_t dsp;
+    snes_audio_t audio; /* the sound not yet read */
     uint16_t fb[SNES_WIDTH * SNES_HEIGHT];
     snes_page_t page[2048];
 };
@@ -207,6 +242,17 @@ uint8_t snes_apu_port_read(snes_t *s, unsigned port);  /* $2140-$217F from the C
 void snes_apu_port_write(snes_t *s, unsigned port, uint8_t v);
 uint8_t snes_smp_read(snes_t *s, uint16_t addr);       /* one SMP access: a cycle, then the byte */
 void snes_smp_write(snes_t *s, uint16_t addr, uint8_t v);
+
+/* dsp.c, gauss.c, resample.c: the S-DSP and the sound at 32,768 Hz */
+extern const int16_t snes_gauss[512]; /* the interpolation weights (tools/gen_snes_gauss.py) */
+void snes_dsp_reset(snes_t *s);
+void snes_dsp_run(snes_t *s); /* the samples due up to the SMP's cycle count */
+uint8_t snes_dsp_read(snes_t *s, uint8_t addr);         /* $F3 with $F2 = addr, after the catch-up */
+void snes_dsp_write(snes_t *s, uint8_t addr, uint8_t v);
+int snes_brr_decode(int nibble, int shift, int filter, int old, int older); /* one BRR sample, 15 bits */
+int snes_gauss_interp(const int16_t h[4], unsigned i);  /* oldest first; i = the counter's bits 4-11 */
+void snes_resample_weights(unsigned phase, int w[4]);   /* Q14, phase in 128ths */
+void snes_resample_push(snes_t *s, int16_t l, int16_t r); /* one 32 kHz sample in; 0-2 at 32,768 Hz out */
 
 /* cpu.c: the main CPU, the 65816 template's instance */
 int snes_cpu_step(snes_t *s); /* the template's step: 0 while stopped or waiting */

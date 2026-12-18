@@ -69,10 +69,6 @@ const uint16_t *snes_framebuffer(const snes_t *s) {
     return s->fb;
 }
 
-size_t snes_audio_read(snes_t *s, int16_t *out, size_t max_frames) {
-    return 0; /* shortcut: no sound until Task 14 */
-}
-
 const uint8_t *snes_wram(const snes_t *s) {
     return s->wram;
 }

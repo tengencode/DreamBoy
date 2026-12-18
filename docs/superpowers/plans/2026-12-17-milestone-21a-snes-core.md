@@ -779,7 +779,7 @@ cubic Hermite (Catmull-Rom) interpolation** whose 128 phase weight sets are comp
 so the PC and the phone give the same bits. The output is clamped to int16 and kept in a 2-frame buffer
 (`snes_audio_read`; older samples dropped, as in the other cores). The buffer is part of a state.
 
-- [ ] **Step 1: Failing tests:** `snes_dsp_brr_filters` (each filter and range against values worked out from the
+- [x] **Step 1: Failing tests:** `snes_dsp_brr_filters` (each filter and range against values worked out from the
   documented formula, with the clamp and the 15-bit wrap), `snes_dsp_brr_loop_end` (`ENDX`, the loop address from the
   directory), `snes_dsp_pitch` (a voice at pitch $1000 plays its samples 1:1: 32,000 samples a second), `snes_dsp_gauss`
   (the generated table's four weights for phases 0, 128 and 255 against fullsnes's listed values; interpolation of a
@@ -793,11 +793,11 @@ so the PC and the phone give the same bits. The output is clamped to int16 and k
   1.5 dB; nothing above −50 dB at any other frequency in a 4,096-point DFT: "no tone audibly dulled or doubled"),
   `snes_resample_integer_only` (the weights are equal to a stored table of 128 × 4 numbers: the same on every machine),
   `snes_audio_silence_zero`.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests:** blargg's `spc_dsp6` (each listed test's verdict on screen; time-boxed; recorded),
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests:** blargg's `spc_dsp6` (each listed test's verdict on screen; time-boxed; recorded),
   PeterLemon's five `SPC700/*` sound demos (`--wav`, then `python tools/wav_probe.py`: pitch, no silence or clipping;
   `audio` hash locked), the 240p suite's sound screens (its sound test by `--wav`). Record.
-- [ ] **Step 6:** Commit `snes: the S-DSP and the sound path at 32,768 Hz`.
+- [x] **Step 6:** Commit `snes: the S-DSP and the sound path at 32,768 Hz`.
 
 ### Task 15: The save file, save states and rewind; the European TV system end to end; our own test ROMs
 
