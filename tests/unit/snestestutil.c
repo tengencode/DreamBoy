@@ -80,3 +80,30 @@ void snestu_go(snes_t *s, int v, uint32_t off) {
         s->clock = s->io.next_event;
     }
 }
+
+uint16_t snestu_px(const snes_t *s, unsigned x, unsigned y) {
+    return snes_framebuffer(s)[y * SNES_WIDTH + x];
+}
+
+static void vram_word(snes_t *s, unsigned a, uint16_t v) {
+    a &= 0x7FFF;
+    s->ppu.vram[a * 2] = (uint8_t)v, s->ppu.vram[a * 2 + 1] = (uint8_t)(v >> 8);
+}
+
+void snestu_tile(snes_t *s, int bpp, unsigned index, const uint8_t px[64]) {
+    for (unsigned r = 0; r < 8; r++)
+        for (int k = 0; k < bpp; k += 2) {
+            uint16_t v = 0;
+            for (unsigned i = 0; i < 8; i++)
+                v |= (uint16_t)((px[r * 8 + i] >> k & 1) << (7 - i) | (px[r * 8 + i] >> (k + 1) & 1) << (15 - i));
+            vram_word(s, index * (unsigned)bpp * 4 + r + (unsigned)k * 4, v);
+        }
+}
+
+void snestu_map(snes_t *s, int bg, unsigned col, unsigned row, uint16_t entry) {
+    uint8_t sc = s->ppu.bgsc[bg];
+    unsigned a = (unsigned)(sc & 0xFC) << 8 | (row & 31) << 5 | (col & 31);
+    if ((col & 32) && (sc & 1)) a += 0x400;
+    if ((row & 32) && (sc & 2)) a += sc & 1 ? 0x800 : 0x400;
+    vram_word(s, a, entry);
+}

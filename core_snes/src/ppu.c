@@ -60,7 +60,10 @@ void snes_ppu_write(snes_t *s, uint8_t reg, uint8_t v) {
         p->oam_addr = (p->oam_addr + 1) & 0x3FF;
         break;
     case 0x05: p->bgmode = v; break;
-    case 0x06: p->mosaic = v; break;
+    case 0x06:
+        p->mosaic = v;
+        p->mos_start = s->io.v + 1; /* the vertical count starts again on the next line */
+        break;
     case 0x07: case 0x08: case 0x09: case 0x0A: p->bgsc[reg - 7] = v; break;
     case 0x0B: case 0x0C: p->bgnba[reg - 0x0B] = v; break;
     case 0x0D: case 0x0F: case 0x11: case 0x13: {

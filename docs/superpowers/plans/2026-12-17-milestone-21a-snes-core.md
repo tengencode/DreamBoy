@@ -652,17 +652,17 @@ frame or the register write), **direct colour** (8 bpp with `CGWSEL` bit 0), mod
 rows are decoded whole, 8 pixels at a time, into line buffers of colour index + priority per layer. A layer that is
 neither on the main nor the sub screen is skipped.
 
-- [ ] **Step 1: Failing drawing tests** (pixel-exact scenes built in VRAM / CGRAM through the ports): each mode's layers
+- [x] **Step 1: Failing drawing tests** (pixel-exact scenes built in VRAM / CGRAM through the ports): each mode's layers
   and depths, `snes_ppu_bg_priorities` (each mode's order with tile priorities, mode 1's BG3 bit), `snes_ppu_bg_scroll`
   (H / V scroll, 64-wide maps, wrap at 1,024), `snes_ppu_bg_16x16`, `snes_ppu_offset_per_tile` (modes 2, 4, 6),
   `snes_ppu_mosaic`, `snes_ppu_direct_colour`, `snes_ppu_line_split` (a scroll write between `snes_debug_step`s in the
   middle of line 100 shows from line 101; an HDMA-written scroll shows on its own line), `snes_ppu_layers_off_skipped`
   (with every layer off the line costs no tile decoding: a counter in the debug build).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Run the text-based ROMs of Task 8 that waited for drawing, and lock their hashes. Then run
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Run the text-based ROMs of Task 8 that waited for drawing, and lock their hashes. Then run
   PeterLemon's `HelloWorld` and the `BGMAP` set and compare each screenshot with its `.png`
   (`python tools/png_compare.py`). A difference is either fixed or recorded with its reason.
-- [ ] **Step 6:** Commit `snes: the backgrounds of modes 0-6, line by line`.
+- [x] **Step 6:** Commit `snes: the backgrounds of modes 0-6, line by line`.
 
 ### Task 11: The picture — sprites, windows, colour math and the 256-wide output
 

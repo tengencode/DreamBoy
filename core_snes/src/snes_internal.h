@@ -77,6 +77,8 @@ typedef struct {
     bool hct_high, vct_high; /* $213C / $213D's byte flip-flops */
     bool range_over, time_over; /* STAT77's sprite flags (Task 11) */
     uint8_t mdr1, mdr2;    /* each chip's open bus: the last byte it put on the bus */
+    int mos_start;         /* the line the mosaic's vertical count starts at (1, or the line after a MOSAIC write) */
+    uint64_t tile_rows;    /* tile rows decoded (counted in the debug build: hidden layers must cost nothing) */
 } snes_ppu_t;
 
 /* One DMA / HDMA channel's registers, $43x0-$43xB (dma.c). */
@@ -158,6 +160,9 @@ void snes_ppu_reset(snes_t *s);
 uint8_t snes_ppu_read(snes_t *s, uint8_t reg);
 void snes_ppu_write(snes_t *s, uint8_t reg, uint8_t v);
 void snes_ppu_vblank(snes_t *s); /* at VBlank's start: the OAM address reload */
+
+/* ppu_draw.c */
+void snes_ppu_draw_line(snes_t *s, int line); /* line 1-224 into the picture's row line - 1, at the line's draw point */
 
 /* cpu.c: the main CPU, the 65816 template's instance */
 int snes_cpu_step(snes_t *s); /* the template's step: 0 while stopped or waiting */

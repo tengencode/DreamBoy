@@ -60,12 +60,12 @@ static inline int speed(const snes_t *s, uint32_t a) {
     return 8;
 }
 
-/* Multiply and divide (fullsnes, "SNES Maths Multiply/Divide"): one step a CPU cycle, the result whole after 8 or
- * 16 cycles. Multiply adds WRMPYB shifted for each bit of WRMPYA from the low one, so RDDIV ends as WRMPYB as fullsnes
+/* Multiply and divide (fullsnes, "SNES Maths Multiply/Divide"; Jonas Quinn's muldiv test ROMs): one step a CPU
+ * cycle, the result whole after 8 or 16 cycles; a start while one runs only clears or reloads RDMPY. Multiply adds WRMPYB shifted for each bit of WRMPYA from the low one, so RDDIV ends as WRMPYB as fullsnes
  * says; divide takes one quotient bit from the high one, so dividing by 0 gives $FFFF and the dividend back. */
-static void math_run(snes_t *s) {
+/* due: the steps that have had their cycle. */
+static void math_run(snes_t *s, uint64_t due) {
     snes_io_t *io = &s->io;
-    uint64_t due = s->cyc - 1 - io->m_cyc; /* the cycles between the start and this access */
     unsigned total = io->m_div ? 16 : 8;
     while (io->m_left && total - io->m_left < due) {
         if (io->m_div) {
@@ -83,6 +83,13 @@ static void math_run(snes_t *s) {
 
 static void math_start(snes_t *s, bool div, uint8_t v) {
     snes_io_t *io = &s->io;
+    /* One is running (mul_behavior / div_behavior): it goes on and only the result so far changes; a division's step
+     * in this very cycle comes before the reload. */
+    math_run(s, s->cyc - io->m_cyc - !div);
+    if (io->m_left) {
+        io->rdmpy = div ? io->wrdiv : 0;
+        return;
+    }
     io->m_div = div;
     io->m_operand = v;
     io->m_left = div ? 16 : 8;
@@ -121,10 +128,10 @@ uint8_t snes_reg_read(snes_t *s, uint32_t off) {
         return v;
     case 0x4212: return (uint8_t)((s->mdr & 0x3E) | snes_hvbjoy(s));
     case 0x4213: return io->wrio;
-    case 0x4214: math_run(s); return (uint8_t)io->rddiv;
-    case 0x4215: math_run(s); return io->rddiv >> 8;
-    case 0x4216: math_run(s); return (uint8_t)io->rdmpy;
-    case 0x4217: math_run(s); return io->rdmpy >> 8;
+    case 0x4214: math_run(s, s->cyc - 1 - io->m_cyc); return (uint8_t)io->rddiv;
+    case 0x4215: math_run(s, s->cyc - 1 - io->m_cyc); return io->rddiv >> 8;
+    case 0x4216: math_run(s, s->cyc - 1 - io->m_cyc); return (uint8_t)io->rdmpy;
+    case 0x4217: math_run(s, s->cyc - 1 - io->m_cyc); return io->rdmpy >> 8;
     case 0x4218: case 0x4219: case 0x421A: case 0x421B: case 0x421C: case 0x421D: case 0x421E: case 0x421F:
         return (uint8_t)(io->joy[(off - 0x4218) >> 1] >> (off & 1) * 8);
     default:

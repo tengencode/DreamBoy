@@ -23,6 +23,15 @@ void snestu_code(snes_t *s, uint32_t addr24, const uint8_t *code, size_t n);
  * syncing on the way; the events at off itself are left for the next access. Offsets 539-577 cannot be reached. */
 void snestu_go(snes_t *s, int v, uint32_t off);
 
+/* The picture's pixel at (x, y): BGR555. */
+uint16_t snestu_px(const snes_t *s, unsigned x, unsigned y);
+
+/* Tile `index` of a bpp-deep character set at VRAM word 0, from its 64 colour numbers (row by row, left first). */
+void snestu_tile(snes_t *s, int bpp, unsigned index, const uint8_t px[64]);
+
+/* The map entry of layer bg (0-3) at map column col, row row, at BGnSC's address and size. */
+void snestu_map(snes_t *s, int bg, unsigned col, unsigned row, uint16_t entry);
+
 /* The bitwise CRC-32 (the reference the core's CRC is checked against). */
 uint32_t snestu_crc32(const uint8_t *p, size_t n);
 

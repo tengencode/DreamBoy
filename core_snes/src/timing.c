@@ -9,6 +9,9 @@
 enum { REFRESH_AT = 538, REFRESH_CLOCKS = 40, NMI_AT = 2, JOY_AT = 130, JOY_CLOCKS = 4224 };
 /* HDMA (plan 21a Task 9): the set-up at V = 0, clock 24; a visible line's transfers at clock 1,104, in its HBlank. */
 enum { HDMA_INIT_AT = 24, HDMA_AT = 1104 };
+/* The draw point (plan 21a Task 10): clock 88, dot 22, where the picture's left edge begins (SNESdev wiki, "Timing").
+ * A line is drawn from the registers as they stand then: after the previous line's HDMA and HBlank writes. */
+enum { DRAW_AT = 88 };
 
 static int vblank_line(const snes_t *s) {
     return s->io.overscan ? 240 : 225;
@@ -52,13 +55,14 @@ static int irq_offset(const snes_t *s) {
 
 static void plan(snes_t *s) {
     snes_io_t *io = &s->io;
-    int best = io->line_len, at[6] = {REFRESH_AT, -1, -1, irq_offset(s), -1, -1};
+    int best = io->line_len, at[7] = {REFRESH_AT, -1, -1, irq_offset(s), -1, -1, -1};
+    if (io->v >= 1 && io->v < vblank_line(s)) at[6] = DRAW_AT;
     if (io->v == vblank_line(s)) at[1] = NMI_AT, at[2] = JOY_AT;
     if (s->dma.hdmaen) {
         if (io->v == 0) at[4] = HDMA_INIT_AT;
         if (io->v < vblank_line(s)) at[5] = HDMA_AT;
     }
-    for (int i = 0; i < 6; i++)
+    for (int i = 0; i < 7; i++)
         if (at[i] > io->done && at[i] < best) best = at[i];
     io->next_event = io->line_start + (uint64_t)best;
 }
@@ -102,6 +106,7 @@ void snes_sync(snes_t *s) {
             }
             if (io->v == vblank_line(s) && x == JOY_AT && (io->nmitimen & 1)) auto_joypad(s);
             if (x == irq_offset(s) && !io->timeup) io->timeup = true, io->irq_at = io->next_event;
+            if (x == DRAW_AT && io->v >= 1 && io->v < vblank_line(s)) snes_ppu_draw_line(s, io->v);
             if (s->dma.hdmaen && x == HDMA_INIT_AT && io->v == 0) snes_hdma_init(s);
             if (s->dma.hdmaen && x == HDMA_AT && io->v < vblank_line(s)) snes_hdma_line(s);
             io->done = (int16_t)x;

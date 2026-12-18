@@ -110,8 +110,7 @@ TEST(snes_dma_timing) {
     snestu_go(s, 10, 5); /* far from the refresh pause; the write ends 3 clocks past an 8-clock edge */
     w(s, 0x420B, 0x03);
     uint64_t at = s->clock; /* the write cycle's end */
-    snes_debug_step(s);
-    CHECK(!s->dma.active);
+    while (s->dma.active) snes_debug_step(s); /* line events (the draw point) come in between */
     /* Aligned to 8 clocks, 8 of overhead, then 8 a channel and 8 a byte. */
     uint64_t start = (at + 7) & ~(uint64_t)7;
     CHECK_EQ(s->clock - start, 8 + (8 + 10 * 8) + (8 + 5 * 8));

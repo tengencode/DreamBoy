@@ -89,6 +89,7 @@ TEST(snes_mul_div) {
         for (unsigned i = 0; i < done; i++)
             if (a >> i & 1) want += (unsigned)b << i;
         CHECK_EQ(snes_debug_read(s, 0x004216), want & 0xFF);
+        cycles(s, 8); /* let it end before the next one starts */
     }
     snes_debug_write(s, 0x004203, b);
     cycles(s, 8);
@@ -102,6 +103,7 @@ TEST(snes_mul_div) {
     snes_debug_write(s, 0x004206, divisor);
     cycles(s, 5);
     CHECK_EQ(snes_debug_read(s, 0x004214), (dividend >> 11) / divisor); /* five bits done */
+    cycles(s, 16);
     snes_debug_write(s, 0x004206, divisor);
     cycles(s, 16);
     CHECK_EQ(rd16(s, 0x004214), dividend / divisor);
@@ -144,5 +146,39 @@ TEST(snes_wrio_latch) {
     CHECK(!s->io.latched);
     snes_debug_write(s, 0x004201, 0xFF); /* 0 -> 1: nothing */
     CHECK(!s->io.latched);
+    snes_destroy(s);
+}
+
+/* A write that would start one while one runs (mul_behavior's and div_behavior's own messages): WRMPYB clears the
+ * result so far and WRDIVB reloads WRDIV into RDMPY; the running one goes on, nothing restarts. */
+TEST(snes_mul_div_written_while_running) {
+    snes_t *s = snestu_machine(SNES_MAP_LOROM, 256, 0, 0);
+    CHECK(s != NULL);
+    const unsigned a = 0xB7, b = 0xC5;
+    snes_debug_write(s, 0x004202, (uint8_t)a);
+    snes_debug_write(s, 0x004203, (uint8_t)b);
+    cycles(s, 3);
+    snes_debug_write(s, 0x004203, 0x11); /* the fourth cycle: three steps done */
+    cycles(s, 10);
+    unsigned want = 0;
+    for (unsigned i = 3; i < 8; i++)
+        if (a >> i & 1) want += b << i;
+    CHECK_EQ(rd16(s, 0x004216), want & 0xFFFF);
+    CHECK_EQ(rd16(s, 0x004214), b); /* RDDIV shifted out as before */
+    /* Divide 50000 by 7, then WRDIVB again in the sixth cycle: the remainder starts over from the dividend. */
+    snes_debug_write(s, 0x004204, 50000 & 0xFF);
+    snes_debug_write(s, 0x004205, 50000 >> 8);
+    snes_debug_write(s, 0x004206, 7);
+    cycles(s, 5);
+    snes_debug_write(s, 0x004206, 3);
+    cycles(s, 20);
+    unsigned q = 0, r = 50000;
+    for (int bit = 15; bit >= 0; bit--) {
+        if (bit == 9) r = 50000; /* the reload, after the write cycle's own step (six done) */
+        q <<= 1;
+        if (r >= 7u << bit) r -= 7u << bit, q |= 1;
+    }
+    CHECK_EQ(rd16(s, 0x004214), q & 0xFFFF);
+    CHECK_EQ(rd16(s, 0x004216), r);
     snes_destroy(s);
 }
