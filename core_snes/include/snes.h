@@ -59,6 +59,7 @@ snes_tv_t snes_tv_auto(const uint8_t *rom, size_t size, const char *name);
 bool snes_header_valid(const uint8_t *rom, size_t size);
 snes_err_t snes_load_rom(snes_t *s, const uint8_t *rom, size_t size); /* copies; powers on; unchanged on an error */
 void snes_reset(snes_t *s); /* power off and on; nothing without a game */
+void snes_run_frame(snes_t *s); /* one frame's master clocks (Task 6 makes it end at VBlank) */
 uint32_t snes_rom_crc32(const snes_t *s); /* of the whole file, a copier header included */
 const char *snes_title(const snes_t *s);  /* the header's title, trailing spaces trimmed (the app uses the file name) */
 const uint8_t *snes_wram(const snes_t *s); /* 128 KiB */

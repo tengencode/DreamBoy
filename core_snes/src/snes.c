@@ -26,6 +26,22 @@ void snes_reset(snes_t *s) {
     /* Power-on memory: a fixed pattern, the same every time (spec §5.2). WRAM is $55; sound RAM, VRAM, CGRAM and
      * OAM power on as $00 when their tasks add them. */
     memset(s->wram, 0x55, sizeof s->wram);
+    s->clock = 0;
+    s->mdr = 0;
+    s->memsel = false;
+    s->wmadd = 0;
+    memset(&s->cpu, 0, sizeof s->cpu);
+    s->cpu.s = 0x01FF;
+    snes_bus_map(s);
+    snes_cpu_reset(s);
+}
+
+void snes_run_frame(snes_t *s) {
+    if (!s->rom) return;
+    /* shortcut: a frame's clocks with no line events; Task 6 ends it at VBlank */
+    uint64_t end = s->clock + 1364u * (s->tv == SNES_PAL ? 312 : 262);
+    while (s->clock < end)
+        if (!snes_cpu_step(s)) s->clock = end; /* stopped or waiting: nothing else runs yet */
 }
 
 const uint8_t *snes_wram(const snes_t *s) {

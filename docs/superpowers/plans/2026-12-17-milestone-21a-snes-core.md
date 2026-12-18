@@ -458,14 +458,14 @@ cartridge's ROM or RAM drives the bus. WRAM is 128 KiB at `$7E–$7F`, its first
 (spec §5.2): a read nothing drives returns the last byte the CPU's bus carried (`s->mdr`), and so do the unused bits
 of the registers that have them. The `$21xx` / `$42xx` / `$43xx` registers land in stubs until Tasks 6, 7 and 9.
 
-- [ ] **Step 1: Failing tests:** `snes_map_every_bank` (Review Focus 2: each layout with RAM 0 / 2 KiB / 128 KiB,
+- [x] **Step 1: Failing tests:** `snes_map_every_bank` (Review Focus 2: each layout with RAM 0 / 2 KiB / 128 KiB,
   every bank at the offsets listed; the bank-number bytes of `snestu_rom` read where the layout puts them; no sanitizer
   report), `snes_wram_mirrors_port` (`$2180` with the address auto-incrementing and wrapping at 128 KiB),
   `snes_access_speeds` (one instruction of each region against `snes_debug_clock`, with and without `MEMSEL`),
   `snes_open_bus` (a read of an unmapped `$5000` after `LDA $1234` returns the last byte fetched), `snes_reset_state`
   (emulation mode, I set, D clear, PC from $FFFC, S = $01FF).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `snes: the memory map of the four layouts and the access speeds`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `snes: the memory map of the four layouts and the access speeds`.
 
 ### Task 6: Timing — lines and frames, interrupts, joypads, multiply and divide
 

@@ -40,3 +40,23 @@ uint32_t snestu_crc32(const uint8_t *p, size_t n) {
     }
     return ~crc;
 }
+
+snes_t *snestu_machine(snes_map_t map, size_t kib, uint8_t chip, uint8_t ram_byte) {
+    size_t size;
+    uint8_t *rom = snestu_rom(map, kib, chip, ram_byte, &size);
+    snes_t *s = snes_create();
+    if (s && snes_load_rom(s, rom, size) != SNES_OK) {
+        snes_destroy(s);
+        s = NULL;
+    }
+    free(rom);
+    return s;
+}
+
+void snestu_code(snes_t *s, uint32_t addr24, const uint8_t *code, size_t n) {
+    for (size_t i = 0; i < n; i++) s->wram[((addr24 & 0x1FFFF) + i) & 0x1FFFF] = code[i];
+    w65816_regs_t r = *snes_debug_cpu(s);
+    r.pbr = (uint8_t)(addr24 >> 16);
+    r.pc = (uint16_t)addr24;
+    snes_debug_set_cpu(s, &r);
+}

@@ -2,6 +2,7 @@
 #define SNES_DEBUG_H
 
 #include "snes.h"
+#include "w65816_regs.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -24,6 +25,14 @@ typedef struct {
 /* Pure: what the internal header says. rom is without a copier header; false when size is not 32 KiB to 8 MiB. */
 bool snes_cart_parse(const uint8_t *rom, size_t size, snes_cart_info_t *out);
 const snes_cart_info_t *snes_debug_cart(const snes_t *s);
+
+const w65816_regs_t *snes_debug_cpu(const snes_t *s);
+void snes_debug_set_cpu(snes_t *s, const w65816_regs_t *r);
+uint8_t snes_debug_peek(const snes_t *s, uint32_t addr24);            /* the CPU's view, no side effects, no time */
+void snes_debug_step(snes_t *s);                                      /* one CPU step (instruction or interrupt entry) */
+uint64_t snes_debug_clock(const snes_t *s);                           /* master clocks since power-on */
+uint8_t snes_debug_read(snes_t *s, uint32_t addr24);                  /* a CPU bus access now: its time and side effects */
+void snes_debug_write(snes_t *s, uint32_t addr24, uint8_t v);
 
 #ifdef __cplusplus
 }

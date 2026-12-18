@@ -3,3 +3,31 @@
 const snes_cart_info_t *snes_debug_cart(const snes_t *s) {
     return &s->cart;
 }
+
+const w65816_regs_t *snes_debug_cpu(const snes_t *s) {
+    return &s->cpu;
+}
+
+void snes_debug_set_cpu(snes_t *s, const w65816_regs_t *r) {
+    s->cpu = *r;
+}
+
+uint8_t snes_debug_peek(const snes_t *s, uint32_t addr24) {
+    return snes_bus_peek(s, addr24);
+}
+
+void snes_debug_step(snes_t *s) {
+    snes_cpu_step(s);
+}
+
+uint64_t snes_debug_clock(const snes_t *s) {
+    return s->clock;
+}
+
+uint8_t snes_debug_read(snes_t *s, uint32_t addr24) {
+    return snes_bus_read(s, addr24 & 0xFFFFFF);
+}
+
+void snes_debug_write(snes_t *s, uint32_t addr24, uint8_t v) {
+    snes_bus_write(s, addr24 & 0xFFFFFF, v);
+}
