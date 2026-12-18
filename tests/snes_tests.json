@@ -1,6 +1,7 @@
 {"tests": [
   {"name": "gilyon_cputest_basic", "rom": "gilyon/cputest-basic.sfc", "mode": "screentext", "expect": "Success", "frames": 600},
   {"name": "gilyon_cputest_full", "rom": "gilyon/cputest-full.sfc", "mode": "screentext", "expect": "Success", "frames": 600},
+  {"name": "gilyon_spctest", "rom": "gilyon/spctest.sfc", "mode": "screentext", "expect": "Success", "frames": 600},
   {"name": "peterlemon_cpu_adc", "rom": "peterlemon/CPUTest/CPU/ADC/CPUADC.sfc", "mode": "hash", "hash": "a80117fddca31a7b", "frames": 300},
   {"name": "peterlemon_cpu_and", "rom": "peterlemon/CPUTest/CPU/AND/CPUAND.sfc", "mode": "hash", "hash": "fb81412e9ee91fe7", "frames": 300},
   {"name": "peterlemon_cpu_asl", "rom": "peterlemon/CPUTest/CPU/ASL/CPUASL.sfc", "mode": "hash", "hash": "e6c8054e1a3a1a59", "frames": 300},
@@ -78,5 +79,20 @@
   {"name": "ud_hdma_21ff_glitch", "rom": "undisbeliever/hdma-21ff-glitch.sfc", "mode": "hash", "hash": "b6e3d83c0e7d53b6", "frames": 300},
   {"name": "ud_inidisp_brightness_delay", "rom": "undisbeliever/inidisp_brightness_delay.sfc", "mode": "hash", "hash": "c949582135550325", "frames": 300},
   {"name": "ud_inidisp_enable_display_mid_frame", "rom": "undisbeliever/inidisp_enable_display_mid_frame.sfc", "mode": "hash", "hash": "63a0a00368a46444", "frames": 300},
-  {"name": "ud_inidisp_forgot_to_force_blank", "rom": "undisbeliever/inidisp_forgot_to_force_blank.sfc", "mode": "hash", "hash": "d81fda7e7461d636", "frames": 300}
+  {"name": "ud_inidisp_forgot_to_force_blank", "rom": "undisbeliever/inidisp_forgot_to_force_blank.sfc", "mode": "hash", "hash": "d81fda7e7461d636", "frames": 300},
+  {"name": "peterlemon_spc700_adc", "rom": "peterlemon/CPUTest/SPC700/ADC/SPC700ADC.sfc", "mode": "hash", "hash": "e06ff19e11958ff3", "frames": 2000, "slow": true},
+  {"name": "peterlemon_spc700_and", "rom": "peterlemon/CPUTest/SPC700/AND/SPC700AND.sfc", "mode": "hash", "hash": "799fb794512df39b", "frames": 2000, "slow": true},
+  {"name": "peterlemon_spc700_dec", "rom": "peterlemon/CPUTest/SPC700/DEC/SPC700DEC.sfc", "mode": "hash", "hash": "b9f286a8200d6ebf", "frames": 2000, "slow": true},
+  {"name": "peterlemon_spc700_eor", "rom": "peterlemon/CPUTest/SPC700/EOR/SPC700EOR.sfc", "mode": "hash", "hash": "1eba4b21f7a4a653", "frames": 2000, "slow": true},
+  {"name": "peterlemon_spc700_inc", "rom": "peterlemon/CPUTest/SPC700/INC/SPC700INC.sfc", "mode": "hash", "hash": "5b104bb6c7d690c1", "frames": 2000, "slow": true},
+  {"name": "peterlemon_spc700_ora", "rom": "peterlemon/CPUTest/SPC700/ORA/SPC700ORA.sfc", "mode": "hash", "hash": "9d8521cba2d42825", "frames": 2000, "slow": true},
+  {"name": "peterlemon_spc700_sbc", "rom": "peterlemon/CPUTest/SPC700/SBC/SPC700SBC.sfc", "mode": "hash", "hash": "d4244204ebe2d8fb", "frames": 2000, "slow": true},
+  {"name": "blargg_spc_smp", "rom": "higan/blargg-spc-6/spc_smp.sfc", "mode": "hash", "hash": "860bb05cb730c570", "frames": 1800},
+  {"name": "blargg_spc_timer", "rom": "higan/blargg-spc-6/spc_timer.sfc", "mode": "hash", "hash": "ca692b444a5c6f5d", "frames": 1800},
+  {"name": "blargg_spc_mem_access_times", "rom": "higan/blargg-spc-6/spc_mem_access_times.sfc", "mode": "hash", "hash": "a6a2111319802313", "frames": 1800},
+  {"name": "240p_menu", "rom": "240p/240pSuite.sfc", "mode": "hash", "hash": "fdb4f2ac8449e4e9", "frames": 300, "tv": "auto"},
+  {"name": "240p_menu_pal", "rom": "240p/240pSuite-PAL.sfc", "mode": "hash", "hash": "bc68fb52dc0ac98c", "frames": 300, "tv": "auto"},
+  {"name": "240p_pluge", "rom": "240p/240pSuite.sfc", "mode": "hash", "hash": "beef801b8bfbec89", "frames": 350, "keys": "200:A,204:-,300:A,304:-", "tv": "auto"},
+  {"name": "240p_colour_bars", "rom": "240p/240pSuite.sfc", "mode": "hash", "hash": "fc92be44e04023ce", "frames": 390, "keys": "200:A,204:-,240:DOWN,244:-,270:A,274:-", "tv": "auto"},
+  {"name": "240p_grid_239", "rom": "240p/240pSuite.sfc", "mode": "hash", "hash": "66d55803ef762025", "frames": 440, "keys": "200:A,204:-,240:DOWN,244:-,250:DOWN,254:-,260:DOWN,264:-,270:DOWN,274:-,280:DOWN,284:-,290:DOWN,294:-,320:A,324:-", "tv": "auto"}
 ]}

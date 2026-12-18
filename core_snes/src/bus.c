@@ -111,6 +111,7 @@ uint8_t snes_reg_read(snes_t *s, uint32_t off) {
     snes_io_t *io = &s->io;
     uint8_t v;
     if (off >= 0x2100 && off < 0x2140) return snes_ppu_read(s, (uint8_t)off);
+    if (off >= 0x2140 && off < 0x2180) return snes_apu_port_read(s, off & 3); /* four ports, mirrored */
     switch (off) {
     case 0x2180:
         v = s->wram[s->wmadd];
@@ -144,6 +145,10 @@ void snes_reg_write(snes_t *s, uint32_t off, uint8_t v) {
     snes_io_t *io = &s->io;
     if (off >= 0x2100 && off < 0x2140) {
         snes_ppu_write(s, (uint8_t)off, v);
+        return;
+    }
+    if (off >= 0x2140 && off < 0x2180) {
+        snes_apu_port_write(s, off & 3, v);
         return;
     }
     switch (off) {

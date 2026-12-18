@@ -69,6 +69,7 @@ static void plan(snes_t *s) {
 
 static void new_line(snes_t *s) {
     snes_io_t *io = &s->io;
+    snes_apu_run(s); /* the sound processor catches up at each line's end */
     io->line_start += io->line_len;
     if (++io->v >= lines_in_frame(s)) {
         io->v = 0;

@@ -24,7 +24,7 @@ snes_err_t snes_load_rom(snes_t *s, const uint8_t *rom, size_t size) {
 void snes_reset(snes_t *s) {
     if (!s->rom) return;
     /* Power-on memory: a fixed pattern, the same every time (spec §5.2). WRAM is $55; sound RAM, VRAM, CGRAM and
-     * OAM power on as $00 when their tasks add them. */
+     * OAM $00. */
     memset(s->wram, 0x55, sizeof s->wram);
     memset(s->fb, 0, sizeof s->fb);
     s->clock = 0;
@@ -40,6 +40,7 @@ void snes_reset(snes_t *s) {
     s->io.wrdiv = 0xFFFF;
     s->io.htime = s->io.vtime = 0x1FF;
     snes_ppu_reset(s);
+    snes_apu_reset(s);
     snes_timing_reset(s);
     snes_bus_map(s);
     snes_cpu_reset(s);
@@ -49,6 +50,7 @@ void snes_run_frame(snes_t *s) {
     if (!s->rom) return;
     s->io.frame_ready = false;
     while (!s->io.frame_ready) snes_cpu_run(s); /* each turn runs an instruction or skips to an event */
+    snes_apu_run(s);
 }
 
 /* The pad's bits in the order it sends them (fullsnes, "SNES Controllers"): B Y Select Start Up Down Left Right

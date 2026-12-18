@@ -736,7 +736,7 @@ the block-transfer handshake with the echoed counter, a non-zero port-1 value me
 "jump to the address in ports 2 / 3", and the reset vector `$FFFE` = `$FFC0`. If 64 bytes cannot do all of that, the
 routine is answered in C at `$FFC0` (spec §5.5, Claude's call), and PROGRESS.md says so.
 
-- [ ] **Step 1: Failing tests:** `snes_apu_ports` (each side sees the other's writes after the catch-up),
+- [x] **Step 1: Failing tests:** `snes_apu_ports` (each side sees the other's writes after the catch-up),
   `snes_apu_clock_ratio` (after 10 s of master clocks, exactly ⌊M × 1,024,000 / master⌋ SMP cycles have run ± one
   instruction, NTSC and PAL), `snes_apu_timers` (each rate, target 0, the counters' 4-bit wrap and read-clear),
   `snes_apu_control` (port clears, the IPL switch), `snes_ipl_handshake` (the CPU side through `snes_debug_write` /
@@ -744,11 +744,11 @@ routine is answered in C at `$FFC0` (spec §5.5, Claude's call), and PROGRESS.md
   `snes_ipl_rerun` (a program jumping back to `$FFC0` gets a second upload), `snes_ipl_own_bytes` (exactly 64 bytes,
   and our SHA-256 differs from nothing: a comment says it was written anew), `snes_smp_stop_frame_returns` (Review
   Focus 4: `STOP` → frames still return, sound silent).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests:** gilyon's `spctest.sfc` (`screentext` "Success"), PeterLemon's seven `SPC700*.sfc`, and
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests:** gilyon's `spctest.sfc` (`screentext` "Success"), PeterLemon's seven `SPC700*.sfc`, and
   blargg's `spc_smp`, `spc_timer`, `spc_mem_access_times` (read each screen's verdict; lock as `hash` once right;
   time-boxed, recorded). These are the proof that our start-up program uploads real programs.
-- [ ] **Step 6:** Commit `snes: the sound processor, its timers and ports, and our own start-up program`.
+- [x] **Step 6:** Commit `snes: the sound processor, its timers and ports, and our own start-up program`.
 
 ### Task 14: The S-DSP and the sound path
 

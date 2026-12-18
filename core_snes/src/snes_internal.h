@@ -3,6 +3,7 @@
 
 #include "snes.h"
 #include "snes_debug.h"
+#include "spc700_regs.h"
 
 /* Every name seen outside its file starts with snes_: all the cores are linked into one program. */
 
@@ -101,6 +102,19 @@ typedef struct {
     uint64_t start_cyc; /* the CPU cycle of the $420B write */
 } snes_dma_t;
 
+/* The sound processor's CPU side (apu.c): the SMP, its RAM, timers and ports. Cleared at power-on. */
+typedef struct {
+    uint8_t aram[0x10000];  /* sound RAM */
+    spc700_regs_t r;
+    uint8_t in[4], out[4];  /* in: the CPU's writes to $2140-$2143 (the SMP reads $F4-$F7); out: the SMP's */
+    uint8_t control, test, dsp_addr; /* $F1, $F0, $F2 */
+    uint8_t dsp[128];       /* the S-DSP's registers (Task 14 gives them their voices) */
+    uint8_t target[3], stage[3], counter[3]; /* $FA-$FC; each timer's stage; $FD-$FF (4 bits) */
+    uint64_t cycles;        /* SMP cycles since power-on: the timers' dividers count them */
+    uint64_t last;          /* the master clock the SMP has been caught up to */
+    int64_t acc;            /* master clocks x 1,024,000 not yet run, less SMP cycles x the master rate (< 0: debt) */
+} snes_apu_t;
+
 struct snes {
     uint8_t *rom;       /* the file without a copier header, mirrored up to a power of two (rom_mask + 1 bytes) */
     uint32_t rom_size;  /* the file's bytes without a copier header */
@@ -122,6 +136,7 @@ struct snes {
     snes_io_t io;
     snes_ppu_t ppu;
     snes_dma_t dma;
+    snes_apu_t apu;
     uint16_t fb[SNES_WIDTH * SNES_HEIGHT];
     snes_page_t page[2048];
 };
@@ -182,6 +197,16 @@ static inline uint16_t snes_direct_colour(unsigned c, unsigned pal) {
 
 /* ppu_mode7.c: layer bg (0, or 1 for EXTBG) of mode 7 on a visible line; ranks = its places by priority bit. */
 void snes_mode7_line(const snes_ppu_t *p, int bg, int line, const uint8_t ranks[2], snes_layer_t *out);
+
+/* apu.c, ipl.c: the sound processor */
+extern const uint8_t snes_ipl[64]; /* our own start-up program, at $FFC0-$FFFF */
+void snes_apu_reset(snes_t *s);
+void snes_apu_run(snes_t *s);  /* catches the SMP up to the CPU's clock, in whole instructions */
+int snes_apu_step(snes_t *s);  /* one SMP instruction: its cycles (0 after SLEEP / STOP) */
+uint8_t snes_apu_port_read(snes_t *s, unsigned port);  /* $2140-$217F from the CPU's side, after the catch-up */
+void snes_apu_port_write(snes_t *s, unsigned port, uint8_t v);
+uint8_t snes_smp_read(snes_t *s, uint16_t addr);       /* one SMP access: a cycle, then the byte */
+void snes_smp_write(snes_t *s, uint16_t addr, uint8_t v);
 
 /* cpu.c: the main CPU, the 65816 template's instance */
 int snes_cpu_step(snes_t *s); /* the template's step: 0 while stopped or waiting */

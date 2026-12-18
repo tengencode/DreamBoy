@@ -2,6 +2,7 @@
 #define SNES_DEBUG_H
 
 #include "snes.h"
+#include "spc700_regs.h"
 #include "w65816_regs.h"
 
 #ifdef __cplusplus
@@ -39,6 +40,8 @@ const uint8_t *snes_debug_vram(const snes_t *s);                      /* 64 KiB 
 const uint8_t *snes_debug_cgram(const snes_t *s);                     /* 512 bytes */
 const uint8_t *snes_debug_oam(const snes_t *s);                       /* 544 bytes */
 unsigned snes_debug_bg_map(const snes_t *s, int bg);                  /* BGnSC's tile map: its VRAM word address */
+const uint8_t *snes_debug_aram(const snes_t *s);                      /* the sound RAM, 64 KiB */
+const spc700_regs_t *snes_debug_smp(const snes_t *s);                 /* the sound processor's registers */
 
 #ifdef __cplusplus
 }
