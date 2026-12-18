@@ -8,34 +8,31 @@
 
 #include "snes_internal.h"
 
-/* Each mode's layers and their depths (bits per pixel; 0: no layer). Mode 7 comes with Task 12. */
+/* Each mode's layers and their depths (bits per pixel; 0: no layer). Mode 7 is ppu_mode7.c's. */
 static const uint8_t depth[8][4] = {{2, 2, 2, 2}, {4, 4, 2, 0}, {4, 4, 0, 0}, {8, 4, 0, 0},
                                     {8, 2, 0, 0}, {4, 2, 0, 0}, {4, 0, 0, 0}, {0, 0, 0, 0}};
 
 /* Each layer's place in the mode's order, by its tiles' priority bit (higher is in front). The sprites' places sit
- * between them (Task 11): mode 0 S3 1H 2H S2 1L 2L S1 3H 4H S0 3L 4L; mode 1 S3 1H 2H S2 1L 2L S1 3H S0 3L, or with
+ * between them: mode 0 S3 1H 2H S2 1L 2L S1 3H 4H S0 3L 4L; mode 1 S3 1H 2H S2 1L 2L S1 3H S0 3L, or with
  * BGMODE bit 3 3H S3 1H 2H S2 1L 2L S1 S0 3L; modes 2-6 S3 1H S2 2H S1 1L S0 2L. */
 static const uint8_t rank_m0[4][2] = {{8, 11}, {7, 10}, {2, 5}, {1, 4}};
 static const uint8_t rank_m1[4][2] = {{6, 9}, {5, 8}, {1, 3}, {0, 0}};
 static const uint8_t rank_m1_bg3[4][2] = {{5, 8}, {4, 7}, {1, 10}, {0, 0}};
 static const uint8_t rank_m2[4][2] = {{3, 7}, {1, 5}, {0, 0}, {0, 0}};
+/* Mode 7: S3 S2 S1 1 S0; with EXTBG S3 S2 2H S1 1 S0 2L (SNESdev wiki, "Mode 7"). */
+static const uint8_t rank_m7[4][2] = {{2, 2}, {0, 0}, {0, 0}, {0, 0}}, rank_m7x[4][2] = {{3, 3}, {1, 5}, {0, 0}, {0, 0}};
 /* The sprites' places S0-S3 in the same orders. */
 static const uint8_t obj_m0[4] = {3, 6, 9, 12}, obj_m1[4] = {2, 4, 7, 10}, obj_m1_bg3[4] = {2, 3, 6, 9},
-                     obj_m2[4] = {2, 4, 6, 8};
+                     obj_m2[4] = {2, 4, 6, 8}, obj_m7[4] = {1, 3, 4, 5}, obj_m7x[4] = {2, 4, 6, 7};
 
-typedef struct {
-    uint16_t col[256]; /* BGR555 */
-    uint8_t rank[256]; /* 0: transparent */
-} layer_t;
+typedef snes_layer_t layer_t;
 
 static inline uint16_t vword(const snes_ppu_t *p, unsigned a) {
     a &= 0x7FFF;
     return (uint16_t)(p->vram[a * 2] | p->vram[a * 2 + 1] << 8);
 }
 
-static inline uint16_t cgram(const snes_ppu_t *p, unsigned i) {
-    return (uint16_t)((p->cgram[i * 2] | p->cgram[i * 2 + 1] << 8) & 0x7FFF);
-}
+#define cgram snes_cgram
 
 /* The map entry for tile column tx, row ty (in map entries) of a BGnSC map: 32 x 32 screens, side by side. */
 static inline unsigned map_addr(uint8_t sc, unsigned tx, unsigned ty) {
@@ -58,11 +55,6 @@ static void tile_row(snes_ppu_t *p, unsigned base, unsigned tile, unsigned row, 
 #endif
 }
 
-/* Direct colour (CGWSEL bit 0, 8 bpp): the colour number is BBGGGRRR, the palette bits add one more bit each. */
-static inline uint16_t direct(unsigned c, unsigned pal) {
-    return (uint16_t)(((c & 7) << 2 | (pal & 1) << 1) | ((c >> 3 & 7) << 2 | (pal & 2)) << 5 |
-                      ((c >> 6) << 3 | (pal & 4)) << 10);
-}
 
 /* Layer bg's line. half: in modes 5 / 6 the half-pixel taken (1 odd: the main screen, 0 even: the sub screen).
  * field: >= 0 for modes 5 / 6 with interlace (BG row 2 x line + field), else -1. */
@@ -125,7 +117,7 @@ static void bg_line(snes_ppu_t *p, int bg, int line, int half, int field, const 
         }
         unsigned pal = entry >> 10 & 7;
         out->rank[x] = ranks[entry >> 13 & 1];
-        out->col[x] = bpp == 8 ? ((p->cgwsel & 1) ? direct(c, pal) : cgram(p, c)) : cgram(p, pal_base + (pal << pal_shift) + c);
+        out->col[x] = bpp == 8 ? ((p->cgwsel & 1) ? snes_direct_colour(c, pal) : cgram(p, c)) : cgram(p, pal_base + (pal << pal_shift) + c);
     }
 }
 
@@ -269,8 +261,15 @@ void snes_ppu_draw_line(snes_t *s, int line) {
     }
     int mode = p->bgmode & 7;
     bool hires = mode == 5 || mode == 6, pseudo = hires || (p->setini & 8);
-    const uint8_t(*ranks)[2] = mode == 0 ? rank_m0 : mode == 1 ? ((p->bgmode & 8) ? rank_m1_bg3 : rank_m1) : rank_m2;
-    const uint8_t *oranks = mode == 0 ? obj_m0 : mode == 1 ? ((p->bgmode & 8) ? obj_m1_bg3 : obj_m1) : obj_m2;
+    bool ext = p->setini & 0x40;
+    const uint8_t(*ranks)[2] = mode == 0   ? rank_m0
+                               : mode == 1 ? ((p->bgmode & 8) ? rank_m1_bg3 : rank_m1)
+                               : mode == 7 ? (ext ? rank_m7x : rank_m7)
+                                           : rank_m2;
+    const uint8_t *oranks = mode == 0   ? obj_m0
+                            : mode == 1 ? ((p->bgmode & 8) ? obj_m1_bg3 : obj_m1)
+                            : mode == 7 ? (ext ? obj_m7x : obj_m7)
+                                        : obj_m2;
     int field = hires && (p->setini & 1) ? s->io.field : -1;
     uint8_t on = p->tm | p->ts;
     layer_t lm[5], ls[4], none;
@@ -279,7 +278,12 @@ void snes_ppu_draw_line(snes_t *s, int line) {
     memset(none.rank, 0, sizeof none.rank);
     for (int bg = 0; bg < 4; bg++) {
         main_l[bg] = sub_l[bg] = &none;
-        if (!depth[mode][bg] || !(on & 1 << bg)) continue; /* hidden layers cost nothing */
+        if (!(on & 1 << bg)) continue; /* hidden layers cost nothing */
+        if (mode == 7) { /* one plane for both screens: BG1, and BG2 with EXTBG */
+            if (bg == 0 || (bg == 1 && ext)) snes_mode7_line(p, bg, line, ranks[bg], &lm[bg]), main_l[bg] = sub_l[bg] = &lm[bg];
+            continue;
+        }
+        if (!depth[mode][bg]) continue;
         if (p->tm & 1 << bg) bg_line(p, bg, line, 1, field, ranks[bg], &lm[bg]), main_l[bg] = &lm[bg];
         if (p->ts & 1 << bg) {
             if (hires || !(p->tm & 1 << bg)) bg_line(p, bg, line, 0, field, ranks[bg], &ls[bg]), sub_l[bg] = &ls[bg];

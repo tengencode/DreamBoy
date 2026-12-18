@@ -698,12 +698,12 @@ the per-line start values (computed once a line from the registers as they stand
 (`M7SEL` bits 0–1), the wrap modes (repeat, transparent outside, tile 0 outside), **EXTBG** (BG2 from the colour's
 bit 7 as priority), direct colour in mode 7, and mosaic.
 
-- [ ] **Step 1: Failing tests:** `snes_mode7_identity` (scale 1 → the tile map as drawn), `snes_mode7_rotation` (90°
+- [x] **Step 1: Failing tests:** `snes_mode7_identity` (scale 1 → the tile map as drawn), `snes_mode7_rotation` (90°
   turns pixel-exact), `snes_mode7_wrap_modes`, `snes_mode7_extbg`, `snes_mode7_extremes` (Review Focus 2: matrix
   values ±32,767 and offsets ±4,095 for every wrap mode; no sanitizer report), `snes_mode7_hdma_per_line` (an HDMA
   table changing M7A each line shows per line).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests (time-boxed:** stop after two debugging rounds bring nothing; record each result in PROGRESS.md).
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests (time-boxed:** stop after two debugging rounds bring nothing; record each result in PROGRESS.md).
   PeterLemon's PPU set (HDMA, Mode7, Mosaic, Rings, Window, GreenSpace, Interlace, PlotLine / PlotPixel, LZ77,
   BANK, ControllerLatency): run each, compare with its `.png`, fix what is fixable, lock each as `hash`.
   undisbeliever's 29 ROMs: read each one's purpose in its source (the repository's `src/`), judge the screenshot, and
@@ -713,7 +713,7 @@ bit 7 as priority), direct colour in mode 7, and mosaic.
   `keys` scripts: by eye, then `hash`. Motive's `SplitScreen` / `HblankEmuTest` and 93143's `hvdma` (compared with
   its `expected-output.jpg` by eye): recorded, locked only if right. Record a table in PROGRESS.md of each screen:
   right or wrong, and why.
-- [ ] **Step 6:** Commit `snes: mode 7; the picture test ROMs`.
+- [x] **Step 6:** Commit `snes: mode 7; the picture test ROMs`.
 
 ### Task 13: The sound processor — SMP, timers, ports, our start-up program
 

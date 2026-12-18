@@ -162,7 +162,26 @@ void snes_ppu_write(snes_t *s, uint8_t reg, uint8_t v);
 void snes_ppu_vblank(snes_t *s); /* at VBlank's start: the OAM address reload */
 
 /* ppu_draw.c */
-void snes_ppu_draw_line(snes_t *s, int line); /* line 1-224 into the picture's row line - 1, at the line's draw point */
+void snes_ppu_draw_line(snes_t *s, int line); /* a visible line into its picture row, at the line's draw point */
+
+/* One layer's line: a colour and a place in the mode's order (0: transparent) per pixel. */
+typedef struct {
+    uint16_t col[256]; /* BGR555 */
+    uint8_t rank[256];
+} snes_layer_t;
+
+static inline uint16_t snes_cgram(const snes_ppu_t *p, unsigned i) {
+    return (uint16_t)((p->cgram[i * 2] | p->cgram[i * 2 + 1] << 8) & 0x7FFF);
+}
+
+/* Direct colour (CGWSEL bit 0, 8 bpp): the colour number is BBGGGRRR, the palette bits add one more bit each. */
+static inline uint16_t snes_direct_colour(unsigned c, unsigned pal) {
+    return (uint16_t)(((c & 7) << 2 | (pal & 1) << 1) | ((c >> 3 & 7) << 2 | (pal & 2)) << 5 |
+                      ((c >> 6) << 3 | (pal & 4)) << 10);
+}
+
+/* ppu_mode7.c: layer bg (0, or 1 for EXTBG) of mode 7 on a visible line; ranks = its places by priority bit. */
+void snes_mode7_line(const snes_ppu_t *p, int bg, int line, const uint8_t ranks[2], snes_layer_t *out);
 
 /* cpu.c: the main CPU, the 65816 template's instance */
 int snes_cpu_step(snes_t *s); /* the template's step: 0 while stopped or waiting */
