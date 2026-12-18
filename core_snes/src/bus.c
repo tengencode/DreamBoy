@@ -104,14 +104,12 @@ static uint8_t io_read(snes_t *s, uint32_t off) {
     snes_io_t *io = &s->io;
     if (s->clock >= io->next_event) snes_sync(s);
     uint8_t v;
+    if (off >= 0x2100 && off < 0x2140) return snes_ppu_read(s, (uint8_t)off);
     switch (off) {
     case 0x2180:
         v = s->wram[s->wmadd];
         s->wmadd = (s->wmadd + 1) & 0x1FFFF;
         return v;
-    case 0x2137: /* SLHV: latches the counters when WRIO bit 7 is set */
-        if (io->wrio & 0x80) snes_latch_counters(s);
-        return s->mdr;
     case 0x4016: return (uint8_t)((s->mdr & 0xFC) | serial(s, 0, s->pad));
     case 0x4017: return (uint8_t)((s->mdr & 0xE0) | 0x1C | serial(s, 1, 0)); /* bits 2-4 are tied to ground: 1 */
     case 0x4210:
@@ -131,13 +129,17 @@ static uint8_t io_read(snes_t *s, uint32_t off) {
     case 0x4218: case 0x4219: case 0x421A: case 0x421B: case 0x421C: case 0x421D: case 0x421E: case 0x421F:
         return (uint8_t)(io->joy[(off - 0x4218) >> 1] >> (off & 1) * 8);
     default:
-        return s->mdr; /* shortcut: the picture chip's and DMA's registers read open bus until Tasks 7 and 9 */
+        return s->mdr; /* shortcut: DMA's registers read open bus until Task 9 */
     }
 }
 
 static void io_write(snes_t *s, uint32_t off, uint8_t v) {
     snes_io_t *io = &s->io;
     if (s->clock >= io->next_event) snes_sync(s);
+    if (off >= 0x2100 && off < 0x2140) {
+        snes_ppu_write(s, (uint8_t)off, v);
+        return;
+    }
     switch (off) {
     case 0x2180:
         s->wram[s->wmadd] = v;

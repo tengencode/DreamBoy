@@ -51,6 +51,32 @@ typedef struct {
     bool latched;
 } snes_io_t;
 
+/* The picture chip's registers and memories (ppu.c). Cleared at power-on. */
+typedef struct {
+    uint8_t vram[0x10000]; /* 32 K words, low byte first */
+    uint8_t cgram[512];    /* 256 colours, BGR555, low byte first */
+    uint8_t oam[544];      /* 128 entries of 4 bytes, then the 32-byte high table */
+    uint8_t inidisp, obsel, bgmode, mosaic, bgsc[4], bgnba[2], vmain, m7sel;
+    uint8_t w12sel, w34sel, wobjsel, wh[4], wbglog, wobjlog, tm, ts, tmw, tsw, cgwsel, cgadsub, setini;
+    uint8_t coldata[3];    /* the fixed colour: R, G, B (5 bits each) */
+    uint16_t hofs[4], vofs[4]; /* as written: bits 0-9 count (bits 8-10 of hofs feed the next write) */
+    uint8_t ofs_latch;     /* the scroll registers' shared byte */
+    uint16_t m7[6];        /* M7A, M7B, M7C, M7D, M7X, M7Y as written */
+    uint16_t m7hofs, m7vofs;
+    uint8_t m7_latch;      /* mode 7's shared byte */
+    uint16_t vaddr, vbuf;  /* VMADD; the VRAM read buffer */
+    uint16_t oam_addr;     /* the byte address, 10 bits */
+    uint16_t oam_reload;   /* OAMADD as a byte address */
+    uint8_t oam_latch;
+    bool oam_prio;         /* OAMADD bit 15: the first sprite rotates */
+    uint8_t cg_addr, cg_latch;
+    bool cg_high;          /* the next CGRAM byte is a word's high byte */
+    int32_t mpy;           /* M7A x the high byte of M7B */
+    bool hct_high, vct_high; /* $213C / $213D's byte flip-flops */
+    bool range_over, time_over; /* STAT77's sprite flags (Task 11) */
+    uint8_t mdr1, mdr2;    /* each chip's open bus: the last byte it put on the bus */
+} snes_ppu_t;
+
 struct snes {
     uint8_t *rom;       /* the file without a copier header, mirrored up to a power of two (rom_mask + 1 bytes) */
     uint32_t rom_size;  /* the file's bytes without a copier header */
@@ -70,6 +96,7 @@ struct snes {
     uint64_t cyc;     /* CPU cycles (accesses and internal cycles) since power-on */
     uint16_t pad;     /* player 1's keys as the pad sends them (B first) */
     snes_io_t io;
+    snes_ppu_t ppu;
     snes_page_t page[2048];
 };
 
@@ -92,6 +119,12 @@ void snes_timing_changed(snes_t *s); /* NMITIMEN, HTIME or VTIME written: plan t
 void snes_latch_counters(snes_t *s); /* the H / V counter latch */
 int snes_hdot(const snes_t *s);      /* the H counter now */
 uint8_t snes_hvbjoy(snes_t *s);      /* $4212's bits 7, 6 and 0 */
+
+/* ppu.c: $2100-$213F (the caller syncs first) */
+void snes_ppu_reset(snes_t *s);
+uint8_t snes_ppu_read(snes_t *s, uint8_t reg);
+void snes_ppu_write(snes_t *s, uint8_t reg, uint8_t v);
+void snes_ppu_vblank(snes_t *s); /* at VBlank's start: the OAM address reload */
 
 /* cpu.c: the main CPU, the 65816 template's instance */
 int snes_cpu_step(snes_t *s); /* the template's step: 0 while stopped or waiting */

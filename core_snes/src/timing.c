@@ -68,7 +68,10 @@ static void new_line(snes_t *s) {
     }
     io->line_len = line_len(s);
     io->done = -1;
-    if (io->v == vblank_line(s)) io->frame_ready = true;
+    if (io->v == vblank_line(s)) {
+        io->frame_ready = true;
+        snes_ppu_vblank(s);
+    }
 }
 
 static void auto_joypad(snes_t *s) {

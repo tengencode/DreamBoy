@@ -526,13 +526,13 @@ multiplier, M7A × high byte of M7B), `SLHV` and the `$213C` / `$213D` counter r
 read flip-flops). Writes to VRAM, OAM and CGRAM go through outside forced blank and VBlank too (decided here: games
 rely on HBlank writes; the exact refusal during active display is not modelled).
 
-- [ ] **Step 1: Failing tests:** `snes_ppu_vram_ports` (each step and remap mode, low / high increment, the prefetch
+- [x] **Step 1: Failing tests:** `snes_ppu_vram_ports` (each step and remap mode, low / high increment, the prefetch
   buffer), `snes_ppu_oam_ports` (the low-table latch, high table, the reload at VBlank), `snes_ppu_cgram_ports`,
   `snes_ppu_scroll_latch`, `snes_ppu_mode7_latch_multiplier`, `snes_ppu_counters_latch` (`SLHV`, `$4201` bit 7, the
   flip-flops, `STAT78`'s latch flag), `snes_ppu_stat78_pal` (bit 4 set only on a PAL machine), `snes_ppu_port_wraps`
   (Review Focus 2: VRAM address $7FFF in each remap mode, OAM index 543 → 0, CGRAM 511 → 0; no sanitizer report).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `snes: the picture chip's registers and memory ports`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `snes: the picture chip's registers and memory ports`.
 
 ### Task 8: The machine layer, the test runner and the CPU test ROMs
 

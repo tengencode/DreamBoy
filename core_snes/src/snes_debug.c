@@ -40,3 +40,15 @@ void snes_debug_pos(const snes_t *s, int *v, int *hclock) {
 uint64_t snes_debug_frames(const snes_t *s) {
     return s->io.frames;
 }
+
+const uint8_t *snes_debug_vram(const snes_t *s) {
+    return s->ppu.vram;
+}
+
+const uint8_t *snes_debug_cgram(const snes_t *s) {
+    return s->ppu.cgram;
+}
+
+const uint8_t *snes_debug_oam(const snes_t *s) {
+    return s->ppu.oam;
+}

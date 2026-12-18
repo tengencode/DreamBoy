@@ -35,6 +35,9 @@ uint8_t snes_debug_read(snes_t *s, uint32_t addr24);                  /* a CPU b
 void snes_debug_write(snes_t *s, uint32_t addr24, uint8_t v);
 void snes_debug_pos(const snes_t *s, int *v, int *hclock);            /* the line and the master clock within it */
 uint64_t snes_debug_frames(const snes_t *s);                          /* frames begun since power-on (V = 0) */
+const uint8_t *snes_debug_vram(const snes_t *s);                      /* 64 KiB */
+const uint8_t *snes_debug_cgram(const snes_t *s);                     /* 512 bytes */
+const uint8_t *snes_debug_oam(const snes_t *s);                       /* 544 bytes */
 
 #ifdef __cplusplus
 }
