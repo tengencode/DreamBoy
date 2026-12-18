@@ -429,13 +429,13 @@ behaviour), `DAA` / `DAS`, the bit ops (`SET1` `CLR1` `TSET1` `TCLR1` `AND1` `OR
 `CBNE` / `DBNZ` / `BBS` / `BBC`, `CALL` `PCALL` `TCALL` `BRK` `RET` `RETI`, the P flag (direct page at $0100), `SLEEP`
 and `STOP` (stay stopped until reset, as Task 13 tests), and each opcode's cycles (the step returns them).
 
-- [ ] **Step 1: Failing tests:** `snes_spc_mov_forms`, `snes_spc_alu_flags`, `snes_spc_word_ops`, `snes_spc_mul_div`
+- [x] **Step 1: Failing tests:** `snes_spc_mov_forms`, `snes_spc_alu_flags`, `snes_spc_word_ops`, `snes_spc_mul_div`
   (the DIV results for Y ≥ X as the documents give them, against a table worked out from their formula),
   `snes_spc_daa_das`, `snes_spc_bits`, `snes_spc_branches`, `snes_spc_calls`, `snes_spc_p_flag`, `snes_spc_cycles`
   (every opcode, taken and not), `snes_sst_spc700` (every converted line: registers, memory and cycle count; skips
   when the file is missing).
-- [ ] **Step 2–4:** fail; implement; pass, `snes_sst_spc700` at 100 %.
-- [ ] **Step 5:** Commit `snes: the SPC700 interpreter; the single-step tests pass`.
+- [x] **Step 2–4:** fail; implement; pass, `snes_sst_spc700` at 100 %.
+- [x] **Step 5:** Commit `snes: the SPC700 interpreter; the single-step tests pass`.
 
 ### Task 5: The memory map and access speeds
 

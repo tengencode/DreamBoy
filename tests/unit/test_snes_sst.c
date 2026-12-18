@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "spc700_flat.h"
 #include "test.h"
 #include "w65816_flat.h"
 
@@ -151,6 +152,74 @@ TEST(snes_sst_65816) {
     CHECK(total > 0);
     CHECK_EQ(failed, 0);
     w65flat_destroy(m);
+    free(out);
+    free(in);
+    free(line);
+    fclose(f);
+}
+
+static const char *const spc_names[6] = {"pc", "a", "x", "y", "sp", "psw"};
+
+TEST(snes_sst_spc700) {
+    FILE *f = fopen(SNES_SST_DIR "/spc700.txt", "r");
+    if (!f) {
+        printf("  snes_sst_spc700: skipped (no %s/spc700.txt; run tools/fetch_test_roms.py)\n", SNES_SST_DIR);
+        return;
+    }
+    char *line = malloc(SST_LINE), name[32];
+    sst_side_t *in = malloc(sizeof *in), *out = malloc(sizeof *out);
+    spcflat_t *m = spcflat_create();
+    long total = 0, failed = 0, by_op[256] = {0};
+    unsigned want_cycles;
+    int got;
+    while ((got = sst_next(f, line, 6, name, in, out, &want_cycles)) != 0) {
+        total++;
+        if (got < 0) {
+            if (++failed <= 20)
+                printf("  line %ld: does not parse\n", total);
+            continue;
+        }
+        const unsigned *r = in->regs;
+        m->r = (spc700_regs_t){.pc = (uint16_t)r[0], .a = (uint8_t)r[1], .x = (uint8_t)r[2], .y = (uint8_t)r[3],
+                               .sp = (uint8_t)r[4], .psw = (uint8_t)r[5]};
+        for (int i = 0; i < in->n; i++)
+            m->mem[in->addr[i] & 0xFFFF] = (uint8_t)in->val[i];
+        uint8_t op = m->mem[m->r.pc];
+        unsigned cycles = (unsigned)spcflat_step(m);
+        /* SLEEP and STOP: the source's list goes on with the halted chip's cycles (a read of PC and a wait, again and
+         * again) after the instruction's own 3 (read, read, wait), which fullsnes gives. */
+        if (op == 0xEF || op == 0xFF)
+            want_cycles = 3;
+
+        const unsigned have[6] = {m->r.pc, m->r.a, m->r.x, m->r.y, m->r.sp, m->r.psw};
+        char why[128] = "";
+        for (int i = 0; i < 6 && !why[0]; i++)
+            if (have[i] != out->regs[i])
+                snprintf(why, sizeof why, "%s %x, want %x", spc_names[i], have[i], out->regs[i]);
+        for (int i = 0; i < out->n && !why[0]; i++)
+            if (m->mem[out->addr[i] & 0xFFFF] != out->val[i])
+                snprintf(why, sizeof why, "[%04x] %02x, want %02x", out->addr[i], m->mem[out->addr[i] & 0xFFFF],
+                         out->val[i]);
+        if (!why[0] && cycles != want_cycles)
+            snprintf(why, sizeof why, "%u cycles, want %u", cycles, want_cycles);
+        if (why[0]) {
+            by_op[op]++;
+            if (++failed <= 20)
+                printf("  %s: %s\n", name, why);
+        }
+
+        for (int i = 0; i < in->n; i++)
+            m->mem[in->addr[i] & 0xFFFF] = 0;
+        for (int i = 0; i < out->n; i++)
+            m->mem[out->addr[i] & 0xFFFF] = 0;
+    }
+    for (int op = 0; op < 256; op++)
+        if (by_op[op])
+            printf("  failing: %02x x%ld\n", op, by_op[op]);
+    printf("  snes_sst_spc700: %ld of %ld pass\n", total - failed, total);
+    CHECK(total > 0);
+    CHECK_EQ(failed, 0);
+    spcflat_destroy(m);
     free(out);
     free(in);
     free(line);
