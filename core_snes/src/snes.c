@@ -30,18 +30,34 @@ void snes_reset(snes_t *s) {
     s->mdr = 0;
     s->memsel = false;
     s->wmadd = 0;
+    s->cyc = 0;
     memset(&s->cpu, 0, sizeof s->cpu);
     s->cpu.s = 0x01FF;
+    memset(&s->io, 0, sizeof s->io);
+    s->io.wrio = s->io.wrmpya = 0xFF; /* power-on values (fullsnes) */
+    s->io.wrdiv = 0xFFFF;
+    s->io.htime = s->io.vtime = 0x1FF;
+    snes_timing_reset(s);
     snes_bus_map(s);
     snes_cpu_reset(s);
 }
 
 void snes_run_frame(snes_t *s) {
     if (!s->rom) return;
-    /* shortcut: a frame's clocks with no line events; Task 6 ends it at VBlank */
-    uint64_t end = s->clock + 1364u * (s->tv == SNES_PAL ? 312 : 262);
-    while (s->clock < end)
-        if (!snes_cpu_step(s)) s->clock = end; /* stopped or waiting: nothing else runs yet */
+    s->io.frame_ready = false;
+    while (!s->io.frame_ready) snes_cpu_run(s); /* each turn runs an instruction or skips to an event */
+}
+
+/* The pad's bits in the order it sends them (fullsnes, "SNES Controllers"): B Y Select Start Up Down Left Right
+ * A X L R, then four 0s. */
+void snes_set_keys(snes_t *s, uint16_t pressed) {
+    static const uint16_t order[12] = {SNES_KEY_B,  SNES_KEY_Y,    SNES_KEY_SELECT, SNES_KEY_START,
+                                       SNES_KEY_UP, SNES_KEY_DOWN, SNES_KEY_LEFT,   SNES_KEY_RIGHT,
+                                       SNES_KEY_A,  SNES_KEY_X,    SNES_KEY_L,      SNES_KEY_R};
+    uint16_t v = 0;
+    for (int i = 0; i < 12; i++)
+        if (pressed & order[i]) v |= (uint16_t)(0x8000u >> i);
+    s->pad = v;
 }
 
 const uint8_t *snes_wram(const snes_t *s) {

@@ -60,16 +60,84 @@ static inline int speed(const snes_t *s, uint32_t a) {
     return 8;
 }
 
+/* Multiply and divide (fullsnes, "SNES Maths Multiply/Divide"): one step a CPU cycle, the result whole after 8 or
+ * 16 cycles. Multiply adds WRMPYB shifted for each bit of WRMPYA from the low one, so RDDIV ends as WRMPYB as fullsnes
+ * says; divide takes one quotient bit from the high one, so dividing by 0 gives $FFFF and the dividend back. */
+static void math_run(snes_t *s) {
+    snes_io_t *io = &s->io;
+    uint64_t due = s->cyc - 1 - io->m_cyc; /* the cycles between the start and this access */
+    unsigned total = io->m_div ? 16 : 8;
+    while (io->m_left && total - io->m_left < due) {
+        if (io->m_div) {
+            uint32_t d = (uint32_t)io->m_operand << (io->m_left - 1);
+            io->rddiv = (uint16_t)(io->rddiv << 1);
+            if (io->rdmpy >= d) io->rdmpy = (uint16_t)(io->rdmpy - d), io->rddiv |= 1;
+        } else {
+            if (io->rddiv & 1) io->rdmpy = (uint16_t)(io->rdmpy + io->m_operand);
+            io->rddiv >>= 1;
+            io->m_operand = (uint16_t)(io->m_operand << 1);
+        }
+        io->m_left--;
+    }
+}
+
+static void math_start(snes_t *s, bool div, uint8_t v) {
+    snes_io_t *io = &s->io;
+    io->m_div = div;
+    io->m_operand = v;
+    io->m_left = div ? 16 : 8;
+    io->m_cyc = s->cyc;
+    io->rddiv = div ? 0 : (uint16_t)(v << 8 | io->wrmpya);
+    io->rdmpy = div ? io->wrdiv : 0;
+}
+
+/* A shift register's next bit (fullsnes, "SNES Controllers I/O Ports - Manual Reading"): 1s after the 16th. */
+static uint8_t serial(snes_t *s, int port, uint16_t reload) {
+    uint16_t *sh = &s->io.shift[port];
+    if (s->io.strobe) *sh = reload;
+    uint8_t bit = *sh >> 15;
+    if (!s->io.strobe) *sh = (uint16_t)(*sh << 1 | 1);
+    return bit;
+}
+
 static uint8_t io_read(snes_t *s, uint32_t off) {
-    if (off == 0x2180) {
-        uint8_t v = s->wram[s->wmadd];
+    snes_io_t *io = &s->io;
+    if (s->clock >= io->next_event) snes_sync(s);
+    uint8_t v;
+    switch (off) {
+    case 0x2180:
+        v = s->wram[s->wmadd];
         s->wmadd = (s->wmadd + 1) & 0x1FFFF;
         return v;
+    case 0x2137: /* SLHV: latches the counters when WRIO bit 7 is set */
+        if (io->wrio & 0x80) snes_latch_counters(s);
+        return s->mdr;
+    case 0x4016: return (uint8_t)((s->mdr & 0xFC) | serial(s, 0, s->pad));
+    case 0x4017: return (uint8_t)((s->mdr & 0xE0) | 0x1C | serial(s, 1, 0)); /* bits 2-4 are tied to ground: 1 */
+    case 0x4210:
+        v = (uint8_t)((s->mdr & 0x70) | io->rdnmi << 7 | 2); /* bits 0-3: the CPU's version, 2 */
+        io->rdnmi = false;
+        return v;
+    case 0x4211:
+        v = (uint8_t)((s->mdr & 0x7F) | io->timeup << 7);
+        io->timeup = false;
+        return v;
+    case 0x4212: return (uint8_t)((s->mdr & 0x3E) | snes_hvbjoy(s));
+    case 0x4213: return io->wrio;
+    case 0x4214: math_run(s); return (uint8_t)io->rddiv;
+    case 0x4215: math_run(s); return io->rddiv >> 8;
+    case 0x4216: math_run(s); return (uint8_t)io->rdmpy;
+    case 0x4217: math_run(s); return io->rdmpy >> 8;
+    case 0x4218: case 0x4219: case 0x421A: case 0x421B: case 0x421C: case 0x421D: case 0x421E: case 0x421F:
+        return (uint8_t)(io->joy[(off - 0x4218) >> 1] >> (off & 1) * 8);
+    default:
+        return s->mdr; /* shortcut: the picture chip's and DMA's registers read open bus until Tasks 7 and 9 */
     }
-    return s->mdr; /* shortcut: the $21xx, $40xx, $42xx and $43xx registers read open bus until Tasks 6, 7 and 9 */
 }
 
 static void io_write(snes_t *s, uint32_t off, uint8_t v) {
+    snes_io_t *io = &s->io;
+    if (s->clock >= io->next_event) snes_sync(s);
     switch (off) {
     case 0x2180:
         s->wram[s->wmadd] = v;
@@ -78,13 +146,39 @@ static void io_write(snes_t *s, uint32_t off, uint8_t v) {
     case 0x2181: s->wmadd = (s->wmadd & 0x1FF00) | v; break;
     case 0x2182: s->wmadd = (s->wmadd & 0x100FF) | v << 8; break;
     case 0x2183: s->wmadd = (s->wmadd & 0x0FFFF) | (v & 1u) << 16; break;
+    case 0x4016:
+        io->strobe = v & 1;
+        if (io->strobe) io->shift[0] = s->pad, io->shift[1] = 0;
+        break;
+    case 0x4200:
+        /* An NMI whenever enable AND the flag becomes 1; IRQs off also drop the IRQ flag. */
+        if (!(io->nmitimen & 0x80) && (v & 0x80) && io->rdnmi) io->nmi_pending = true, io->nmi_at = s->clock;
+        io->nmitimen = v;
+        if (!(v & 0x30)) io->timeup = false;
+        snes_timing_changed(s);
+        break;
+    case 0x4201:
+        if ((io->wrio & 0x80) && !(v & 0x80)) snes_latch_counters(s);
+        io->wrio = v;
+        break;
+    case 0x4202: io->wrmpya = v; break;
+    case 0x4203: math_start(s, false, v); break;
+    case 0x4204: io->wrdiv = (uint16_t)((io->wrdiv & 0xFF00) | v); break;
+    case 0x4205: io->wrdiv = (uint16_t)((io->wrdiv & 0x00FF) | v << 8); break;
+    case 0x4206: math_start(s, true, v); break;
+    case 0x4207: io->htime = (uint16_t)((io->htime & 0x100) | v), snes_timing_changed(s); break;
+    case 0x4208: io->htime = (uint16_t)((io->htime & 0xFF) | (v & 1) << 8), snes_timing_changed(s); break;
+    case 0x4209: io->vtime = (uint16_t)((io->vtime & 0x100) | v), snes_timing_changed(s); break;
+    case 0x420A: io->vtime = (uint16_t)((io->vtime & 0xFF) | (v & 1) << 8), snes_timing_changed(s); break;
     case 0x420D: s->memsel = v & 1; break;
     default: break;
     }
 }
 
 uint8_t snes_bus_read(snes_t *s, uint32_t a) {
+    s->io.last_access = s->clock;
     s->clock += speed(s, a);
+    s->cyc++;
     const snes_page_t *pg = &s->page[a >> 13];
     if (pg->p) return s->mdr = pg->p[a & pg->mask];
     if (pg->kind == SNES_PG_IO) return s->mdr = io_read(s, a & 0xFFFF);
@@ -92,7 +186,9 @@ uint8_t snes_bus_read(snes_t *s, uint32_t a) {
 }
 
 void snes_bus_write(snes_t *s, uint32_t a, uint8_t v) {
+    s->io.last_access = s->clock;
     s->clock += speed(s, a);
+    s->cyc++;
     s->mdr = v;
     const snes_page_t *pg = &s->page[a >> 13];
     if (pg->kind == SNES_PG_RAM) pg->p[a & pg->mask] = v;

@@ -33,6 +33,8 @@ void snes_debug_step(snes_t *s);                                      /* one CPU
 uint64_t snes_debug_clock(const snes_t *s);                           /* master clocks since power-on */
 uint8_t snes_debug_read(snes_t *s, uint32_t addr24);                  /* a CPU bus access now: its time and side effects */
 void snes_debug_write(snes_t *s, uint32_t addr24, uint8_t v);
+void snes_debug_pos(const snes_t *s, int *v, int *hclock);            /* the line and the master clock within it */
+uint64_t snes_debug_frames(const snes_t *s);                          /* frames begun since power-on (V = 0) */
 
 #ifdef __cplusplus
 }

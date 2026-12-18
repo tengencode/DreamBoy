@@ -17,7 +17,7 @@ uint8_t snes_debug_peek(const snes_t *s, uint32_t addr24) {
 }
 
 void snes_debug_step(snes_t *s) {
-    snes_cpu_step(s);
+    snes_cpu_run(s);
 }
 
 uint64_t snes_debug_clock(const snes_t *s) {
@@ -30,4 +30,13 @@ uint8_t snes_debug_read(snes_t *s, uint32_t addr24) {
 
 void snes_debug_write(snes_t *s, uint32_t addr24, uint8_t v) {
     snes_bus_write(s, addr24 & 0xFFFFFF, v);
+}
+
+void snes_debug_pos(const snes_t *s, int *v, int *hclock) {
+    *v = s->io.v;
+    *hclock = (int)(s->clock - s->io.line_start);
+}
+
+uint64_t snes_debug_frames(const snes_t *s) {
+    return s->io.frames;
 }

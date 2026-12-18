@@ -124,6 +124,7 @@ TEST(snes_wram_mirrors_port) {
 static uint64_t lda_long_clocks(snes_t *s, uint32_t a) {
     const uint8_t code[] = {0xAF, (uint8_t)a, (uint8_t)(a >> 8), (uint8_t)(a >> 16)};
     snestu_code(s, 0x7E1000, code, sizeof code);
+    snestu_go(s, 20, 0); /* well before the line's refresh pause */
     uint64_t t = snes_debug_clock(s);
     snes_debug_step(s);
     return snes_debug_clock(s) - t - 4 * 8;
@@ -150,6 +151,7 @@ TEST(snes_access_speeds) {
     /* An internal cycle is 6 clocks: NOP is one fetch and one internal cycle. */
     const uint8_t nop[] = {0xEA};
     snestu_code(s, 0x7E2000, nop, 1);
+    snestu_go(s, 20, 0);
     uint64_t t = snes_debug_clock(s);
     snes_debug_step(s);
     CHECK_EQ(snes_debug_clock(s) - t, 8 + 6);

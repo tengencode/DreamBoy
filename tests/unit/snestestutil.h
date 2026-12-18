@@ -19,6 +19,10 @@ snes_t *snestu_machine(snes_map_t map, size_t kib, uint8_t chip, uint8_t ram_byt
 /* Copies code into WRAM at addr24 (banks $7E-$7F) and points the CPU there (PBR and PC; the mode is left alone). */
 void snestu_code(snes_t *s, uint32_t addr24, const uint8_t *code, size_t n);
 
+/* Moves the clock forward to line v, offset off (the refresh pause of that line already taken when off > 538),
+ * syncing on the way; the events at off itself are left for the next access. Offsets 539-577 cannot be reached. */
+void snestu_go(snes_t *s, int v, uint32_t off);
+
 /* The bitwise CRC-32 (the reference the core's CRC is checked against). */
 uint32_t snestu_crc32(const uint8_t *p, size_t n);
 

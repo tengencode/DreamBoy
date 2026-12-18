@@ -60,3 +60,23 @@ void snestu_code(snes_t *s, uint32_t addr24, const uint8_t *code, size_t n) {
     r.pc = (uint16_t)addr24;
     snes_debug_set_cpu(s, &r);
 }
+
+/* Moves the clock forward to line v, offset off of the line (syncing on the way; the events at off itself are left
+ * for the next access to see). */
+void snestu_go(snes_t *s, int v, uint32_t off) {
+    for (;;) {
+        snes_sync(s);
+        if (s->io.v == v && off < s->io.line_len) {
+            uint64_t t = s->io.line_start + off;
+            if (off > 538 && s->clock < s->io.line_start + 538) { /* the refresh pause first */
+                s->clock = s->io.line_start + 538;
+                snes_sync(s);
+            }
+            if (s->clock <= t) {
+                s->clock = t;
+                return;
+            }
+        }
+        s->clock = s->io.next_event;
+    }
+}

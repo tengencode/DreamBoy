@@ -492,19 +492,19 @@ the read, entered at the next boundary if `NMITIMEN` bit 7; **HVBJOY** bits for 
 the counters on a 1 → 0 edge); `MEMSEL`. **`WAI`** jumps `s->clock` to the next event when no interrupt is pending,
 and **`STP`** to the frame's end.
 
-- [ ] **Step 1: Failing timing tests:** `snes_frame_clocks` (NTSC 357,368 then 357,364 clocks a frame, the short line
+- [x] **Step 1: Failing timing tests:** `snes_frame_clocks` (NTSC 357,368 then 357,364 clocks a frame, the short line
   at V = 240 every other frame; PAL 425,568; ± one instruction), `snes_hcounter` (H / V read through the `$2137` latch
   at known clocks, the 5-clock dots), `snes_refresh_pause`, `snes_nmi_timing` (the `RDNMI` flag at its clock; a read
   one CPU cycle before sees 0, one at it sees 1), `snes_irq_htime_vtime` (each of the three modes, `TIMEUP` clearing),
   `snes_irq_level_held` (an unacknowledged IRQ re-enters after `RTI` when I clears), `snes_frame_always_ends`
   (Review Focus 4: `STP`; `WAI` with everything off; an NMI handler that never reads `$4210`; forced blank 600 frames →
   each `snes_run_frame` returns once, at VBlank, with the frame's clocks ± one instruction).
-- [ ] **Step 2: Failing I/O tests:** `snes_auto_joypad` (keys set before `snes_run_frame` are in `$4218` after the
+- [x] **Step 2: Failing I/O tests:** `snes_auto_joypad` (keys set before `snes_run_frame` are in `$4218` after the
   frame's NMI; HVBJOY bit 0 busy for its time; X and Y in the right bits), `snes_manual_joypad` (16 reads, then 1s;
   port 2 empty), `snes_mul_div` (results and the intermediate reads after 1…8 and 1…16 cycles as the muldiv test ROMs'
   notes state; division by 0 → $FFFF quotient, dividend remainder), `snes_wrio_latch`.
-- [ ] **Step 3–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `snes: lines, frames, interrupts, joypads, multiply and divide`.
+- [x] **Step 3–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `snes: lines, frames, interrupts, joypads, multiply and divide`.
 
 ### Task 7: The picture chip — registers and memory ports
 
