@@ -16,7 +16,10 @@ static uint8_t abus_read(snes_t *s, uint32_t a) {
 static void abus_write(snes_t *s, uint32_t a, uint8_t v) {
     const snes_page_t *pg = &s->page[a >> 13];
     s->mdr = v;
-    if (pg->kind == SNES_PG_RAM) pg->p[a & pg->mask] = v;
+    if (pg->kind >= SNES_PG_RAM) {
+        pg->p[a & pg->mask] = v;
+        if (pg->kind == SNES_PG_SRAM) s->save_dirty = true;
+    }
 }
 
 static void move(snes_t *s, const snes_dma_ch_t *c, uint32_t a, unsigned i) {

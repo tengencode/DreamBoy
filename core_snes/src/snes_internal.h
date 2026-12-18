@@ -9,7 +9,7 @@
 
 /* One 8 KiB page of the CPU's 24-bit address space (bus.c): memory (p non-NULL: byte = p[addr & mask]), the
  * system area's registers, or nothing (open bus). */
-enum { SNES_PG_OPEN, SNES_PG_IO, SNES_PG_ROM, SNES_PG_RAM };
+enum { SNES_PG_OPEN, SNES_PG_IO, SNES_PG_ROM, SNES_PG_RAM, SNES_PG_SRAM }; /* SRAM: the cartridge's (the save) */
 typedef struct {
     uint8_t *p;
     uint16_t mask;
@@ -165,6 +165,7 @@ struct snes {
     bool memsel;      /* $420D bit 0: banks $80-$FF's ROM at 6 clocks */
     uint32_t wmadd;   /* $2181-$2183, the WRAM port's 17-bit address */
     uint64_t cyc;     /* CPU cycles (accesses and internal cycles) since power-on */
+    bool save_dirty;  /* the cartridge RAM was written since snes_save_dirty last asked */
     uint16_t pad;     /* player 1's keys as the pad sends them (B first) */
     snes_io_t io;
     snes_ppu_t ppu;
@@ -174,6 +175,9 @@ struct snes {
     snes_audio_t audio; /* the sound not yet read */
     uint16_t fb[SNES_WIDTH * SNES_HEIGHT];
     snes_page_t page[2048];
+    struct rewind_ring *rewind; /* NULL: rewind off */
+    size_t rewind_budget;       /* as configured: the ring is made again when a game loads */
+    int rewind_interval;
 };
 
 /* cart.c */
@@ -253,6 +257,9 @@ int snes_brr_decode(int nibble, int shift, int filter, int old, int older); /* o
 int snes_gauss_interp(const int16_t h[4], unsigned i);  /* oldest first; i = the counter's bits 4-11 */
 void snes_resample_weights(unsigned phase, int w[4]);   /* Q14, phase in 128ths */
 void snes_resample_push(snes_t *s, int16_t l, int16_t r); /* one 32 kHz sample in; 0-2 at 32,768 Hz out */
+
+/* state.c */
+void snes_rewind_after_frame(snes_t *s);
 
 /* cpu.c: the main CPU, the 65816 template's instance */
 int snes_cpu_step(snes_t *s); /* the template's step: 0 while stopped or waiting */

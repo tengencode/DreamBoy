@@ -24,10 +24,10 @@ static void map_page(snes_t *s, unsigned b, unsigned off) {
     } else if (system && off < 0x8000) {
         /* HiROM's RAM at $20-$3F / $A0-$BF:$6000-$7FFF, ExHiROM's at $80-$BF; 8 KiB a bank. */
         bool here = map == SNES_MAP_HIROM ? (b & 0x7F) >= 0x20 : map == SNES_MAP_EXHIROM && b >= 0x80;
-        if (ram && here) set_mem(s, page, SNES_PG_RAM, s->sram, b << 13 | (off & 0x1FFF), s->sram_mask);
+        if (ram && here) set_mem(s, page, SNES_PG_SRAM, s->sram, b << 13 | (off & 0x1FFF), s->sram_mask);
     } else if (lo && off < 0x8000 && ram && (b & 0x7F) >= 0x70) {
         /* LoROM and ExLoROM's RAM: $70-$7D / $F0-$FF:$0000-$7FFF, 32 KiB a bank. */
-        set_mem(s, page, SNES_PG_RAM, s->sram, (b & 0xF) << 15 | off, s->sram_mask);
+        set_mem(s, page, SNES_PG_SRAM, s->sram, (b & 0xF) << 15 | off, s->sram_mask);
     } else if (lo) {
         /* LoROM: 32 KiB banks at $8000; the lower halves of $40-$7D / $C0-$FF mirror them where no RAM sits.
          * ExLoROM: banks $80-$FF the first 4 MiB, $00-$7D the rest. */
@@ -225,8 +225,12 @@ void snes_bus_write(snes_t *s, uint32_t a, uint8_t v) {
     s->cyc++;
     s->mdr = v;
     const snes_page_t *pg = &s->page[a >> 13];
-    if (pg->kind == SNES_PG_RAM) pg->p[a & pg->mask] = v;
-    else if (pg->kind == SNES_PG_IO) io_write(s, a & 0xFFFF, v);
+    if (pg->kind >= SNES_PG_RAM) {
+        pg->p[a & pg->mask] = v;
+        if (pg->kind == SNES_PG_SRAM) s->save_dirty = true;
+    } else if (pg->kind == SNES_PG_IO) {
+        io_write(s, a & 0xFFFF, v);
+    }
 }
 
 uint8_t snes_bus_peek(const snes_t *s, uint32_t a) {

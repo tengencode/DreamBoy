@@ -820,7 +820,7 @@ when it has them**: `SRAM` (sized from the cartridge), `DSP1` (Task 16), and in 
 therefore never changes a plain game's states. Every value that picks a place in memory, indexes a table or keeps a
 loop going is checked (`values_ok`), as in the Sega core.
 
-- [ ] **Step 1: Failing tests:** `snes_save_rules` (no battery → 0; battery 2 KiB / 8 KiB / 32 KiB / 128 KiB → that
+- [x] **Step 1: Failing tests:** `snes_save_rules` (no battery → 0; battery 2 KiB / 8 KiB / 32 KiB / 128 KiB → that
   size; `snes_save_read` of 0, 1, 2 KiB − 1, an odd length and 256 KiB + 1 bytes → what fits, the rest $FF; dirty once
   per write burst), `snes_save_survives_reset` (`snes_reset` keeps it; another ROM clears it), `snes_state_round_trip`
   (save → load into a new machine → save: identical bytes; then 30 frames: identical frame and audio hashes, LoROM and
@@ -830,8 +830,8 @@ loop going is checked (`values_ok`), as in the Sega core.
   (Review Focus 3's list set to their largest → refused or masked, then 10 frames clean under the sanitizer),
   `snes_rewind_steps_back` (as `test_sms_state.c`), `snes_pal_end_to_end` (a PAL machine: 312 lines, 425,568 clocks,
   `STAT78` bit 4, `snes_fps` 50.0070, 60 frames of sound = 32,768 / 50.0070 × 60 ± 2 samples).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: Our own ROMs.** `tools/build_snes_test_roms.py`: 65816 machine code with labels (a small `Code` class
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: Our own ROMs.** `tools/build_snes_test_roms.py`: 65816 machine code with labels (a small `Code` class
   as `build_sms_test_roms.py` has: `op`, `abs16`, `long24`, `rel8`, `rel16`; no assembler), SPC700 bytes for the sound
   program the same way, the header written by one function (map byte, chip byte, sizes, country 01, checksum pair).
   - `snes_demo.sfc` — 64 KiB LoROM SlowROM, chip $02, RAM byte 1 (2 KiB, battery): mode 1, a still BG1 bar on the top
@@ -850,7 +850,7 @@ loop going is checked (`values_ok`), as in the Sega core.
   and pitch value; the noise ticks; the echo tail). Lock them in `expected_frames.json` (picture and audio) and in the
   two CTests above. `bash tools/dev.sh test` → the new `frame_` / `state_` / `rewind_own_snes_*` pass, and every old
   one is unchanged.
-- [ ] **Step 6:** Commit `snes: save states, rewind and the save file; our own test ROMs`.
+- [x] **Step 6:** Commit `snes: save states, rewind and the save file; our own test ROMs`.
 
 ### Task 16: DSP-1
 

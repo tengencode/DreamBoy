@@ -144,6 +144,32 @@ static void mirror(uint8_t *buf, size_t len) {
  * No-Intro list), refused until a core has those chips. */
 static const uint32_t other_dsp_crcs[] = {0x7A1BA194, 0xAA79FA33, 0x4DC3D903, 0xB9B9DF06, 0x493FDB13, 0xA20BE998};
 
+/* The save file: the cartridge RAM when the header says it has a battery. */
+size_t snes_save_size(const snes_t *s) {
+    return s->sram && s->cart.battery ? s->sram_mask + 1u : 0;
+}
+
+size_t snes_save_write(const snes_t *s, uint8_t *buf, size_t cap) {
+    size_t n = snes_save_size(s);
+    if (!n || !buf || cap < n) return 0;
+    memcpy(buf, s->sram, n);
+    return n;
+}
+
+void snes_save_read(snes_t *s, const uint8_t *data, size_t size) {
+    size_t n = snes_save_size(s);
+    if (!n) return;
+    size_t k = data && size < n ? size : data ? n : 0; /* forgiving: what fits, the rest $FF */
+    if (k) memcpy(s->sram, data, k);
+    memset(s->sram + k, 0xFF, n - k);
+}
+
+int snes_save_dirty(snes_t *s) {
+    bool d = s->save_dirty;
+    s->save_dirty = false;
+    return d;
+}
+
 void snes_cart_free(snes_t *s) {
     free(s->rom);
     free(s->sram);

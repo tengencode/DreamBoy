@@ -1,0 +1,640 @@
+#!/usr/bin/env python3
+"""Build our own SNES test ROMs from bytes, into tests/own_roms/ (milestone 21a Task 15):
+
+- snes_demo.sfc (64 KiB LoROM SlowROM, chip $02, 2 KiB battery RAM): mode 1; a still BG1 bar on the top 32 lines;
+  BG2 stripes below it scrolling one pixel a frame through an HDMA BG2HOFS table (the split); one sprite moving right;
+  a blue colour-math gradient on the backdrop from an HDMA table on COLDATA; a seconds counter in the battery RAM (the
+  save) drawn as eight blocks (green 1, red 0) in row 5; STAT78's PAL bit as a block in row 5, column 12 (green on
+  PAL, red on NTSC). The sound program goes in through the sound processor's start-up program: a square BRR note on
+  voice 0 with ADSR (C4 E4 G4 C5, picked by the seconds counter), a noise tick on voice 1 every quarter second
+  (timer 0), echo on voice 0.
+- snes_hirom.sfc (512 KiB HiROM FastROM, map $31): each 64 KiB bank's marker bytes read through $C0-$FF, $40-$7D and
+  the $00-$3F:$8000 mirror; then FastROM on and a loop's length in dots measured with the H counter, slower with it
+  off. A green backdrop when everything matched; red with one block per failing step's number in row 2 otherwise.
+- snes_hires.sfc (32 KiB LoROM): mode 5 text ("HIRES OK" in 16-wide tiles on both screens) on the upper half, and
+  pseudo hi-res (mode 1, SETINI bit 3) on the lower half: red stripes on the main screen, green stripes on the sub
+  screen, which the picture averages (the transparency use); switched at line 112 by HDMA. Interlace off.
+
+Each ROM's header at $FFC0 (in bank 0) has its map and chip bytes, sizes, country 01 and the checksum pair. Written as
+65816 and SPC700 machine code with labels (no assembler). Re-run after editing and commit the regenerated files.
+"""
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parent.parent / "tests/own_roms"
+
+
+class Code:
+    """65816 (or SPC700) machine code at an address, with labels for jumps and tables."""
+
+    def __init__(self, origin, bank=0):
+        self.origin, self.bank, self.data, self.labels, self.fixups = origin, bank, bytearray(), {}, []
+
+    def label(self, name):
+        assert name not in self.labels, name
+        self.labels[name] = self.origin + len(self.data)
+
+    def here(self):
+        return self.origin + len(self.data)
+
+    def op(self, *values):
+        self.data += bytes(v & 0xFF for v in values)
+
+    def abs16(self, opcode, target, add=0):  # an opcode with a label's 16-bit address
+        self.op(opcode, 0, 0)
+        self.fixups.append(("abs", len(self.data) - 2, target, add))
+
+    def long24(self, opcode, target):  # an opcode with a label's 24-bit address (this code's bank)
+        self.op(opcode, 0, 0, 0)
+        self.fixups.append(("long", len(self.data) - 3, target, 0))
+
+    def rel8(self, opcode, target):
+        self.op(opcode, 0)
+        self.fixups.append(("rel", len(self.data) - 1, target, 0))
+
+    def rel16(self, opcode, target):
+        self.op(opcode, 0, 0)
+        self.fixups.append(("rel16", len(self.data) - 2, target, 0))
+
+    def pad_to(self, addr):
+        assert self.here() <= addr, hex(self.here())
+        self.data += bytes(addr - self.here())
+
+    def done(self):
+        for kind, at, target, add in self.fixups:
+            addr = self.labels[target] + add
+            if kind == "abs":
+                self.data[at:at + 2] = (addr & 0xFFFF).to_bytes(2, "little")
+            elif kind == "long":
+                self.data[at:at + 3] = (self.bank << 16 | addr).to_bytes(3, "little")
+            elif kind == "rel":
+                offset = addr - (self.origin + at + 1)
+                assert -128 <= offset <= 127, target
+                self.data[at] = offset & 0xFF
+            else:
+                offset = addr - (self.origin + at + 2)
+                self.data[at:at + 2] = (offset & 0xFFFF).to_bytes(2, "little")
+        return bytes(self.data)
+
+
+# 65816 opcodes used below (the WDC 65C816 data sheet's table).
+SEI, CLC, XCE, SEC, NOP, WAI, RTI, RTS, STP = 0x78, 0x18, 0xFB, 0x38, 0xEA, 0xCB, 0x40, 0x60, 0xDB
+REP, SEP, TXS, TXA, TAX, INX, INY, DEY, DEX, PHA, PLA = 0xC2, 0xE2, 0x9A, 0x8A, 0xAA, 0xE8, 0xC8, 0x88, 0xCA, 0x48, 0x68
+LDA_I, LDX_I, LDY_I, CMP_I, CPX_I, CPY_I, AND_I, ORA_I, ADC_I, SBC_I = 0xA9, 0xA2, 0xA0, 0xC9, 0xE0, 0xC0, 0x29, 0x09, \
+    0x69, 0xE9
+LDA_A, STA_A, STZ_A, CMP_A, INC_A, LDX_A, STX_A, LDA_AX, STA_AX = 0xAD, 0x8D, 0x9C, 0xCD, 0xEE, 0xAE, 0x8E, 0xBD, 0x9D
+LDA_L, STA_L, LDA_LX = 0xAF, 0x8F, 0xBF
+LDA_D, STA_D, INC_D, DEC_D, STZ_D = 0xA5, 0x85, 0xE6, 0xC6, 0x64
+BNE, BEQ, BCC, BCS, BPL, BMI, BRA, BRL = 0xD0, 0xF0, 0x90, 0xB0, 0x10, 0x30, 0x80, 0x82
+JSR, JML, ASL, LSR, INC, DEC = 0x20, 0x5C, 0x0A, 0x4A, 0x1A, 0x3A
+
+
+def sta(c, addr):
+    c.op(STA_A, addr & 0xFF, addr >> 8)
+
+
+def stz(c, addr):
+    c.op(STZ_A, addr & 0xFF, addr >> 8)
+
+
+def set_reg(c, addr, value):
+    """LDA #value; STA addr (8-bit A)."""
+    c.op(LDA_I, value)
+    sta(c, addr)
+
+
+def dma(c, ch, mode, bbad, src_label, count, fixed=False, src_bank=0):
+    """A DMA from a label in bank src_bank (this ROM's bank 0) to B-bus $21xx, count bytes (16-bit X assumed)."""
+    base = 0x4300 + ch * 16
+    set_reg(c, base, mode | (0x08 if fixed else 0))
+    set_reg(c, base + 1, bbad)
+    c.op(LDX_I, 0, 0)
+    c.fixups.append(("abs", len(c.data) - 2, src_label, 0))
+    c.op(STX_A, (base + 2) & 0xFF, (base + 2) >> 8)
+    set_reg(c, base + 4, src_bank)
+    c.op(LDX_I, count & 0xFF, count >> 8)
+    c.op(STX_A, (base + 5) & 0xFF, (base + 5) >> 8)
+    set_reg(c, 0x420B, 1 << ch)
+
+
+def tile4(rows):
+    """A 4 bpp tile (32 bytes) from eight rows of eight hex digits (the colour), left pixel first."""
+    planes = [[0] * 8 for _ in range(4)]
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            v = int(ch, 16)
+            for p in range(4):
+                planes[p][y] |= (v >> p & 1) << (7 - x)
+    out = bytearray()
+    for y in range(8):
+        out += bytes((planes[0][y], planes[1][y]))
+    for y in range(8):
+        out += bytes((planes[2][y], planes[3][y]))
+    return bytes(out)
+
+
+def solid(colour):
+    return tile4([f"{colour:x}" * 8] * 8)
+
+
+def bgr(r, g, b):
+    v = r | g << 5 | b << 10
+    return bytes((v & 0xFF, v >> 8))
+
+
+def header(rom, at, title, map_byte, chip, ram_byte, vectors):
+    """The internal header at file offset `at` (bank 0's $FFC0): title, map, chip, ROM and RAM sizes, country 01,
+    the vectors (native NMI, emulation RESET), then the checksum pair over the whole file."""
+    rom[at:at + 21] = title.ljust(21).encode("ascii")
+    rom[at + 0x15] = map_byte
+    rom[at + 0x16] = chip
+    n = 0
+    while (0x400 << n) < len(rom):
+        n += 1
+    rom[at + 0x17] = n
+    rom[at + 0x18] = ram_byte
+    rom[at + 0x19] = 0x01
+    for off, addr in vectors.items():  # $FFE0-$FFFF
+        rom[at + 0x20 + off:at + 0x22 + off] = addr.to_bytes(2, "little")
+    rom[at + 0x1C:at + 0x20] = b"\xFF\xFF\x00\x00"
+    total = sum(rom) & 0xFFFF
+    rom[at + 0x1C:at + 0x1E] = (total ^ 0xFFFF).to_bytes(2, "little")
+    rom[at + 0x1E:at + 0x20] = total.to_bytes(2, "little")
+
+
+NMI_NATIVE, RESET_EMU = 0x0A, 0x1C  # offsets from $FFE0
+
+
+def boot(c):
+    """Reset: native mode, 8-bit A, 16-bit X / Y, the stack at $1FFF, direct page 0, the picture off."""
+    c.op(SEI, CLC, XCE)
+    c.op(REP, 0x10, SEP, 0x20)
+    c.op(LDX_I, 0xFF, 0x1F, TXS)
+    set_reg(c, 0x2100, 0x80)
+    stz(c, 0x4200)
+    stz(c, 0x420C)
+
+
+def wait_port(c, port, label):
+    """Wait until $2140 + port equals A."""
+    c.label(label)
+    c.op(CMP_A, 0x40 + port, 0x21)
+    c.rel8(BNE, label)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The demo's sound program (SPC700, loaded at $0200 and started there).
+
+def spc_dsp(c, reg, value):
+    c.op(0x8F, reg, 0xF2, 0x8F, value, 0xF3)  # MOV $F2,#reg; MOV $F3,#value
+
+
+# The note's pitch: the square wave's period is 16 samples, so f = 32,000 x pitch / 4,096 / 16.
+PITCHES = [round(f * 16 * 4096 / 32000) for f in (261.63, 329.63, 392.00, 523.25)]
+
+
+def sound_program():
+    s = Code(0x0200)
+    spc_dsp(s, 0x6C, 0x60)                    # FLG: reset off, mute on, echo writes off while setting up
+    for reg, value in ((0x5D, 0x03), (0x6D, 0x60), (0x7D, 0x02), (0x0D, 0x40), (0x2C, 0x20), (0x3C, 0x20),
+                       (0x7F, 0x7F), (0x4D, 0x01), (0x0C, 0x60), (0x1C, 0x60), (0x3D, 0x02),
+                       (0x00, 0x40), (0x01, 0x40), (0x02, PITCHES[0] & 0xFF), (0x03, PITCHES[0] >> 8), (0x04, 0x00),
+                       (0x05, 0x8F), (0x06, 0xE0),
+                       (0x10, 0x30), (0x11, 0x30), (0x12, 0x00), (0x13, 0x10), (0x14, 0x01), (0x15, 0xFF),
+                       (0x16, 0x1C), (0x5C, 0x00)):
+        spc_dsp(s, reg, value)
+    spc_dsp(s, 0x6C, 0x1A)                    # FLG: noise rate 26, echo writes on, sound on
+    spc_dsp(s, 0x4C, 0x01)                    # key on voice 0
+    s.op(0x8F, 250, 0xFA)                     # MOV $FA,#250: timer 0 at 8 kHz / 250 = 32 Hz
+    s.op(0x8F, 0x01, 0xF1)                    # MOV $F1,#1: timer 0 on (the start-up program off)
+    s.op(0x8F, 0x00, 0x10)                    # MOV $10,#0: ticks
+    s.op(0x8F, 0x00, 0x11)                    # MOV $11,#0: the note playing
+    s.label("loop")
+    s.op(0xE4, 0xFD)                          # MOV A,$FD (timer 0's counter, cleared by reading)
+    s.rel8(0xF0, "no_tick")                   # BEQ
+    s.op(0x60, 0x84, 0x10, 0xC4, 0x10)        # CLRC; ADC A,$10; MOV $10,A
+    s.op(0x68, 8)                             # CMP A,#8
+    s.rel8(0x90, "no_tick")                   # BCC
+    s.op(0x8F, 0x00, 0x10)                    # MOV $10,#0
+    spc_dsp(s, 0x4C, 0x02)                    # key on voice 1: the tick, every quarter second
+    s.label("no_tick")
+    s.op(0xE4, 0xF4, 0x28, 0x03)              # MOV A,$F4; AND A,#3: the note the CPU picked
+    s.op(0x64, 0x11)                          # CMP A,$11
+    s.rel8(0xF0, "loop")                      # BEQ
+    s.op(0xC4, 0x11, 0x1C, 0x5D)              # MOV $11,A; ASL A; MOV X,A
+    s.op(0xF5)                                # MOV A,!pitches+X
+    s.fixups.append(("abs", len(s.data), "pitches", 0))
+    s.op(0, 0)
+    s.op(0x8F, 0x02, 0xF2, 0xC4, 0xF3)        # MOV $F2,#2; MOV $F3,A
+    s.op(0xF5)                                # MOV A,!pitches+1+X
+    s.fixups.append(("abs", len(s.data), "pitches", 1))
+    s.op(0, 0)
+    s.op(0x8F, 0x03, 0xF2, 0xC4, 0xF3)        # MOV $F2,#3; MOV $F3,A
+    spc_dsp(s, 0x4C, 0x01)                    # key on voice 0: the new note
+    s.rel8(0x2F, "loop")                      # BRA
+    s.label("pitches")
+    for p in PITCHES:
+        s.op(p & 0xFF, p >> 8)
+    s.pad_to(0x0300)
+    s.op(0x00, 0x04, 0x00, 0x04, 0x00, 0x04, 0x00, 0x04)  # the directory: samples 0 and 1 at $0400, looping there
+    s.pad_to(0x0400)
+    s.op(0xB3, 0x77, 0x77, 0x77, 0x77, 0x99, 0x99, 0x99, 0x99)  # one BRR block, End + Loop: +7, then -7
+    return s.done()
+
+
+def upload(c, data):
+    """The CPU's side of the start-up program's protocol: one block to $0200, then a jump there."""
+    c.op(LDA_I, 0xAA)
+    wait_port(c, 0, "up_aa")
+    c.op(LDA_I, 0xBB)
+    wait_port(c, 1, "up_bb")
+    set_reg(c, 0x2142, 0x00)
+    set_reg(c, 0x2143, 0x02)
+    set_reg(c, 0x2141, 0x01)
+    c.op(LDA_I, 0xCC)
+    sta(c, 0x2140)
+    wait_port(c, 0, "up_cc")
+    c.op(LDX_I, 0, 0)
+    c.label("up_byte")
+    c.abs16(LDA_AX, "sound")
+    sta(c, 0x2141)
+    c.op(TXA)
+    sta(c, 0x2140)
+    wait_port(c, 0, "up_echo")
+    c.op(INX, CPX_I, len(data) & 0xFF, len(data) >> 8)
+    c.rel8(BNE, "up_byte")
+    set_reg(c, 0x2142, 0x00)
+    set_reg(c, 0x2143, 0x02)
+    stz(c, 0x2141)
+    c.op(TXA, CLC, ADC_I, 2)                  # the next counter: the last index + 2 (never 0 here)
+    sta(c, 0x2140)
+    wait_port(c, 0, "up_go")
+
+
+# WRAM variables (direct page) and the HDMA scroll table.
+FRAME, TICK60, SPRITE_X = 0x00, 0x01, 0x02
+SCROLL_TABLE = 0x0100
+
+
+def snes_demo():
+    c = Code(0x8000)
+    c.label("reset")
+    boot(c)
+    upload(c, sound_program())
+    set_reg(c, 0x2140, 0)                     # the first note
+    # the picture: mode 1, BG1 map at word $0400, BG2 map at $0800, their tiles at $1000; sprites' at 0, 8 x 8
+    set_reg(c, 0x2105, 0x01)
+    set_reg(c, 0x2107, 0x04)
+    set_reg(c, 0x2108, 0x08)
+    set_reg(c, 0x210B, 0x11)
+    stz(c, 0x2101)
+    set_reg(c, 0x2115, 0x80)                  # VRAM: a word per high-byte write
+    c.op(LDX_I, 0x00, 0x10, STX_A, 0x16, 0x21)
+    dma(c, 0, 0x01, 0x18, "bg_tiles", 6 * 32)
+    c.op(LDX_I, 0x00, 0x00, STX_A, 0x16, 0x21)
+    dma(c, 0, 0x01, 0x18, "obj_tiles", 32)
+    c.op(LDX_I, 0x00, 0x04, STX_A, 0x16, 0x21)
+    dma(c, 0, 0x01, 0x18, "bg1_map", 4 * 64)
+    c.op(LDX_I, 0x00, 0x08, STX_A, 0x16, 0x21)
+    dma(c, 0, 0x01, 0x18, "bg2_map", 2048)
+    stz(c, 0x2121)
+    dma(c, 0, 0x02, 0x22, "colours", 2 * 160)
+    stz(c, 0x2102)
+    stz(c, 0x2103)
+    dma(c, 0, 0x02, 0x04, "oam", 544)
+    # the PAL block: row 5, column 12 (tile 4 green on PAL, tile 5 red on NTSC)
+    c.op(LDX_I, 0xAC, 0x04, STX_A, 0x16, 0x21)  # $0400 + 5 x 32 + 12
+    c.op(LDA_A, 0x3F, 0x21, AND_I, 0x10)
+    c.rel8(BNE, "pal")
+    c.op(LDA_I, 5)
+    c.rel8(BRA, "pal_done")
+    c.label("pal")
+    c.op(LDA_I, 4)
+    c.label("pal_done")
+    sta(c, 0x2118)
+    stz(c, 0x2119)
+    # the HDMA tables: BG2HOFS (32 lines still, then the scroll), COLDATA (blue rising every 8 lines)
+    c.op(LDX_I, 0, 0)
+    c.label("copy_hdma")
+    c.abs16(LDA_AX, "scroll_init")
+    c.op(STA_AX, SCROLL_TABLE & 0xFF, SCROLL_TABLE >> 8, INX, CPX_I, 10, 0)
+    c.rel8(BNE, "copy_hdma")
+    set_reg(c, 0x4310, 0x02)                  # channel 1: write twice to BG2HOFS, from WRAM
+    set_reg(c, 0x4311, 0x0F)
+    c.op(LDX_I, SCROLL_TABLE & 0xFF, SCROLL_TABLE >> 8, STX_A, 0x12, 0x43)
+    set_reg(c, 0x4314, 0x7E)
+    set_reg(c, 0x4320, 0x00)                  # channel 2: COLDATA, from ROM
+    set_reg(c, 0x4321, 0x32)
+    c.op(LDX_I, 0, 0)
+    c.fixups.append(("abs", len(c.data) - 2, "gradient", 0))
+    c.op(STX_A, 0x22, 0x43)
+    stz(c, 0x4324)
+    set_reg(c, 0x420C, 0x06)
+    # colour math: add the fixed colour to the backdrop; BG1, BG2 and the sprites on the main screen
+    stz(c, 0x2130)
+    set_reg(c, 0x2131, 0x20)
+    set_reg(c, 0x212C, 0x13)
+    c.op(STZ_D, FRAME, STZ_D, SPRITE_X)
+    c.op(LDA_I, 60, STA_D, TICK60)
+    set_reg(c, 0x2100, 0x0F)
+    set_reg(c, 0x4200, 0x81)                  # NMI and the automatic joypad reading on, last
+    c.label("main")
+    c.op(WAI)
+    c.rel8(BRA, "main")
+
+    c.label("nmi")
+    c.op(PHA, 0xDA, 0x5A)                     # PHA; PHX; PHY
+    c.op(LDA_A, 0x10, 0x42)                   # the NMI flag read
+    c.op(INC_D, FRAME, INC_D, SPRITE_X)
+    c.op(LDA_D, FRAME)                        # the scroll below the bar: one pixel a frame
+    c.op(STA_A, (SCROLL_TABLE + 4) & 0xFF, SCROLL_TABLE >> 8, STA_A, (SCROLL_TABLE + 7) & 0xFF, SCROLL_TABLE >> 8)
+    stz(c, 0x2102)                            # sprite 0: X, Y 120, tile 0, priority 3
+    stz(c, 0x2103)
+    c.op(LDA_D, SPRITE_X)
+    sta(c, 0x2104)
+    set_reg(c, 0x2104, 120)
+    stz(c, 0x2104)
+    set_reg(c, 0x2104, 0x30)
+    c.op(DEC_D, TICK60)                       # a second: the counter in the battery RAM, the note to the SMP
+    c.rel8(BNE, "no_second")
+    c.op(LDA_I, 60, STA_D, TICK60)
+    c.op(LDA_L, 0x00, 0x00, 0x70, INC, STA_L, 0x00, 0x00, 0x70)
+    sta(c, 0x2140)
+    c.label("no_second")
+    # the counter's eight bits as blocks in row 5, columns 2-9 (tile 4 green: 1, tile 5 red: 0)
+    c.op(LDX_I, 0xA2, 0x04, STX_A, 0x16, 0x21)
+    c.op(LDA_L, 0x00, 0x00, 0x70, STA_D, 0x03)
+    c.op(LDY_I, 8, 0)
+    c.label("bits")
+    c.op(0x06, 0x03)                          # ASL $03: the next bit into the carry
+    c.op(LDA_I, 5)
+    c.rel8(BCC, "bit0")
+    c.op(LDA_I, 4)
+    c.label("bit0")
+    sta(c, 0x2118)
+    stz(c, 0x2119)
+    c.op(DEY)
+    c.rel8(BNE, "bits")
+    c.op(0x7A, 0xFA, PLA, RTI)                # PLY; PLX; PLA
+
+    c.label("scroll_init")
+    c.op(32, 0, 0, 127, 0, 0, 65, 0, 0, 0)
+    c.label("gradient")
+    for half in range(2):
+        c.op(0x80 | 112)
+        for i in range(112):
+            c.op(0x80 | min(31, (half * 112 + i) // 8))
+    c.op(0)
+    c.label("bg_tiles")                       # tiles 0-5 at word $1000: clear, the bar, the stripes, -, green, red
+    c.data += solid(0)
+    c.data += solid(1)
+    c.data += tile4(["22220000"] * 8)
+    c.data += solid(0)
+    c.data += solid(2)
+    c.data += solid(3)
+    c.label("obj_tiles")
+    c.data += tile4(["11111111", "1aaaaaa1", "1a1111a1", "1a1aa1a1", "1a1aa1a1", "1a1111a1", "1aaaaaa1", "11111111"])
+    c.label("bg1_map")                        # rows 0-3: the bar (tile 1, priority 1)
+    for _ in range(4 * 32):
+        c.op(0x01, 0x20)
+    c.label("bg2_map")                        # 32 x 32 stripes (tile 2, palette 1)
+    for _ in range(32 * 32):
+        c.op(0x02, 0x04)
+    c.label("colours")                        # 160 colours: palette 0 BG1's, 1 BG2's, 128-143 the sprites'
+    colours = bytearray(2 * 160)
+    for i, (r, g, b) in {0: (2, 2, 6), 1: (28, 28, 28), 2: (4, 26, 6), 3: (28, 4, 4), 18: (24, 16, 4),
+                         129: (31, 31, 0), 138: (31, 8, 0)}.items():
+        colours[i * 2:i * 2 + 2] = bgr(r, g, b)
+    c.data += colours
+    c.label("oam")
+    for _ in range(128):
+        c.op(0, 224, 0, 0)
+    c.data += bytes(32)
+    sound = sound_program()
+    c.label("sound")
+    c.data += sound
+    code = c.done()
+    assert (len(sound) & 0xFF) != 0xFE  # the start-up program's last counter must not be 0
+    rom = bytearray(0x10000)
+    rom[0:len(code)] = code
+    header(rom, 0x7FC0, "DREAMBOY SNES DEMO", 0x20, 0x02, 0x01,
+           {NMI_NATIVE: c.labels["nmi"], RESET_EMU: c.labels["reset"]})
+    return bytes(rom)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+
+def solid_screen(c, colour_label):
+    """CGRAM 0 from a 2-byte table at a label (8-bit A, 16-bit X)."""
+    stz(c, 0x2121)
+    c.abs16(LDA_A, colour_label)
+    sta(c, 0x2122)
+    c.abs16(LDA_A, colour_label, 1)
+    sta(c, 0x2122)
+
+
+def far(c, skip_op, target):
+    """A branch too far for 8 bits: the opposite branch over a BRL."""
+    c.op(skip_op, 3)
+    c.rel16(BRL, target)
+
+
+def snes_hirom():
+    size = 512 * 1024
+    rom = bytearray(size)
+    for b in range(8):  # each 64 KiB bank: a marker at $0000 and another at $8000
+        rom[b * 0x10000] = 0xA0 + b
+        rom[b * 0x10000 + 0x8000 + 0x7000] = 0xB0 + b
+    c = Code(0x8000, bank=0xC0)
+    c.label("reset")
+    boot(c)
+    c.long24(JML, "fast")                     # on in bank $C0, where FastROM counts
+    c.label("fast")
+    c.op(STZ_D, 0x00)                         # $00: the failing step (0: none)
+    c.op(LDX_I, 0, 0)                         # X: the bank 0-7; the steps: 1 + 4 x bank + which mirror
+    c.label("bank")
+    c.op(TXA, STA_D, 0x04)
+    c.op(CLC, ADC_I, 0xC0, STA_D, 0x12)       # $10-$12: a long pointer
+    c.op(STZ_D, 0x10, STZ_D, 0x11)
+    c.op(LDA_I, 0xA0, CLC, 0x65, 0x04, STA_D, 0x05)   # $05: the marker at $0000 (ADC dp = $65)
+    c.op(0xA7, 0x10, CMP_A, 0x05, 0x00)       # LDA [$10]; CMP $0005: $C0-$C7:0000
+    far(c, BEQ, "fail")
+    c.op(LDA_D, 0x12, SEC, SBC_I, 0x80, STA_D, 0x12)  # $40-$47:0000
+    c.op(0xA7, 0x10, CMP_A, 0x05, 0x00)
+    far(c, BEQ, "fail")
+    c.op(LDA_I, 0xB0, CLC, 0x65, 0x04, STA_D, 0x05)   # the marker at $F000 of the bank's upper half
+    c.op(LDA_D, 0x12, SEC, SBC_I, 0x40, STA_D, 0x12)  # $00-$07:F000, the system banks' mirror of the upper half
+    c.op(LDA_I, 0xF0, STA_D, 0x11)
+    c.op(0xA7, 0x10, CMP_A, 0x05, 0x00)
+    far(c, BEQ, "fail")
+    c.op(LDA_D, 0x12, ORA_I, 0x80, STA_D, 0x12)       # $80-$87:F000
+    c.op(0xA7, 0x10, CMP_A, 0x05, 0x00)
+    far(c, BEQ, "fail")
+    c.op(INX, CPX_I, 8, 0)
+    c.rel8(BNE, "bank")
+    # the speed: the same loop timed with the H counter, FastROM off then on; on must take fewer dots
+    stz(c, 0x420D)
+    c.abs16(JSR, "timed")
+    c.op(LDA_D, 0x20, STA_D, 0x22)            # $22: the dots with FastROM off
+    set_reg(c, 0x420D, 0x01)
+    c.abs16(JSR, "timed")
+    c.op(LDA_D, 0x20, CMP_A, 0x22, 0x00)      # on < off
+    c.op(LDX_I, 33, 0)
+    far(c, BCC, "fail")
+    c.op(LDA_D, 0x20, CMP_I, 0)               # and not nothing
+    far(c, BNE, "fail")
+    solid_screen(c, "green")
+    c.rel16(BRL, "show")
+    c.label("fail")                           # X + 1 (or 34 for the speed) blocks in row 2
+    c.op(INX, TXA, STA_D, 0x00)
+    solid_screen(c, "red")
+    set_reg(c, 0x2105, 0x00)
+    set_reg(c, 0x2107, 0x04)                  # BG1's map at word $0400, its tiles at 0: tile 1 solid colour 1
+    set_reg(c, 0x2115, 0x80)
+    c.op(LDX_I, 8, 0, STX_A, 0x16, 0x21)
+    for _ in range(8):
+        set_reg(c, 0x2118, 0xFF)
+        stz(c, 0x2119)
+    set_reg(c, 0x2121, 1)
+    set_reg(c, 0x2122, 0xFF)
+    set_reg(c, 0x2122, 0x7F)
+    c.op(LDX_I, 0x40, 0x04, STX_A, 0x16, 0x21)  # row 2
+    c.label("block")
+    set_reg(c, 0x2118, 0x01)
+    stz(c, 0x2119)
+    c.op(DEC_D, 0x00)
+    c.rel8(BNE, "block")
+    set_reg(c, 0x212C, 0x01)
+    c.label("show")
+    set_reg(c, 0x2100, 0x0F)
+    c.label("halt")
+    c.rel8(BRA, "halt")
+    # timed: waits for an H counter below 20 (bit 8 clear), then 20 NOPs; $20 = the dots they took
+    c.label("timed")
+    c.label("line")
+    c.op(LDA_A, 0x37, 0x21, LDA_A, 0x3C, 0x21, STA_D, 0x24, LDA_A, 0x3C, 0x21)  # latch; H low; H's bit 8
+    c.op(AND_I, 0x01)
+    c.rel8(BNE, "line")
+    c.op(LDA_D, 0x24, CMP_I, 20)
+    c.rel8(BCS, "line")                       # start early in a line (H < 20), so the loop stays in it
+    c.op(LDA_A, 0x3F, 0x21)                   # reset the byte flip-flops
+    for _ in range(20):
+        c.op(NOP)
+    c.op(LDA_A, 0x37, 0x21, LDA_A, 0x3C, 0x21, SEC, 0xE5, 0x24, STA_D, 0x20)  # SBC $24
+    c.op(LDA_A, 0x3C, 0x21, LDA_A, 0x3F, 0x21)
+    c.op(RTS)
+    c.label("green")
+    c.data += bgr(4, 24, 6)
+    c.label("red")
+    c.data += bgr(26, 4, 4)
+    code = c.done()
+    rom[0x8000:0x8000 + len(code)] = code
+    header(rom, 0xFFC0, "DREAMBOY SNES HIROM", 0x31, 0x00, 0x00,
+           {RESET_EMU: c.labels["reset"]})
+    return bytes(rom)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# 5 x 7 letters, drawn at half-pixel pairs (each pixel two half-pixels wide) in mode 5's 16-wide tiles.
+FONT = {
+    "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "I": ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
+    "R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+    "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+    "S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
+    "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+    "K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
+    " ": ["00000"] * 7,
+}
+
+
+def glyph_tiles(ch):
+    """The letter as two 4 bpp tiles (left and right half of a 16-half-pixel cell), colour 1 on 0."""
+    rows = []
+    for y in range(8):
+        r = FONT[ch][y] if y < 7 else "00000"
+        half = "".join(("11" if b == "1" else "00") for b in r) + "000000"
+        rows.append(half)
+    return tile4([r[:8] for r in rows]) + tile4([r[8:16] for r in rows])
+
+
+def snes_hires():
+    c = Code(0x8000)
+    c.label("reset")
+    boot(c)
+    set_reg(c, 0x2115, 0x80)
+    c.op(LDX_I, 0, 0, STX_A, 0x16, 0x21)
+    dma(c, 0, 0x01, 0x18, "tiles", 32 * 20)
+    c.op(LDX_I, 0x00, 0x04, STX_A, 0x16, 0x21)
+    dma(c, 0, 0x01, 0x18, "map5", 2 * 32 * 14)
+    c.op(LDX_I, 0x00, 0x08, STX_A, 0x16, 0x21)
+    dma(c, 0, 0x01, 0x18, "map_red", 2 * 32 * 32)
+    c.op(LDX_I, 0x00, 0x0C, STX_A, 0x16, 0x21)
+    dma(c, 0, 0x01, 0x18, "map_green", 2 * 32 * 32)
+    stz(c, 0x2121)
+    dma(c, 0, 0x02, 0x22, "colours", 32)
+    # the upper half: mode 5, BG1 (map $0400) on both screens; the lower half by HDMA: mode 1, BG1 (map $0800, red
+    # stripes) on the main screen, BG2 (map $0C00, green stripes) on the sub screen, SETINI bit 3
+    set_reg(c, 0x210B, 0x00)
+    set_reg(c, 0x2108, 0x0C)
+    for ch, (mode, bbad, table) in enumerate(((0x04, 0x05, "h_mode"), (0x00, 0x33, "h_setini"),
+                                              (0x01, 0x2C, "h_screens")), start=1):
+        base = 0x4300 + ch * 16
+        set_reg(c, base, mode)
+        set_reg(c, base + 1, bbad)
+        c.op(LDX_I, 0, 0)
+        c.fixups.append(("abs", len(c.data) - 2, table, 0))
+        c.op(STX_A, (base + 2) & 0xFF, (base + 2) >> 8)
+        stz(c, base + 4)
+    set_reg(c, 0x420C, 0x0E)
+    set_reg(c, 0x2100, 0x0F)
+    c.label("halt")
+    c.op(WAI)
+    c.rel8(BRA, "halt")
+    # HDMA: lines 0-111 as the upper half, then the lower half's values
+    c.label("h_mode")                         # $2105 BGMODE, $2106 MOSAIC, $2107 BG1SC, $2108 BG2SC
+    c.op(112, 0x05, 0x00, 0x04, 0x0C, 1, 0x01, 0x00, 0x08, 0x0C, 0)
+    c.label("h_setini")
+    c.op(112, 0x00, 1, 0x08, 0)
+    c.label("h_screens")                      # $212C TM, $212D TS
+    c.op(112, 0x01, 0x01, 1, 0x01, 0x02, 0)
+    c.label("tiles")                          # tile 0 clear; 2-17 the letters (pairs); 18 red stripes; 19 green
+    c.data += solid(0) + solid(0)
+    letters = "HIRESOK "
+    for ch in letters:
+        c.data += glyph_tiles(ch)
+    c.data += tile4(["11110000"] * 8)
+    c.data += tile4(["22222222"] * 4 + ["00000000"] * 4)
+    c.label("map5")                           # rows 6-7: "HIRES OK" from column 4 (each letter one 16-wide entry)
+    entries = [0] * (32 * 14)
+    for i, ch in enumerate("HIRES OK"):
+        entries[6 * 32 + 4 + i] = 2 + 2 * letters.index(ch)
+    for e in entries:
+        c.op(e & 0xFF, e >> 8)
+    c.label("map_red")
+    for _ in range(32 * 32):
+        c.op(18, 0)
+    c.label("map_green")
+    for _ in range(32 * 32):
+        c.op(19, 0)
+    c.label("colours")
+    c.data += bgr(0, 0, 8) + bgr(31, 31, 31) + bgr(4, 28, 4) + bytes(26)
+    code = c.done()
+    rom = bytearray(0x8000)
+    rom[0:len(code)] = code
+    # the red stripes use colour 1 (white) in mode 5 and red in mode 1: colour 1 is shared, so make it red
+    colours = c.labels["colours"] - 0x8000
+    rom[colours + 2:colours + 4] = bgr(31, 6, 6)
+    header(rom, 0x7FC0, "DREAMBOY SNES HIRES", 0x20, 0x00, 0x00, {RESET_EMU: c.labels["reset"]})
+    return bytes(rom)
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, data in (("snes_demo.sfc", snes_demo()), ("snes_hirom.sfc", snes_hirom()),
+                       ("snes_hires.sfc", snes_hires())):
+        (OUT / name).write_bytes(data)
+        print(f"wrote {OUT / name} ({len(data)} bytes)")
+
+
+if __name__ == "__main__":
+    main()

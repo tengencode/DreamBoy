@@ -49,6 +49,27 @@
       "audio": "01b30dec7448bb35"
     },
     {
+      "name": "own_snes_demo",
+      "rom": "../own_roms/snes_demo.sfc",
+      "frames": 200,
+      "hash": "807f1c8826c43e05",
+      "audio": "e230c16740bba70d"
+    },
+    {
+      "name": "own_snes_hirom",
+      "rom": "../own_roms/snes_hirom.sfc",
+      "frames": 200,
+      "hash": "693661ef80dda325",
+      "audio": "396b506ff44c5e45"
+    },
+    {
+      "name": "own_snes_hires",
+      "rom": "../own_roms/snes_hires.sfc",
+      "frames": 200,
+      "hash": "0218556870ffdeb2",
+      "audio": "396b506ff44c5e45"
+    },
+    {
       "name": "own_gg_demo",
       "rom": "../own_roms/gg_demo.gg",
       "frames": 200,

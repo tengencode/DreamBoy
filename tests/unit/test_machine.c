@@ -698,9 +698,44 @@ TEST(machine_snes_state_kind_mismatch) {
     CHECK_EQ(machine_load_rom(snes, rom, size), MACHINE_OK);
     free(rom);
     CHECK_EQ(machine_state_load(snes, state, n), MACHINE_ERR_STATE);
+    /* And the other way: an SNES state into a Master System machine; its own state into itself loads. */
+    size_t sn = machine_state_size(snes);
+    uint8_t *sstate = malloc(sn);
+    CHECK_EQ(machine_state_save(snes, sstate, sn), sn);
+    CHECK_EQ(machine_state_load(sms, sstate, sn), MACHINE_ERR_STATE);
+    CHECK_EQ(machine_state_load(snes, sstate, sn), MACHINE_OK);
+    free(sstate);
     machine_destroy(snes);
     machine_destroy(sms);
     free(state);
+}
+
+/* The SNES's save file, states and rewind through the machine layer (21a Task 15). */
+TEST(machine_snes_save_state_rewind) {
+    size_t size;
+    uint8_t *rom = snestu_rom(SNES_MAP_LOROM, 256, 0x02, 0x01, &size); /* 2 KiB with a battery */
+    machine_t *m = machine_create(MACHINE_SNES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    CHECK_EQ(machine_save_size(m), 2048);
+    uint8_t save[2048];
+    memset(save, 0x5A, sizeof save);
+    CHECK_EQ(machine_save_read(m, save, 100), MACHINE_OK);
+    CHECK_EQ(machine_save_write(m, save, sizeof save), 2048);
+    CHECK(save[99] == 0x5A && save[100] == 0xFF);
+    snes_debug_write(machine_snes(m), 0x700000, 1);
+    CHECK_EQ(machine_save_dirty(m), 1);
+    CHECK_EQ(machine_rewind_configure(m, 4u * 1024 * 1024, 1), MACHINE_OK);
+    machine_run_frame(m);
+    machine_run_frame(m);
+    CHECK_EQ(machine_rewind_step_back(m), 1);
+    size_t n = machine_state_size(m);
+    CHECK(n > 0);
+    uint8_t *st = malloc(n);
+    CHECK_EQ(machine_state_save(m, st, n), n);
+    CHECK_EQ(machine_state_load(m, st, n), MACHINE_OK);
+    free(st);
+    machine_destroy(m);
 }
 
 TEST(key_script_xy_and_sensors) {

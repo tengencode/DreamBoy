@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "rewind_ring.h"
 #include "snes_internal.h"
 
 snes_t *snes_create(void) {
@@ -10,6 +11,7 @@ snes_t *snes_create(void) {
 
 void snes_destroy(snes_t *s) {
     if (!s) return;
+    rewind_ring_free(s->rewind);
     snes_cart_free(s);
     free(s);
 }
@@ -17,12 +19,15 @@ void snes_destroy(snes_t *s) {
 snes_err_t snes_load_rom(snes_t *s, const uint8_t *rom, size_t size) {
     snes_err_t err = snes_cart_load(s, rom, size);
     if (err != SNES_OK) return err;
+    s->save_dirty = false;
     snes_reset(s);
+    snes_rewind_configure(s, s->rewind_budget, s->rewind_interval); /* rewind set up before the first game */
     return SNES_OK;
 }
 
 void snes_reset(snes_t *s) {
     if (!s->rom) return;
+    rewind_ring_clear(s->rewind);
     /* Power-on memory: a fixed pattern, the same every time (spec §5.2). WRAM is $55; sound RAM, VRAM, CGRAM and
      * OAM $00. */
     memset(s->wram, 0x55, sizeof s->wram);
@@ -51,6 +56,7 @@ void snes_run_frame(snes_t *s) {
     s->io.frame_ready = false;
     while (!s->io.frame_ready) snes_cpu_run(s); /* each turn runs an instruction or skips to an event */
     snes_apu_run(s);
+    snes_rewind_after_frame(s);
 }
 
 /* The pad's bits in the order it sends them (fullsnes, "SNES Controllers"): B Y Select Start Up Down Left Right

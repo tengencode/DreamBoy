@@ -70,6 +70,21 @@ uint32_t snes_rom_crc32(const snes_t *s); /* of the whole file, a copier header 
 const char *snes_title(const snes_t *s);  /* the header's title, trailing spaces trimmed (the app uses the file name) */
 const uint8_t *snes_wram(const snes_t *s); /* 128 KiB */
 
+/* The save file: the cartridge RAM when it has a battery (else size 0). Reading it is forgiving: what fits, the rest
+ * $FF. snes_save_dirty reports (and clears) whether the game wrote that RAM since the last call. */
+size_t snes_save_size(const snes_t *s);
+size_t snes_save_write(const snes_t *s, uint8_t *buf, size_t cap);
+void snes_save_read(snes_t *s, const uint8_t *data, size_t size);
+int snes_save_dirty(snes_t *s);
+
+/* Save states: refused (SNES_ERR_STATE, the machine unchanged) for another ROM, the other TV system or a damaged
+ * file. Rewind keeps a snapshot every interval_frames frames within budget_bytes (0: off). */
+size_t snes_state_size(const snes_t *s);
+size_t snes_state_save(const snes_t *s, void *buf, size_t cap);
+snes_err_t snes_state_load(snes_t *s, const void *buf, size_t len);
+snes_err_t snes_rewind_configure(snes_t *s, size_t budget_bytes, int interval_frames);
+int snes_rewind_step_back(snes_t *s); /* 1: stepped back one snapshot; 0: none left */
+
 #ifdef __cplusplus
 }
 #endif

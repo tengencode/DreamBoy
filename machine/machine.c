@@ -211,13 +211,13 @@ uint32_t machine_crc32(const machine_t *m) {
 }
 
 size_t machine_save_size(const machine_t *m) {
-    if (m->snes) return 0; /* shortcut: the SNES's save file, states, rewind and cheats answer "none" until 21a Tasks 15 and 17 */
+    if (m->snes) return snes_save_size(m->snes);
     if (m->sms) return sms_save_size(m->sms);
     return m->gba ? gba_saveram_size(m->gba) : m->nes ? nes_save_size(m->nes) : gb_save_size(m->gb);
 }
 
 size_t machine_save_write(const machine_t *m, uint8_t *buf, size_t cap) {
-    if (m->snes) return 0;
+    if (m->snes) return snes_save_write(m->snes, buf, cap);
     if (m->nes) return nes_save_write(m->nes, buf, cap);
     if (m->sms) return sms_save_write(m->sms, buf, cap);
     if (m->gb) return gb_save_write(m->gb, buf, cap);
@@ -232,11 +232,12 @@ int machine_save_read(machine_t *m, const uint8_t *data, size_t size) {
     if (m->gb) gb_save_read(m->gb, data, size);
     else if (m->nes) nes_save_read(m->nes, data, size);
     else if (m->sms) sms_save_read(m->sms, data, size);
+    else if (m->snes) snes_save_read(m->snes, data, size);
     return MACHINE_OK;
 }
 
 int machine_save_dirty(machine_t *m) {
-    if (m->snes) return 0;
+    if (m->snes) return snes_save_dirty(m->snes);
     if (m->sms) return sms_save_dirty(m->sms);
     return m->gba ? gba_saveram_dirty(m->gba) : m->gb ? gb_save_dirty(m->gb) : nes_save_dirty(m->nes);
 }
@@ -247,7 +248,7 @@ void machine_set_rtc(machine_t *m, int64_t unix_seconds, int32_t utc_offset_s) {
 }
 
 int machine_cheat_check(machine_kind_t kind, const char *text, int type, int *bad_line) {
-    if (kind == MACHINE_SNES) {
+    if (kind == MACHINE_SNES) { /* shortcut: the SNES's cheats answer "none" until 21a Task 17 */
         *bad_line = 1;
         return 0;
     }
@@ -292,13 +293,13 @@ void machine_set_look(machine_t *m, int look) {
 }
 
 size_t machine_state_size(const machine_t *m) {
-    if (m->snes) return 0;
+    if (m->snes) return snes_state_size(m->snes);
     return m->gba ? gba_state_size(m->gba) : m->gb ? gb_state_size(m->gb) : m->nes ? nes_state_size(m->nes)
                                                                                   : sms_state_size(m->sms);
 }
 
 size_t machine_state_save(const machine_t *m, void *buf, size_t cap) {
-    if (m->snes) return 0;
+    if (m->snes) return snes_state_save(m->snes, buf, cap);
     return m->gba  ? gba_state_save(m->gba, buf, cap)
            : m->gb  ? gb_state_save(m->gb, buf, cap)
            : m->nes ? nes_state_save(m->nes, buf, cap)
@@ -306,7 +307,7 @@ size_t machine_state_save(const machine_t *m, void *buf, size_t cap) {
 }
 
 int machine_state_load(machine_t *m, const void *buf, size_t len) {
-    if (m->snes) return MACHINE_ERR_STATE;
+    if (m->snes) return snes_state_load(m->snes, buf, len) == SNES_OK ? MACHINE_OK : MACHINE_ERR_STATE;
     bool ok = m->gba  ? gba_state_load(m->gba, buf, len) == GBA_OK
               : m->gb  ? gb_state_load(m->gb, buf, len) == GB_OK
               : m->nes ? nes_state_load(m->nes, buf, len) == NES_OK
@@ -315,7 +316,7 @@ int machine_state_load(machine_t *m, const void *buf, size_t len) {
 }
 
 int machine_rewind_configure(machine_t *m, size_t budget_bytes, int interval_frames) {
-    if (m->snes) return MACHINE_OK;
+    if (m->snes) return snes_rewind_configure(m->snes, budget_bytes, interval_frames) == SNES_OK ? MACHINE_OK : MACHINE_ERR_NOMEM;
     bool ok = m->gba  ? gba_rewind_configure(m->gba, budget_bytes, interval_frames) == GBA_OK
               : m->gb  ? gb_rewind_configure(m->gb, budget_bytes, interval_frames) == GB_OK
               : m->nes ? nes_rewind_configure(m->nes, budget_bytes, interval_frames) == NES_OK
@@ -324,7 +325,7 @@ int machine_rewind_configure(machine_t *m, size_t budget_bytes, int interval_fra
 }
 
 int machine_rewind_step_back(machine_t *m) {
-    if (m->snes) return 0;
+    if (m->snes) return snes_rewind_step_back(m->snes);
     return m->gba  ? gba_rewind_step_back(m->gba)
            : m->gb  ? gb_rewind_step_back(m->gb)
            : m->nes ? nes_rewind_step_back(m->nes)
