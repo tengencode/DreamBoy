@@ -34,6 +34,8 @@ typedef struct {
     bool nmi_pending;     /* an NMI edge at nmi_at not yet handed to the CPU */
     uint64_t nmi_at, irq_at;
     uint64_t last_access; /* the master clock at which the CPU's last cycle began */
+    uint64_t dma_end;     /* the clock the last DMA ended at */
+    uint64_t dma_cyc;     /* the CPU cycle of the $420B write that started it */
     /* joypads */
     uint16_t joy[4];      /* $4218-$421F */
     uint16_t shift[2];    /* $4016 / $4017's shift registers */
@@ -77,6 +79,26 @@ typedef struct {
     uint8_t mdr1, mdr2;    /* each chip's open bus: the last byte it put on the bus */
 } snes_ppu_t;
 
+/* One DMA / HDMA channel's registers, $43x0-$43xB (dma.c). */
+typedef struct {
+    uint8_t dmap, bbad, a1b, dasb, ntrl, unused;
+    uint16_t a1t;     /* the A-bus address (DMA) or the table's start (HDMA) */
+    uint16_t das;     /* DMA's byte count (0 = 65,536) or HDMA's indirect address */
+    uint16_t a2a;     /* HDMA's table address now */
+    bool do_transfer; /* HDMA: this line transfers */
+    bool hdma_on;     /* HDMA: set up this frame and not ended */
+} snes_dma_ch_t;
+
+typedef struct {
+    snes_dma_ch_t ch[8];
+    uint8_t hdmaen;   /* $420C */
+    uint8_t active;   /* the DMA channels still to run, lowest first */
+    bool begun;       /* the DMA's start-up time has been taken */
+    bool ch_begun;    /* the current channel's overhead has been taken */
+    uint32_t pos;     /* bytes the current channel has moved (its place in the B-bus pattern) */
+    uint64_t start_cyc; /* the CPU cycle of the $420B write */
+} snes_dma_t;
+
 struct snes {
     uint8_t *rom;       /* the file without a copier header, mirrored up to a power of two (rom_mask + 1 bytes) */
     uint32_t rom_size;  /* the file's bytes without a copier header */
@@ -97,6 +119,7 @@ struct snes {
     uint16_t pad;     /* player 1's keys as the pad sends them (B first) */
     snes_io_t io;
     snes_ppu_t ppu;
+    snes_dma_t dma;
     uint16_t fb[SNES_WIDTH * SNES_HEIGHT];
     snes_page_t page[2048];
 };
@@ -112,6 +135,15 @@ void snes_bus_map(snes_t *s); /* builds page[] from the cartridge's layout */
 uint8_t snes_bus_read(snes_t *s, uint32_t a);  /* one CPU access: adds its 6, 8 or 12 clocks first */
 void snes_bus_write(snes_t *s, uint32_t a, uint8_t v);
 uint8_t snes_bus_peek(const snes_t *s, uint32_t a);
+uint8_t snes_reg_read(snes_t *s, uint32_t off);           /* a register at $2000-$5FFF, without the catch-up */
+void snes_reg_write(snes_t *s, uint32_t off, uint8_t v);
+
+/* dma.c */
+void snes_dma_run(snes_t *s, uint64_t until); /* the running DMA, byte by byte, until it ends or the clock is there */
+void snes_hdma_init(snes_t *s);               /* at the frame's start (V = 0) */
+void snes_hdma_line(snes_t *s);               /* at a visible line's HDMA point */
+uint8_t snes_dma_reg_read(snes_t *s, uint8_t reg);   /* $4300-$437F, reg = the low 7 bits */
+void snes_dma_reg_write(snes_t *s, uint8_t reg, uint8_t v);
 
 /* timing.c */
 void snes_timing_reset(snes_t *s);

@@ -100,9 +100,8 @@ static uint8_t serial(snes_t *s, int port, uint16_t reload) {
     return bit;
 }
 
-static uint8_t io_read(snes_t *s, uint32_t off) {
+uint8_t snes_reg_read(snes_t *s, uint32_t off) {
     snes_io_t *io = &s->io;
-    if (s->clock >= io->next_event) snes_sync(s);
     uint8_t v;
     if (off >= 0x2100 && off < 0x2140) return snes_ppu_read(s, (uint8_t)off);
     switch (off) {
@@ -129,13 +128,13 @@ static uint8_t io_read(snes_t *s, uint32_t off) {
     case 0x4218: case 0x4219: case 0x421A: case 0x421B: case 0x421C: case 0x421D: case 0x421E: case 0x421F:
         return (uint8_t)(io->joy[(off - 0x4218) >> 1] >> (off & 1) * 8);
     default:
-        return s->mdr; /* shortcut: DMA's registers read open bus until Task 9 */
+        if (off >= 0x4300 && off < 0x4380) return snes_dma_reg_read(s, (uint8_t)off);
+        return s->mdr;
     }
 }
 
-static void io_write(snes_t *s, uint32_t off, uint8_t v) {
+void snes_reg_write(snes_t *s, uint32_t off, uint8_t v) {
     snes_io_t *io = &s->io;
-    if (s->clock >= io->next_event) snes_sync(s);
     if (off >= 0x2100 && off < 0x2140) {
         snes_ppu_write(s, (uint8_t)off, v);
         return;
@@ -172,9 +171,30 @@ static void io_write(snes_t *s, uint32_t off, uint8_t v) {
     case 0x4208: io->htime = (uint16_t)((io->htime & 0xFF) | (v & 1) << 8), snes_timing_changed(s); break;
     case 0x4209: io->vtime = (uint16_t)((io->vtime & 0x100) | v), snes_timing_changed(s); break;
     case 0x420A: io->vtime = (uint16_t)((io->vtime & 0xFF) | (v & 1) << 8), snes_timing_changed(s); break;
+    case 0x420B: /* MDMAEN: the DMA runs once the write cycle is over (snes_cpu_run) */
+        s->dma.active = v;
+        s->dma.start_cyc = s->cyc;
+        break;
+    case 0x420C:
+        s->dma.hdmaen = v;
+        snes_timing_changed(s); /* the HDMA points come and go */
+        break;
     case 0x420D: s->memsel = v & 1; break;
-    default: break;
+    default:
+        if (off >= 0x4300 && off < 0x4380) snes_dma_reg_write(s, (uint8_t)off, v);
+        break;
     }
+}
+
+/* A register access from the CPU: the other units first catch up to its clock. */
+static uint8_t io_read(snes_t *s, uint32_t off) {
+    if (s->clock >= s->io.next_event) snes_sync(s);
+    return snes_reg_read(s, off);
+}
+
+static void io_write(snes_t *s, uint32_t off, uint8_t v) {
+    if (s->clock >= s->io.next_event) snes_sync(s);
+    snes_reg_write(s, off, v);
 }
 
 uint8_t snes_bus_read(snes_t *s, uint32_t a) {

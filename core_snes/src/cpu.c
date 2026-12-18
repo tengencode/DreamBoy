@@ -2,12 +2,19 @@
 #include "snes_internal.h"
 
 /* The 65816 samples its interrupt lines before an instruction's last cycle (Task 3's ruling 1): an NMI edge or IRQ
- * raised by the time the step's last cycle began is taken after this step, a later one after the next. */
+ * raised by the time the step's last cycle began is taken after this step, a later one after the next. One raised
+ * while a DMA ran is seen only from the third CPU cycle counted from the $420B write (Sour's dma_irq_test: two
+ * 2-cycle instructions run after the DMA, one 3-cycle one). */
+static inline bool cpu_sees(const snes_t *s, uint64_t at) {
+    const snes_io_t *io = &s->io;
+    return at <= io->last_access && (at > io->dma_end || s->cyc - io->dma_cyc >= 3);
+}
+
 static inline void cpu_poll(snes_t *s) {
     snes_io_t *io = &s->io;
     if (s->clock >= io->next_event) snes_sync(s);
-    if (io->nmi_pending && io->nmi_at <= io->last_access) s->cpu.nmi_edge = true, io->nmi_pending = false;
-    s->cpu.irq_line = io->timeup && (io->nmitimen & 0x30) && io->irq_at <= io->last_access;
+    if (io->nmi_pending && cpu_sees(s, io->nmi_at)) s->cpu.nmi_edge = true, io->nmi_pending = false;
+    s->cpu.irq_line = io->timeup && (io->nmitimen & 0x30) && cpu_sees(s, io->irq_at);
 }
 
 #define W65_FN(name) cpu65_##name
@@ -35,7 +42,10 @@ void snes_cpu_reset(snes_t *s) {
 }
 
 void snes_cpu_run(snes_t *s) {
-    if (!snes_cpu_step(s) && (s->cpu.stp || !(s->cpu.nmi_edge || s->cpu.irq_line)) && s->clock < s->io.next_event) {
+    if (s->dma.active) {
+        snes_dma_run(s, s->io.next_event); /* the CPU waits while DMA runs; line events come in between */
+    } else if (!snes_cpu_step(s) && (s->cpu.stp || !(s->cpu.nmi_edge || s->cpu.irq_line)) &&
+               s->clock < s->io.next_event) {
         s->clock = s->io.next_event; /* stopped, or waiting for a line: nothing changes before the next event */
         s->io.last_access = s->clock;
     }

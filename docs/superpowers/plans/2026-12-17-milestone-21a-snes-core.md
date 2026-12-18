@@ -620,19 +620,19 @@ flags, **an HDMA cutting into a running DMA** (the DMA pauses and resumes) and a
 and the DMA channel stops, as the wiki says). **The HDMA point** is decided here: clock 1,104 of lines 0–224 (or 0–239);
 undisbeliever's and byuu's HDMA tests may move it within ±16 clocks.
 
-- [ ] **Step 1: Failing tests:** `snes_dma_modes` (each mode to `$2118/9`, `$2122`, `$2104`, WRAM through `$2180`, and
+- [x] **Step 1: Failing tests:** `snes_dma_modes` (each mode to `$2118/9`, `$2122`, `$2104`, WRAM through `$2180`, and
   B → A), `snes_dma_timing` (`snes_debug_clock` before / after = overhead + bytes × 8 + alignment), `snes_dma_wraps`
   (Review Focus 2: A-bus at $FFFF wraps to $0000 of the same bank; count 0), `snes_dma_longer_than_frame` (Review
   Focus 4: eight channels × 65,536 bytes; `snes_run_frame` returns at each frame end and the DMA finishes in the
   frame its clocks reach, the CPU's next instruction after it), `snes_hdma_direct` (a table writing `BG1HOFS` per line:
   each line's value read back by the test at that line's HDMA point), `snes_hdma_indirect`, `snes_hdma_repeat`,
   `snes_hdma_table_wraps` (Review Focus 2), `snes_hdma_init_each_frame`, `snes_hdma_cuts_dma`, `snes_hdma_enable_midframe`.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests:** Sour's `dma_irq_test` (its README's expected table; hash once it reads exactly so),
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests:** Sour's `dma_irq_test` (its README's expected table; hash once it reads exactly so),
   `timing_test`, byuu's `test_dma` / `test_hdma` / `test_dmavalid` / `test_hdmasync` / `test_hdmatiming` (by their
   on-screen verdicts). Time-boxed: stop after two debugging rounds bring nothing. Record each in PROGRESS.md; lock the
   right ones as `hash` once the picture is drawn (Task 10).
-- [ ] **Step 6:** Commit `snes: DMA and HDMA`.
+- [x] **Step 6:** Commit `snes: DMA and HDMA`.
 
 ### Task 10: The picture — backgrounds, line by line
 

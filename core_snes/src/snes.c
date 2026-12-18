@@ -35,6 +35,7 @@ void snes_reset(snes_t *s) {
     memset(&s->cpu, 0, sizeof s->cpu);
     s->cpu.s = 0x01FF;
     memset(&s->io, 0, sizeof s->io);
+    memset(&s->dma, 0, sizeof s->dma);
     s->io.wrio = s->io.wrmpya = 0xFF; /* power-on values (fullsnes) */
     s->io.wrdiv = 0xFFFF;
     s->io.htime = s->io.vtime = 0x1FF;
