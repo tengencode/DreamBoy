@@ -16,10 +16,15 @@
 - Master System test ROMs (milestone 20), in tests/roms/sms/: ZEXDOC and ZEXALL in Maxim's Master System port (the
   zip's .sms files into zexall/; GPL-2.0), FluBBa's SMS VDP Test (its .sms into vdptest/) and sverx's SMS Test Suite
   (SMSTestSuite.sms). Each download is checked against a pinned SHA-256.
+- SingleStepTests data for the SNES's two processors (milestone 21; MIT), in tests/roms/snes/sst/, converted to one
+  test a line (65816.txt, spc700.txt; the format is in sst_lines()): a sample of the 65816 set (the first 128 KiB of
+  each of its 512 files, fetched with HTTP Range, only the tests whole in it kept; the four MVN / MVP files whole, as
+  a single one of their tests can pass 128 KiB) and the whole SPC700 set (the repository archive). Each set is pinned by the SHA-256 of its sorted "<file> <sha256 of the bytes fetched>" lines.
 Files that are already present with the right size are not downloaded again.
 """
 import hashlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -27,6 +32,7 @@ import sys
 import tempfile
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "tests/roms"
@@ -213,9 +219,12 @@ SMS_TESTS = {
 }
 
 
-def fetch(url):
-    # coranac.com drops requests carrying Python's default User-Agent.
-    request = urllib.request.Request(url, headers={"User-Agent": "gba-emulator-fetch/1.0"})
+def fetch(url, size=None):
+    # coranac.com drops requests carrying Python's default User-Agent. `size`: only the first `size` bytes.
+    headers = {"User-Agent": "gba-emulator-fetch/1.0"}
+    if size:
+        headers["Range"] = f"bytes=0-{size - 1}"
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=60) as response:
         return response.read()
 
@@ -474,7 +483,82 @@ def fetch_sms():
         print(f"sms/{name}: {len(data)} bytes")
 
 
+# SingleStepTests for the SNES (milestone 21a; MIT), downloaded with the user's OK (the milestone 21 spec, 2026-12-17).
+# Each set was downloaded twice on 2026-12-17 and the two matched before pinning.
+SST_65816_COMMIT = "307c63f5673c8c6b861c52f71ddb89212a227480"  # github.com/SingleStepTests/65816
+SST_65816_RANGE = 131072  # bytes taken from the start of each v1/XX.{e,n}.json
+SST_65816_WHOLE = ("44", "54")  # MVP and MVN: 200 tests a file, about 11 MB, taken whole
+SST_65816_SHA256 = "b9fd357493dee3bab2935dc3a022ed5e443e0c99a1c43052cd8f8bddfa8fc5ed"
+SST_SPC700_COMMIT = "67d15f492b2740964abd4efd1229e0ec9c342228"  # github.com/SingleStepTests/spc700
+SST_SPC700_SHA256 = "a0d8b5df6f750a68924309059714b37b15bb4854cf14904d88a99de843fc7b01"
+
+
+def sst_tests(data):
+    """The whole tests of a JSON array of tests that may be cut anywhere (a ranged download)."""
+    text, decoder = data.decode("utf-8", "replace"), json.JSONDecoder()
+    i = text.index("[") + 1
+    while True:
+        while i < len(text) and text[i] in " \t\r\n,":
+            i += 1
+        if i >= len(text) or text[i] == "]":
+            return
+        try:
+            test, i = decoder.raw_decode(text, i)
+        except json.JSONDecodeError:
+            return  # the cut one
+        yield test
+
+
+def sst_lines(blobs, names, regs):
+    """One test a line, hex numbers: `name <regs> ; addr=val ... | <regs> ; addr=val ... | cycles`, the name's spaces
+    as '_', the registers in `regs` order before and after, `cycles` the number of entries in the test's list
+    that are bus cycles: WAI and STP end with an entry with every signal line off (the chip halted), not counted."""
+    def side(state):
+        return " ".join(f"{state[k]:x}" for k in regs) + " ; " + " ".join(f"{a:x}={v:x}" for a, v in state["ram"])
+    for name in names:
+        for t in sst_tests(blobs[name]):
+            yield f"{t['name'].replace(' ', '_')} {side(t['initial'])} | {side(t['final'])} | {sum(1 for c in t['cycles'] if c[2].strip('-')):x}\n"
+
+
+def sst_write(out, lines):
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".tmp")
+    count = 0
+    with open(tmp, "w", newline="\n") as f:
+        for line in lines:
+            f.write(line)
+            count += 1
+    tmp.replace(out)
+    print(f"snes/sst/{out.name}: {count} tests")
+
+
+def sst_pin(blobs):
+    lines = "".join(f"{n} {hashlib.sha256(blobs[n]).hexdigest()}\n" for n in sorted(blobs))
+    return hashlib.sha256(lines.encode()).hexdigest()
+
+
+def fetch_snes_sst():
+    out_dir = ROOT / "snes" / "sst"
+    if not (out_dir / "65816.txt").exists():
+        base = f"https://raw.githubusercontent.com/SingleStepTests/65816/{SST_65816_COMMIT}/v1/"
+        names = [f"{op:02x}.{mode}.json" for op in range(256) for mode in "en"]
+        with ThreadPoolExecutor(8) as pool:
+            blobs = dict(zip(names, pool.map(lambda n: fetch(base + n, None if n[:2] in SST_65816_WHOLE else SST_65816_RANGE), names)))
+        check_pin("SingleStepTests 65816 sample", sst_pin(blobs), SST_65816_SHA256)
+        sst_write(out_dir / "65816.txt",
+                  sst_lines(blobs, names, ("e", "pc", "s", "p", "a", "x", "y", "dbr", "d", "pbr")))
+    if not (out_dir / "spc700.txt").exists():
+        data = fetch(f"https://github.com/SingleStepTests/spc700/archive/{SST_SPC700_COMMIT}.zip")
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            blobs = {e.rsplit("/", 1)[1]: z.read(e) for e in z.namelist() if "/v1/" in e and e.endswith(".json")}
+        if len(blobs) != 256:
+            sys.exit(f"SingleStepTests SPC700: expected 256 files, found {len(blobs)}")
+        check_pin("SingleStepTests SPC700", sst_pin(blobs), SST_SPC700_SHA256)
+        sst_write(out_dir / "spc700.txt", sst_lines(blobs, sorted(blobs), ("pc", "a", "x", "y", "sp", "psw")))
+
+
 def main():
+    fetch_snes_sst()
     fetch_sms()
     fetch_gb_acid()
     fetch_gb_blargg()

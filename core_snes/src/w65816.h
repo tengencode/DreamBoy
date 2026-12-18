@@ -5,13 +5,18 @@
  *   W65_REGS(c)           an lvalue w65816_regs_t
  *   W65_READ(c, addr24)   one bus read (the includer counts its time); W65_WRITE(c, addr24, v) one bus write
  *   W65_IDLE(c)           one internal cycle
- *   W65_POLL(c)           where the chip samples its interrupt lines (may be empty)
- * and #undef them after. It makes static int W65_FN(step)(W65_CTX *c): one instruction, returning the bus and
- * internal cycles it used, and static void W65_FN(reset)(W65_CTX *c).
+ *   W65_POLL(c)           called once at the end of every step: the chip samples its interrupt lines before an
+ *                         instruction's last cycle, so the includer sets nmi_edge / irq_line as they were when its
+ *                         last counted access began (may be empty)
+ * and #undef them after. It makes static int W65_FN(step)(W65_CTX *c): one instruction, one interrupt entry or one
+ * byte of a block move, returning the bus and internal cycles it used (0 while stopped, or waiting with no line
+ * raised), and static void W65_FN(reset)(W65_CTX *c). Interrupts enter between steps: a raised nmi_edge (cleared on
+ * entry), or irq_line with I clear (the includer drops the line).
  *
  * Sources: the WDC W65C816S data sheet (opcodes, addressing modes, the cycle table and its notes: + 1 for 16-bit M or
  * X, + 1 when D low != 0, + 1 when an index crosses a page or is 16 bits, writes always), gilyon's snes-tests README
- * (PLB at S = $1FF, the (dp,X) quirk), 6502.org's decimal-mode tutorial (appendices A and C). */
+ * (PLB at S = $1FF, the (dp,X) quirk), 6502.org's decimal-mode tutorial (appendices A and C), and SingleStepTests'
+ * 65816 data (tests/unit/test_snes_sst.c) where those leave a case open. */
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -330,10 +335,45 @@ static inline uint16_t W65_FN(operand)(W65_CTX *c, int *n, int mode, bool wide) 
     return W65_FN(load)(c, n, W65_FN(ea)(c, n, mode, false), wide);
 }
 
-static int W65_FN(step)(W65_CTX *c) {
+/* Interrupt entry by the vector's address in bank 0. BRK and COP (`brk`) have fetched their opcode and signature byte;
+ * a hardware interrupt takes two internal cycles instead, and in emulation mode pushes P with bit 4 (B) clear. */
+static void W65_FN(enter)(W65_CTX *c, int *n, uint16_t vector, bool brk) {
     w65816_regs_t *r = &W65_REGS(c);
-    int cycles = 0, *n = &cycles;
-    uint8_t op = W65_FN(fetch)(c, n);
+    if (!brk) {
+        W65IO();
+        W65IO();
+    }
+    if (!r->e)
+        W65_FN(push)(c, n, r->pbr, true);
+    W65_FN(push16)(c, n, r->pc, true);
+    W65_FN(push)(c, n, r->e && !brk ? (uint8_t)(r->p & ~0x10) : r->p, true);
+    r->p = (uint8_t)((r->p | W65_I) & ~W65_D);
+    r->pbr = 0;
+    r->pc = W65_FN(load)(c, n, vector, true);
+}
+
+/* A relative branch: one more cycle when taken, and one more in emulation mode when it lands in another page. */
+static inline void W65_FN(branch)(W65_CTX *c, int *n, bool taken) {
+    w65816_regs_t *r = &W65_REGS(c);
+    int8_t off = (int8_t)W65_FN(fetch)(c, n);
+    if (!taken)
+        return;
+    uint16_t to = (uint16_t)(r->pc + off);
+    W65IO();
+    if (r->e && ((to ^ r->pc) & 0xFF00))
+        W65IO();
+    r->pc = to;
+}
+
+/* A 16-bit pointer in the program bank (JMP / JSR (abs,X)). */
+static inline uint16_t W65_FN(pbr16)(W65_CTX *c, int *n, uint16_t a) {
+    uint32_t bank = (uint32_t)W65_REGS(c).pbr << 16;
+    uint16_t lo = W65RD(bank | a);
+    return (uint16_t)(lo | W65RD(bank | (uint16_t)(a + 1)) << 8);
+}
+
+static void W65_FN(exec)(W65_CTX *c, int *n, uint8_t op) {
+    w65816_regs_t *r = &W65_REGS(c);
     bool m16 = !(r->p & W65_M), x16 = !(r->p & W65_X);
 
     /* Group 1 (ORA AND EOR ADC STA LDA CMP SBC): the mode in the low five bits, the operation in the top three. */
@@ -341,7 +381,7 @@ static int W65_FN(step)(W65_CTX *c) {
         int g = op >> 5;
         if (g == 4) {
             W65_FN(store)(c, n, W65_FN(ea)(c, n, op & 0x1F, true), r->a, m16);
-            return cycles;
+            return;
         }
         uint16_t v = W65_FN(operand)(c, n, op & 0x1F, m16);
         switch (g) {
@@ -353,13 +393,13 @@ static int W65_FN(step)(W65_CTX *c) {
         case 6: W65_FN(compare)(r, r->a, v, m16); break;
         default: W65_FN(addsub)(r, v, true); break;
         }
-        return cycles;
+        return;
     }
 
     /* ASL ROL LSR ROR DEC INC on memory: dp, dp,X, abs, abs,X (low five bits 06 16 0E 1E). */
     if ((op & 7) == 6 && (op & 0xC0) != 0x80) {
         W65_FN(rmw)(c, n, W65_FN(ea)(c, n, (op & 0x1F) - 1, true), op < 0x80 ? op >> 5 : (op >> 5) - 2);
-        return cycles;
+        return;
     }
 
     switch (op) {
@@ -512,9 +552,137 @@ static int W65_FN(step)(W65_CTX *c) {
         W65_FN(stack_fix)(r);
     } break;
 
-    default: /* Task 3: branches, jumps, calls and returns, BRK COP RTI, MVN MVP, WAI STP, XCE */
+    /* Branches: N V C Z by the top two bits, taken when the flag equals bit 5. */
+    case 0x10: case 0x30: case 0x50: case 0x70: case 0x90: case 0xB0: case 0xD0: case 0xF0: {
+        static const uint8_t flag[4] = {W65_N, W65_V, W65_C, W65_Z};
+        W65_FN(branch)(c, n, !(r->p & flag[op >> 6]) == !(op & 0x20));
+    } break;
+    case 0x80: W65_FN(branch)(c, n, true); break; /* BRA */
+    case 0x82: { uint16_t off = W65_FN(fetch16)(c, n); W65IO(); r->pc = (uint16_t)(r->pc + off); } break; /* BRL */
+
+    /* Jumps, calls and returns. The 6502's (JSR RTS RTI BRK) wrap S in page 1 in emulation mode. */
+    case 0x4C: r->pc = W65_FN(fetch16)(c, n); break; /* JMP abs */
+    case 0x5C: { /* JML long */
+        uint16_t a = W65_FN(fetch16)(c, n);
+        r->pbr = W65_FN(fetch)(c, n);
+        r->pc = a;
+    } break;
+    case 0x6C: r->pc = W65_FN(load)(c, n, W65_B0 | W65_FN(fetch16)(c, n), true); break; /* JMP (abs): bank 0 */
+    case 0x7C: { /* JMP (abs,X) */
+        uint16_t a = W65_FN(fetch16)(c, n);
+        W65IO();
+        r->pc = W65_FN(pbr16)(c, n, (uint16_t)(a + r->x));
+    } break;
+    case 0xDC: { /* JML [abs]: bank 0 */
+        uint32_t a = W65_FN(ptr24)(c, n, W65_B0 | W65_FN(fetch16)(c, n));
+        r->pc = (uint16_t)a;
+        r->pbr = (uint8_t)(a >> 16);
+    } break;
+    case 0x20: { /* JSR abs: pushes the address of its last byte */
+        uint16_t a = W65_FN(fetch16)(c, n);
+        W65IO();
+        W65_FN(push16)(c, n, (uint16_t)(r->pc - 1), true);
+        r->pc = a;
+    } break;
+    case 0xFC: { /* JSR (abs,X): pushes between its operand bytes */
+        uint16_t lo = W65_FN(fetch)(c, n);
+        W65_FN(push16)(c, n, r->pc, false);
+        uint16_t a = (uint16_t)(lo | W65_FN(fetch)(c, n) << 8);
+        W65IO();
+        r->pc = W65_FN(pbr16)(c, n, (uint16_t)(a + r->x));
+        W65_FN(stack_fix)(r);
+    } break;
+    case 0x22: { /* JSL */
+        uint16_t a = W65_FN(fetch16)(c, n);
+        W65_FN(push)(c, n, r->pbr, false);
+        W65IO();
+        uint8_t bank = W65_FN(fetch)(c, n);
+        W65_FN(push16)(c, n, (uint16_t)(r->pc - 1), false);
+        W65_FN(stack_fix)(r);
+        r->pc = a;
+        r->pbr = bank;
+    } break;
+    case 0x60: /* RTS */
+        W65IO();
+        W65IO();
+        r->pc = (uint16_t)(W65_FN(pull16)(c, n, true) + 1);
+        W65IO();
         break;
+    case 0x6B: /* RTL */
+        W65IO();
+        W65IO();
+        r->pc = (uint16_t)(W65_FN(pull16)(c, n, false) + 1);
+        r->pbr = W65_FN(pull)(c, n, false);
+        W65_FN(stack_fix)(r);
+        break;
+    case 0x40: /* RTI: native mode also pulls PBR */
+        W65IO();
+        W65IO();
+        W65_FN(setp)(r, W65_FN(pull)(c, n, true));
+        r->pc = W65_FN(pull16)(c, n, true);
+        if (!r->e)
+            r->pbr = W65_FN(pull)(c, n, true);
+        break;
+    case 0x00: W65_FN(fetch)(c, n); W65_FN(enter)(c, n, r->e ? 0xFFFE : 0xFFE6, true); break; /* BRK */
+    case 0x02: W65_FN(fetch)(c, n); W65_FN(enter)(c, n, r->e ? 0xFFF4 : 0xFFE4, true); break; /* COP */
+
+    case 0xFB: { /* XCE: to emulation mode sets M and X and puts S in page 1 */
+        bool carry = r->p & W65_C;
+        W65IO();
+        r->p = (uint8_t)((r->p & ~W65_C) | (r->e ? W65_C : 0));
+        r->e = carry;
+        W65_FN(setp)(r, r->p);
+        W65_FN(stack_fix)(r);
+    } break;
+    case 0xCB: W65IO(); W65IO(); r->wai = true; break; /* WAI */
+    case 0xDB: W65IO(); W65IO(); r->stp = true; break; /* STP */
+
+    case 0x44: case 0x54: { /* MVP MVN: one byte a step; PC stays on the instruction until A passes 0 */
+        uint8_t dst = W65_FN(fetch)(c, n), src = W65_FN(fetch)(c, n);
+        r->dbr = dst;
+        W65WR((uint32_t)dst << 16 | r->y, W65RD((uint32_t)src << 16 | r->x));
+        W65IO();
+        W65IO();
+        uint16_t d = op == 0x54 ? 1 : 0xFFFF;
+        r->x = (uint16_t)(r->x + d);
+        r->y = (uint16_t)(r->y + d);
+        if (!x16) {
+            r->x &= 0xFF;
+            r->y &= 0xFF;
+        }
+        if (r->a-- != 0)
+            r->pc = (uint16_t)(r->pc - 3);
+    } break;
     }
+}
+
+static int W65_FN(step)(W65_CTX *c) {
+    w65816_regs_t *r = &W65_REGS(c);
+    int cycles = 0, *n = &cycles;
+    if (r->stp)
+        return 0;
+    if (r->wai) {
+        if (!r->nmi_edge && !r->irq_line) {
+            W65_POLL(c);
+            return 0;
+        }
+        r->wai = false; /* an IRQ with I set wakes without entry */
+    }
+    bool delayed = r->irq_delayed;
+    r->irq_delayed = false;
+    if (r->nmi_edge) {
+        r->nmi_edge = false;
+        W65_FN(enter)(c, n, r->e ? 0xFFFA : 0xFFEA, false);
+    } else if (r->irq_line && !(r->p & W65_I) && !delayed) {
+        W65_FN(enter)(c, n, r->e ? 0xFFFE : 0xFFEE, false);
+    } else {
+        bool masked = r->p & W65_I;
+        uint8_t op = W65_FN(fetch)(c, n);
+        W65_FN(exec)(c, n, op);
+        /* CLI, REP and PLP that clear I let an IRQ in only after the next instruction. */
+        r->irq_delayed = masked && !(r->p & W65_I) && (op == 0x58 || op == 0xC2 || op == 0x28);
+    }
+    W65_POLL(c);
     return cycles;
 }
 

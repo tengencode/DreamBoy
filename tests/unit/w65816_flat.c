@@ -24,7 +24,7 @@ static void flat_write(w65flat_t *m, uint32_t addr, uint8_t v) {
 #define W65_READ(c, addr) flat_read((c), (addr))
 #define W65_WRITE(c, addr, v) flat_write((c), (addr), (v))
 #define W65_IDLE(c) flat_log((c), 0, 0, 'i')
-#define W65_POLL(c) ((void)0)
+#define W65_POLL(c) ((c)->polls++)
 #include "w65816.h"
 #undef W65_FN
 #undef W65_CTX

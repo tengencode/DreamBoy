@@ -113,7 +113,7 @@ SHA-256 values are the planning session's, for the builder to compare.
 | What | Source (pinned) | Size | Licence / note | Into |
 |---|---|---|---|---|
 | gilyon's snes-tests v1.4 (`cputest-full.sfc`, `cputest-basic.sfc`, `spctest.sfc` and their `tests-*.txt`) | `https://github.com/gilyon/snes-tests/releases/download/v1.4/snes-tests.zip` | 332,030 (SHA-256 `c3a39e15a9f3789fe143e54dfa035c988204576eafacf97df8ff3546a917c5e9`) | MIT | `tests/roms/snes/gilyon/` |
-| SingleStepTests 65816, a **sample**: the first 131,072 bytes of each of the 512 files `v1/XX.{e,n}.json` (HTTP Range; about 200–290 whole tests per file), converted | `https://raw.githubusercontent.com/SingleStepTests/65816/307c63f5673c8c6b861c52f71ddb89212a227480/v1/…` | ≈ 64 MiB fetched (of 2.76 GB) | MIT | `tests/roms/snes/sst/65816.txt` |
+| SingleStepTests 65816, a **sample**: the first 131,072 bytes of each of the 512 files `v1/XX.{e,n}.json` (HTTP Range; about 200–290 whole tests per file), converted; the four `MVN` / `MVP` files (`44`, `54`) whole, as one of their tests can pass 128 KiB (Task 3) | `https://raw.githubusercontent.com/SingleStepTests/65816/307c63f5673c8c6b861c52f71ddb89212a227480/v1/…` | 110,640,530 bytes fetched (of 2.76 GB) | MIT | `tests/roms/snes/sst/65816.txt` |
 | SingleStepTests SPC700: all 256 files `v1/XX.json` (1,000 tests each), converted | the repository archive at commit `67d15f492b2740964abd4efd1229e0ec9c342228` | 16,130,858 (zip; pinned by its files' sums, not the zip's) | MIT | `tests/roms/snes/sst/spc700.txt` |
 | undisbeliever's snes-test-roms release 20210217 (29 ROMs: INIDISP, HDMAEN, DMA-bug and HDMA-glitch tests) | `https://github.com/undisbeliever/snes-test-roms/releases/download/v20210217/snes-test-roms-20210217.zip` | 45,715 (`00945927bee494317663accaeb21d854b6cdfef674813e6c119877a8eeacb1c4`) | Zlib | `tests/roms/snes/undisbeliever/` |
 | PeterLemon's SNES programs (the files listed in Task 8 Step 5, each with its reference `.png`) | `https://raw.githubusercontent.com/PeterLemon/SNES/350b394e86ec5d62f600b5cbf64cdce3721bb6ef/…` | ≈ 3 MiB | free to download, no licence stated | `tests/roms/snes/peterlemon/` |
@@ -125,7 +125,7 @@ SHA-256 values are the planning session's, for the builder to compare.
 | Bot Manager v1.1 (LoROM, battery RAM 8 KiB: the homebrew save test) | `https://github.com/waterys419/bot-manager/releases/download/v1.1/bot-manager.sfc` | 524,288 (`ccd2939364b9eb9c7498144b439e1ca7d08a5b904f614eeda5af76ae2c4dc637`) | MIT | `tests/roms/homebrew/` |
 | nesdoug's SNES example 12 (LoROM FastROM, checksum left 0: a careless header) | `https://raw.githubusercontent.com/nesdoug/SNES_12/HEAD/SNES_12.sfc` (pin the commit: `gh api repos/nesdoug/SNES_12/commits --jq '.[0].sha'`) | 262,144 (`185b2096ef1055c9ed9ff78828bb24bad3d52f0511530f50cbbb18d1fbb25b34`) | MIT | `tests/roms/homebrew/` |
 
-Total about 90 MiB, well under the 510 MB the spec allowed. The 65816 data is a sample because 200 or more cases per
+Total about 135 MiB, well under the 510 MB the spec allowed. The 65816 data is a sample because 200 or more cases per
 opcode and mode cover every addressing path; the remaining 2.7 GB would add time, not coverage. **Not taken:**
 the full 65816 repository; Space Rescue Squad and River City Quest (their game content is not under a free licence);
 tepples' "Telling LYs?" (it tests input timing inside a frame, which our frame-step input cannot do by design);
@@ -171,8 +171,9 @@ VitorVilela7's speed test (SA-1, 21b). **PeterLemon's GSU tests** come with 21b.
 `W65_REGS(c)` (an lvalue `w65816_regs_t`), `W65_READ(c, addr24)` (one bus read; the includer counts its time),
 `W65_WRITE(c, addr24, v)`, `W65_IDLE(c)` (one internal cycle) and `W65_POLL(c)` (called where the chip samples its
 interrupt lines, before an instruction's last cycle; it may be empty). It produces `static int W65_FN(step)(W65_CTX *c)`
-(one instruction or one interrupt entry; returns the bus and idle cycles it used), `static void W65_FN(reset)(W65_CTX*)`
-and `static void W65_FN(interrupt)(W65_CTX *c, int vector)`. `spc700.h` follows the same pattern with
+(one instruction or one interrupt entry; returns the bus and idle cycles it used) and `static void W65_FN(reset)(W65_CTX*)`;
+interrupts enter inside `step` from the `nmi_edge` / `irq_line` the includer sets (Task 3's ruling: no separate
+`interrupt` function). `spc700.h` follows the same pattern with
 `SPC_FN`, `SPC_CTX`, `SPC_REGS`, `SPC_READ`, `SPC_WRITE` and `SPC_IDLE`, and makes `SPC_FN(step)` and
 `SPC_FN(reset)`. The functions are `static`, so each instance is compiled into its own file and inlined there: `cpu.c`
 and `tests/unit/w65816_flat.c` now, `sa1.c` in 21b.
@@ -384,35 +385,37 @@ emulation-mode page cross), `JMP` all forms incl. `(abs)` / `(abs,X)` / `[abs]`,
 `RTL`, `RTI` (native pulls PBR), `BRK` and `COP` (native vectors $FFE6 / $FFE4, emulation $FFFE / $FFF4; D flag
 cleared; PBR = 0), `XCE` (to emulation: M = X = 1, S high = $01), `MVN` / `MVP` (**one byte per step**, PC stays on
 the instruction until A = $FFFF, so an interrupt can break in between), `WAI` (sets `wai`; a step with `wai` and no
-pending line costs nothing and returns 0), `STP`. Interrupt entry via `W65_FN(interrupt)(c, vector)`: NMI $FFEA /
+pending line costs nothing and returns 0), `STP`. Interrupt entry inside `step`, from `nmi_edge` / `irq_line`: NMI $FFEA /
 $FFFA, IRQ $FFEE / $FFFE, `WAI` released by any pending NMI or IRQ (an IRQ with I = 1 releases without entry).
 
-**The single-step format** (the converter writes it; decided here): one test per line, hex numbers. 65816:
-`e pc s p a x y dbr d pbr ; addr=val … | pc s p a x y dbr d pbr ; addr=val … | cycles`. SPC700:
-`pc a x y sp psw ; addr=val … | pc a x y sp psw ; addr=val … | cycles`. `cycles` is the number of entries in the
-source's `cycles` list. The converter keeps only whole tests (it cuts the ranged download at the last complete line).
+**The single-step format** (the converter writes it; decided here, as built in Task 3): one test per line, hex
+numbers, the source's name first with its spaces as `_`. 65816:
+`name e pc s p a x y dbr d pbr ; addr=val … | e pc s p a x y dbr d pbr ; addr=val … | cycles`. SPC700:
+`name pc a x y sp psw ; addr=val … | pc a x y sp psw ; addr=val … | cycles`. `cycles` is the number of entries in the
+source's `cycles` list that are bus cycles (`WAI` and `STP` end with an entry with every signal line off: the chip
+halted, not counted). The converter keeps only whole tests (it cuts the ranged download at the last complete one).
 
-- [ ] **Step 1: Failing tests:** `snes_w65_branches`, `snes_w65_jumps_calls` (bank wrap of `JSR` / `RTS` within the
+- [x] **Step 1: Failing tests:** `snes_w65_branches`, `snes_w65_jumps_calls` (bank wrap of `JSR` / `RTS` within the
   bank, `JSL` / `RTL` across banks), `snes_w65_brk_cop_rti` (both modes), `snes_w65_xce`, `snes_w65_mvn_mvp`
   (lengths 1, 2 and $10000; source and destination banks; X and Y wrap at 8-bit index), `snes_w65_mvn_interruptible`
   (an NMI raised between two bytes enters, returns, and the move continues to the same end state), `snes_w65_wai`
   (NMI and IRQ wake it; IRQ with I = 1 wakes without entry), `snes_w65_stp`, `snes_w65_irq_delay` (`CLI` then a
   pending IRQ: entry after the next instruction; `SEI` with a pending IRQ: none), `snes_w65_cycles_control`.
-- [ ] **Step 2: The single-step data.** In `fetch_test_roms.py`, `fetch_snes_sst()` fetches the 512 ranged 65816
+- [x] **Step 2: The single-step data.** In `fetch_test_roms.py`, `fetch_snes_sst()` fetches the 512 ranged 65816
   files (`Range: bytes=0-131071`, commit above) and the SPC700 archive, converts both to the format above, and pins
   them as the NES ROMs are pinned: one SHA-256 of the sorted `<file> <sha256 of the bytes fetched>` lines per set,
   after two matching downloads. Update the module docstring. Run it.
-- [ ] **Step 3: Failing test** `snes_sst_65816` (in `test_snes_sst.c`): for every line, set the flat machine's
+- [x] **Step 3: Failing test** `snes_sst_65816` (in `test_snes_sst.c`): for every line, set the flat machine's
   registers and memory, step **until the instruction is done** (`MVN` / `MVP`: until PC moves off it, at most 70,000
   steps), and compare the registers, every listed memory byte and the total cycle count. The order of accesses inside
   an instruction is not compared (spec §10.1). Print the first 20 failures with their names. The test skips (passes
   with a printed note) when the file is missing. It must not take more than 60 s under the sanitizer; if it does, run
   every fourth line in the Debug build and all of them in `build/release` (a CTest `snes_sst_65816_full` labelled
   `slow`).
-- [ ] **Step 4:** fail; implement; `bash tools/dev.sh unit snes_` → every test passes, `snes_sst_65816` 100 %. Every
+- [x] **Step 4:** fail; implement; `bash tools/dev.sh unit snes_` → every test passes, `snes_sst_65816` 100 %. Every
   failing case is a CPU bug (superpowers:systematic-debugging). The source's notes may name cases where its model
   differs from the SNES; those cases may be listed in the test's skip list with the note quoted.
-- [ ] **Step 5:** Commit `snes: the 65816 — control flow, interrupts and block moves; the single-step tests pass`.
+- [x] **Step 5:** Commit `snes: the 65816 — control flow, interrupts and block moves; the single-step tests pass`.
 
 ### Task 4: The SPC700
 

@@ -9,6 +9,8 @@ target_compile_options(unit_tests PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME unit_tests COMMAND unit_tests)
 # The user's own BIOS for the twin tests against the real BIOS (gitignored; those tests skip without it).
 target_compile_definitions(unit_tests PRIVATE GBA_TEST_BIOS="${PROJECT_SOURCE_DIR}/tests/bios/gba_bios.bin")
+# SingleStepTests for the SNES's processors, from tools/fetch_test_roms.py (gitignored; those tests skip without them).
+target_compile_definitions(unit_tests PRIVATE SNES_SST_DIR="${PROJECT_SOURCE_DIR}/tests/roms/snes/sst")
 
 # The Android platform layer's plain-C pieces are tested here too (they use no Android API).
 set(PLATFORM_DIR ${PROJECT_SOURCE_DIR}/platform/android)
