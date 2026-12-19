@@ -882,7 +882,7 @@ seed and the square-root seed the commands need) come from `tools/gen_snes_dsp1_
 in Python with stated rounding. The output is integers only, so the PC and the phone agree. Nothing is copied from the
 chip.
 
-- [ ] **Step 1: Failing tests** (expected values from the write-ups' worked examples and from the mathematics; the
+- [x] **Step 1: Failing tests** (expected values from the write-ups' worked examples and from the mathematics; the
   tolerance is stated in each test, decided here: ±1 LSB for multiply / triangle / rotate, ±2 for inverse, distance and
   the projection outputs; being equal to the chip in every last bit is not claimed): `snes_dsp1_multiply` (00h / 20h,
   rounding as documented), `snes_dsp1_inverse` (mantissa / exponent pairs incl. 0 and ±1), `snes_dsp1_triangle`,
@@ -892,14 +892,14 @@ chip.
   (bytes in, RQM, the $80 after the last output, an unknown command answered as the write-ups say), `snes_dsp1_ports_by_board`
   (each of the three mappings; nothing at the others), `snes_dsp1_state` (a state saved in the middle of a raster
   continuation resumes exactly), `snes_dsp1_tables` (CTest).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: Our own DSP-1 ROM** `snes_dsp1.sfc` (32 KiB LoROM, chip $03): calls multiply, inverse and triangle and
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: Our own DSP-1 ROM** `snes_dsp1.sfc` (32 KiB LoROM, chip $03): calls multiply, inverse and triangle and
   shows the results as hex tiles beside the expected ones (green when they agree within the tolerance), and draws a mode
   7 floor whose matrix comes from command 0Ah each line through an HDMA table rebuilt every frame while the camera turns.
   Look at it: a steady, smoothly turning floor, the table green. Lock it (`own_snes_dsp1`). **The user's DSP-1 game**
   (if it has come) is checked in Task 18. If the picture cannot be made right, stop and ask the user (spec §5.7: GPL
   reference code credited, or DSP-1 refused in 1.7.0).
-- [ ] **Step 6:** Commit `snes: DSP-1 from its documentation, with our own tables`.
+- [x] **Step 6:** Commit `snes: DSP-1 from its documentation, with our own tables`.
 
 ### Task 17: Cheats and the RetroAchievements memory view
 

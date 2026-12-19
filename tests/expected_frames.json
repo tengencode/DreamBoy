@@ -70,6 +70,13 @@
       "audio": "396b506ff44c5e45"
     },
     {
+      "name": "own_snes_dsp1",
+      "rom": "../own_roms/snes_dsp1.sfc",
+      "frames": 200,
+      "hash": "021c811579df3249",
+      "audio": "396b506ff44c5e45"
+    },
+    {
       "name": "own_gg_demo",
       "rom": "../own_roms/gg_demo.gg",
       "frames": 200,

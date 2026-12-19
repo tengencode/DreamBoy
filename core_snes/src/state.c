@@ -4,8 +4,8 @@
  * a 4-letter tag, a version and a length, followed by the bytes. A state loads only into this core running the same ROM
  * on the same TV system, and only when every chunk's tag, version and length match this build: everything is checked
  * first, so a refused state leaves the machine untouched. Bump a chunk's version by hand when the meaning of its struct
- * changes without its size changing. Chunks for the cartridge are present only when it has them (SRAM now; DSP1 in
- * Task 16; GSU / SA1 in 21b), so adding a chip never changes a plain game's states.
+ * changes without its size changing. Chunks for the cartridge are present only when it has them (SRAM, DSP1; GSU / SA1
+ * in 21b), so adding a chip never changes a plain game's states.
  *
  * A state may come from a file someone else made, so the values that pick a place in memory, index a table or keep a
  * loop going are checked (values_ok), and the memory map is built again (snes_bus_map). The ROM, the held keys, cheats
@@ -36,7 +36,7 @@ typedef struct {
 } chunk_t;
 
 enum { C_CPU, C_TIME, C_DMA, C_PPU, C_VRAM, C_CGRM, C_OAM, C_WRAM, C_SMP, C_ARAM, C_DSP, C_PICT, C_SND, C_MISC,
-       C_SRAM, CHUNK_MAX };
+       C_SRAM, C_DSP1, CHUNK_MAX };
 
 #define PPU_REGS offsetof(snes_ppu_t, inidisp) /* the registers after VRAM, CGRAM and OAM */
 #define SMP_REGS offsetof(snes_apu_t, r)       /* the SMP's fields after its RAM */
@@ -57,6 +57,7 @@ static const chunk_t chunks[CHUNK_MAX] = {
     [C_SND] = {{'S', 'N', 'D', ' '}, 1, offsetof(struct snes, audio), sizeof(snes_audio_t)},
     [C_MISC] = {{'M', 'I', 'S', 'C'}, 1, 0, sizeof(misc_t)},
     [C_SRAM] = {{'S', 'R', 'A', 'M'}, 1, 0, 0}, /* the cartridge RAM's size */
+    [C_DSP1] = {{'D', 'S', 'P', '1'}, 1, offsetof(struct snes, dsp1), sizeof(snes_dsp1_t)},
 };
 
 _Static_assert(sizeof(bool) == 1, "the bool checks read one byte");
@@ -67,8 +68,15 @@ static size_t chunk_size(const snes_t *s, int i) {
     return i == C_SRAM ? s->sram_mask + 1u : chunks[i].size;
 }
 
+/* The cartridge's chunks only when it has the part. */
+static bool present(const snes_t *s, int i) {
+    return i == C_SRAM ? s->sram != NULL : i == C_DSP1 ? s->cart.chip == SNES_CHIP_DSP1 : true;
+}
+
 static int chunk_count(const snes_t *s) {
-    return s->sram ? CHUNK_MAX : C_SRAM;
+    int n = 0;
+    for (int i = 0; i < CHUNK_MAX; i++) n += present(s, i);
+    return n;
 }
 
 static uint8_t *chunk_ptr(snes_t *s, int i) {
@@ -183,13 +191,14 @@ static bool values_ok(const snes_t *s, const uint8_t *const data[]) {
            smp_ok(s, data[C_SMP], misc.clock) && dsp_ok(data[C_DSP], smp_cycles) &&
            FIELD(data[C_SND], snes_audio_t, head) < SNES_AUDIO_BUF &&
            FIELD(data[C_SND], snes_audio_t, count) <= SNES_AUDIO_BUF && misc.wmadd <= 0x1FFFF && misc.memsel <= 1 &&
-           misc.save_dirty <= 1;
+           misc.save_dirty <= 1 && (!present(s, C_DSP1) || snes_dsp1_state_ok(data[C_DSP1]));
 }
 
 size_t snes_state_size(const snes_t *s) {
     if (!s->rom) return 0;
     size_t size = HEADER_SIZE;
-    for (int i = 0; i < chunk_count(s); i++) size += CHUNK_HEAD + chunk_size(s, i);
+    for (int i = 0; i < CHUNK_MAX; i++)
+        if (present(s, i)) size += CHUNK_HEAD + chunk_size(s, i);
     return size;
 }
 
@@ -203,7 +212,8 @@ size_t snes_state_save(const snes_t *s, void *buf, size_t cap) {
     put32(p + 12, (uint32_t)s->tv);
     put32(p + 16, (uint32_t)chunk_count(s));
     p += HEADER_SIZE;
-    for (int i = 0; i < chunk_count(s); i++) {
+    for (int i = 0; i < CHUNK_MAX; i++) {
+        if (!present(s, i)) continue;
         size_t size = chunk_size(s, i);
         memcpy(p, chunks[i].tag, 4);
         put32(p + 4, chunks[i].version);
@@ -229,14 +239,16 @@ static snes_err_t state_load(snes_t *s, const void *buf, size_t len) {
         return SNES_ERR_STATE;
     const uint8_t *q = p + HEADER_SIZE;
     const uint8_t *data[CHUNK_MAX];
-    for (int i = 0; i < chunk_count(s); i++) { /* check everything before changing anything */
+    for (int i = 0; i < CHUNK_MAX; i++) { /* check everything before changing anything */
+        if (!present(s, i)) continue;
         if (memcmp(q, chunks[i].tag, 4) != 0 || get32(q + 4) != chunks[i].version || get32(q + 8) != chunk_size(s, i))
             return SNES_ERR_STATE;
         data[i] = q + CHUNK_HEAD;
         q += CHUNK_HEAD + chunk_size(s, i);
     }
     if (!values_ok(s, data)) return SNES_ERR_STATE;
-    for (int i = 0; i < chunk_count(s); i++) {
+    for (int i = 0; i < CHUNK_MAX; i++) {
+        if (!present(s, i)) continue;
         if (i == C_MISC) {
             misc_t m;
             memcpy(&m, data[i], sizeof m);

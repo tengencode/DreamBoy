@@ -9,7 +9,8 @@
 
 /* One 8 KiB page of the CPU's 24-bit address space (bus.c): memory (p non-NULL: byte = p[addr & mask]), the
  * system area's registers, or nothing (open bus). */
-enum { SNES_PG_OPEN, SNES_PG_IO, SNES_PG_ROM, SNES_PG_RAM, SNES_PG_SRAM }; /* SRAM: the cartridge's (the save) */
+/* SRAM: the cartridge's (the save); DSP1: the DSP-1's data and status registers */
+enum { SNES_PG_OPEN, SNES_PG_IO, SNES_PG_DSP1, SNES_PG_ROM, SNES_PG_RAM, SNES_PG_SRAM };
 typedef struct {
     uint8_t *p;
     uint16_t mask;
@@ -142,6 +143,21 @@ typedef struct {
     uint8_t rs_phase;   /* the converter's next output, in 128ths of an input sample */
 } snes_dsp_t;
 
+/* The DSP-1 (dsp1.c): the command being taken or answered, the attitudes, and the view 02h set. Cleared at power-on.
+ * No bools: a state's chunk is checked by snes_dsp1_state_ok. */
+typedef struct {
+    uint8_t cmd, phase;        /* the command; waiting for a command, taking its inputs, or giving its outputs */
+    uint8_t in_n, reserved;    /* input bytes taken */
+    uint16_t out_pos, out_len; /* output bytes read; their count (1Fh: 2,048 zeros, not in out[]) */
+    uint8_t in[14], out[8];
+    int16_t raster_vs;         /* 0Ah: the line the outputs are for */
+    int16_t mat[3][9];         /* attitudes A, B, C */
+    int16_t sa, ca, sz, cz;    /* 02h: sin / cos of the azimuth and of the zenith as given */
+    int16_t szc, czc;          /* the zenith held at the limit: its sine, and its cosine as the raster uses it */
+    int16_t n[3], e[3], g[3];  /* the view's normal (towards the eye), the eye, the screen's centre */
+    int16_t les;               /* the screen's distance from the eye */
+} snes_dsp1_t;
+
 #define SNES_AUDIO_BUF 2048 /* stereo frames kept for snes_audio_read */
 typedef struct {
     int16_t buf[SNES_AUDIO_BUF * 2]; /* the sound not yet read, oldest at head */
@@ -173,6 +189,7 @@ struct snes {
     snes_apu_t apu;
     snes_dsp_t dsp;
     snes_audio_t audio; /* the sound not yet read */
+    snes_dsp1_t dsp1;
     uint16_t fb[SNES_WIDTH * SNES_HEIGHT];
     snes_page_t page[2048];
     struct rewind_ring *rewind; /* NULL: rewind off */
@@ -257,6 +274,13 @@ int snes_brr_decode(int nibble, int shift, int filter, int old, int older); /* o
 int snes_gauss_interp(const int16_t h[4], unsigned i);  /* oldest first; i = the counter's bits 4-11 */
 void snes_resample_weights(unsigned phase, int w[4]);   /* Q14, phase in 128ths */
 void snes_resample_push(snes_t *s, int16_t l, int16_t r); /* one 32 kHz sample in; 0-2 at 32,768 Hz out */
+
+/* dsp1.c, dsp1_tables.c: the DSP-1 cartridge chip */
+extern const int16_t snes_dsp1_sine[257]; /* tools/gen_snes_dsp1_tables.py */
+extern const int16_t snes_dsp1_recip[128];
+uint8_t snes_dsp1_read(snes_t *s, uint32_t a); /* its data or status register (by the address) */
+void snes_dsp1_write(snes_t *s, uint32_t a, uint8_t v);
+bool snes_dsp1_state_ok(const uint8_t *chunk); /* a state's DSP1 chunk is one the chip can be in */
 
 /* state.c */
 void snes_rewind_after_frame(snes_t *s);

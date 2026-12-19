@@ -43,9 +43,24 @@ static void map_page(snes_t *s, unsigned b, unsigned off) {
     }
 }
 
+/* The DSP-1's registers by board (fullsnes, "DSP Mapping"; the boards' banks chosen in the 21a plan): LoROM up to
+ * 1 MiB at $30-$3F:$8000-$FFFF ($20-$3F with cartridge RAM), larger LoROM at $60-$6F:$0000-$7FFF, HiROM at
+ * $00-$1F:$6000-$7FFF; each mirrored at $80-$FF. */
+static bool dsp1_page(const snes_t *s, unsigned b, unsigned off) {
+    unsigned lb = b & 0x7F;
+    if (s->cart.chip != SNES_CHIP_DSP1) return false;
+    if (s->cart.map == SNES_MAP_HIROM) return lb < 0x20 && off == 0x6000;
+    if (s->cart.map != SNES_MAP_LOROM) return false;
+    if (s->rom_size > 0x100000) return lb >= 0x60 && lb < 0x70 && off < 0x8000;
+    return lb >= (s->sram ? 0x20u : 0x30u) && lb < 0x40 && off >= 0x8000;
+}
+
 void snes_bus_map(snes_t *s) {
     for (unsigned b = 0; b < 0x100; b++)
-        for (unsigned off = 0; off < 0x10000; off += 0x2000) map_page(s, b, off);
+        for (unsigned off = 0; off < 0x10000; off += 0x2000) {
+            map_page(s, b, off);
+            if (dsp1_page(s, b, off)) s->page[b << 3 | off >> 13] = (snes_page_t){NULL, 0, SNES_PG_DSP1};
+        }
 }
 
 /* Master clocks per access (SNESdev wiki, "Timing"): the system area by offset; ROM in banks $80-$FF at 6 with
@@ -216,6 +231,7 @@ uint8_t snes_bus_read(snes_t *s, uint32_t a) {
     const snes_page_t *pg = &s->page[a >> 13];
     if (pg->p) return s->mdr = pg->p[a & pg->mask];
     if (pg->kind == SNES_PG_IO) return s->mdr = io_read(s, a & 0xFFFF);
+    if (pg->kind == SNES_PG_DSP1) return s->mdr = snes_dsp1_read(s, a);
     return s->mdr;
 }
 
@@ -230,6 +246,8 @@ void snes_bus_write(snes_t *s, uint32_t a, uint8_t v) {
         if (pg->kind == SNES_PG_SRAM) s->save_dirty = true;
     } else if (pg->kind == SNES_PG_IO) {
         io_write(s, a & 0xFFFF, v);
+    } else if (pg->kind == SNES_PG_DSP1) {
+        snes_dsp1_write(s, a, v);
     }
 }
 

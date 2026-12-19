@@ -14,6 +14,11 @@
 - snes_hires.sfc (32 KiB LoROM): mode 5 text ("HIRES OK" in 16-wide tiles on both screens) on the upper half, and
   pseudo hi-res (mode 1, SETINI bit 3) on the lower half: red stripes on the main screen, green stripes on the sub
   screen, which the picture averages (the transparency use); switched at line 112 by HDMA. Interlace off.
+- snes_dsp1.sfc (32 KiB LoROM, chip $03: a DSP-1; Task 16): at start it asks the DSP-1 for a multiply (00h), an
+  inverse (10h) and a triangle (04h) and compares each answer with the value worked out here (within 1, 2 and 1):
+  three sprites at the top left, green when it agreed, red when not. Then, every frame, a mode 7 floor (32-pixel
+  checks) seen from a camera that turns: 02h sets the view, 0Ah gives each line's matrix from line 48 down, written
+  into one of two HDMA tables (the other one is being shown) and swapped in at VBlank; above line 48 only the sky.
 
 Each ROM's header at $FFC0 (in bank 0) has its map and chip bytes, sizes, country 01 and the checksum pair. Written as
 65816 and SPC700 machine code with labels (no assembler). Re-run after editing and commit the regenerated files.
@@ -628,10 +633,191 @@ def snes_hires():
     return bytes(rom)
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# The DSP-1 picture. The chip's data register at $30:8000 (LoROM up to 1 MiB, no RAM).
+DR = (0x00, 0x80, 0x30)
+STA_LX = 0x9F  # STA long,X
+FLOOR_FROM, CENTRE = 48, 112                 # the first floor line; the screen's centre line
+FLOOR_LINES = 224 - FLOOR_FROM                # 176 = 127 + 49 (two repeat runs of HDMA)
+VIEW = (512, 512, 0, 1000, 256)               # Fx, Fy, Fz, Lfe, Les; then Aas (turning) and Azs
+AZS = 0x3400                                  # about 73° from straight down: the horizon near line 34
+
+
+def dsp_out(c, value):
+    c.op(LDA_I, value & 0xFF, STA_L, *DR)
+
+
+def dsp_words(c, op, words):
+    dsp_out(c, op)
+    for w in words:
+        dsp_out(c, w)
+        dsp_out(c, (w & 0xFFFF) >> 8)
+
+
+def dsp_read(c, dp):
+    """One answer word into direct page dp, dp + 1."""
+    c.op(LDA_L, *DR, STA_D, dp, LDA_L, *DR, STA_D, dp + 1)
+
+
+def snes_dsp1():
+    import math
+    checks = [  # (command, inputs, the words to compare: (index, expected, tolerance))
+        (0x00, (0x4000, 0x3000), [(0, 0x1800, 1)]),
+        (0x10, (0x6000, 0), [(0, round(32768 * 2 / 3), 2), (1, 1, 0)]),  # 1 / 0.75 = (2/3) x 2^1
+        (0x04, (0x2000, 0x4000), [(0, math.floor(0x4000 * 32767 * math.sqrt(0.5) / 32768), 1),
+                                  (1, math.floor(0x4000 * 32767 * math.sqrt(0.5) / 32768), 1)]),
+    ]
+    c = Code(0x8000)
+    c.label("reset")
+    boot(c)
+    # the checks: $30-$32 hold each sprite's attribute (palette 0 green, 1 red)
+    for i, (op, words, compare) in enumerate(checks):
+        c.op(LDA_I, 0x30, STA_D, 0x30 + i)
+        dsp_words(c, op, words)
+        for k in range(max(w[0] for w in compare) + 1):
+            dsp_read(c, 0x40 + 2 * k)
+        for k, want, tol in compare:  # |answer - want| <= tol, in 16 bits
+            c.op(REP, 0x20, LDA_D, 0x40 + 2 * k, SEC, SBC_I, want & 0xFF, (want >> 8) & 0xFF)
+            c.op(CLC, ADC_I, tol, 0, CMP_I, 2 * tol + 1, 0, SEP, 0x20)
+            c.op(BCC, 4, LDA_I, 0x32, STA_D, 0x30 + i)
+    # the floor's VRAM: the map (low bytes) one tile per 32 pixels alternating, tiles 0 and 1 (high bytes) solid
+    stz(c, 0x2115)
+    c.op(LDX_I, 0, 0, STX_A, 0x16, 0x21)
+    c.label("map")
+    c.op(REP, 0x20, TXA, LSR, LSR, LSR, LSR, LSR, LSR, LSR, STA_D, 0x02, TXA, 0x45, 0x02)  # EOR $02
+    c.op(LSR, LSR, AND_I, 0x01, 0x00, SEP, 0x20)
+    sta(c, 0x2118)
+    c.op(INX, CPX_I, 0x00, 0x40)
+    c.rel8(BNE, "map")
+    set_reg(c, 0x2115, 0x80)
+    c.op(LDX_I, 0, 0, STX_A, 0x16, 0x21)
+    for colour in (1, 2):
+        c.op(LDY_I, 64, 0, LDA_I, colour)
+        c.label(f"tile{colour}")
+        sta(c, 0x2119)
+        c.op(DEY)
+        c.rel8(BNE, f"tile{colour}")
+    # the sprites' tile at word $4000 (OBSEL base 2): 4 bpp, colour 1
+    c.op(LDX_I, 0x00, 0x40, STX_A, 0x16, 0x21)
+    c.op(LDY_I, 8, 0)
+    c.label("obj_tile")
+    set_reg(c, 0x2118, 0xFF)
+    stz(c, 0x2119)
+    c.op(DEY)
+    c.rel8(BNE, "obj_tile")
+    c.op(LDY_I, 8, 0)
+    c.label("obj_tile2")
+    stz(c, 0x2118)
+    stz(c, 0x2119)
+    c.op(DEY)
+    c.rel8(BNE, "obj_tile2")
+    set_reg(c, 0x2101, 0x02)
+    # OAM: the three check sprites, then the rest below the picture
+    stz(c, 0x2102)
+    stz(c, 0x2103)
+    for i in range(3):
+        set_reg(c, 0x2104, 16 + 16 * i)
+        set_reg(c, 0x2104, 16)
+        stz(c, 0x2104)
+        c.op(LDA_D, 0x30 + i)
+        sta(c, 0x2104)
+    c.op(LDY_I, 125, 0)
+    c.label("oam_rest")
+    stz(c, 0x2104)
+    set_reg(c, 0x2104, 240)
+    stz(c, 0x2104)
+    stz(c, 0x2104)
+    c.op(DEY)
+    c.rel8(BNE, "oam_rest")
+    c.op(LDY_I, 32, 0)
+    c.label("oam_high")
+    stz(c, 0x2104)
+    c.op(DEY)
+    c.rel8(BNE, "oam_high")
+    # colours: the sky, the light and dark checks; sprite palettes 0 (green) and 1 (red)
+    for index, colour in ((0, bgr(12, 20, 31)), (1, bgr(28, 28, 26)), (2, bgr(6, 10, 18)),
+                          (129, bgr(4, 28, 6)), (145, bgr(30, 4, 4))):
+        set_reg(c, 0x2121, index)
+        set_reg(c, 0x2122, colour[0])
+        set_reg(c, 0x2122, colour[1])
+    set_reg(c, 0x2105, 0x07)
+    stz(c, 0x211A)
+    # the two HDMA buffers' fixed bytes: AB at $7E:2000 (+$1000), CD at $7E:2800 (+$1000)
+    first = FLOOR_LINES - 49
+    for buf in (0x2000, 0x3000):
+        for table, ident in ((buf, (0x00, 0x01, 0x00, 0x00)), (buf + 0x800, (0x00, 0x00, 0x00, 0x01))):
+            fixed = {0: FLOOR_FROM, 1: ident[0], 2: ident[1], 3: ident[2], 4: ident[3], 5: 0x80 | first,
+                     6 + 4 * first: 0x80 | 49, 7 + 4 * FLOOR_LINES: 0}
+            for off, v in fixed.items():
+                c.op(LDA_I, v, STA_L, (table + off) & 0xFF, (table + off) >> 8, 0x7E)
+    # HDMA: channel 1 A, B ($211B / $211C, mode 3), 2 C, D ($211D / $211E), 3 TM by line (a table in this ROM)
+    for ch, bbad in ((1, 0x1B), (2, 0x1D)):
+        set_reg(c, 0x4300 + ch * 16, 0x03)
+        set_reg(c, 0x4301 + ch * 16, bbad)
+        set_reg(c, 0x4304 + ch * 16, 0x7E)
+    set_reg(c, 0x4330, 0x00)
+    set_reg(c, 0x4331, 0x2C)
+    c.op(LDX_I, 0, 0)
+    c.fixups.append(("abs", len(c.data) - 2, "tm_table", 0))
+    c.op(STX_A, 0x32, 0x43)
+    stz(c, 0x4334)
+    c.op(REP, 0x20, STZ_D, 0x10, STZ_D, 0x14, SEP, 0x20)  # $10: the azimuth; $14: the buffer being built
+    # every frame
+    c.label("frame")
+    c.op(REP, 0x20, LDA_D, 0x10, CLC, ADC_I, 0x80, 0x00, STA_D, 0x10, SEP, 0x20)
+    dsp_words(c, 0x02, VIEW)
+    c.op(LDA_D, 0x10)
+    c.op(STA_L, *DR)
+    c.op(LDA_D, 0x11)
+    c.op(STA_L, *DR)
+    dsp_out(c, AZS)
+    dsp_out(c, AZS >> 8)
+    for dp in (0x24, 0x26, 0x20, 0x22):           # Vof, Vva, Cx, Cy
+        dsp_read(c, dp)
+    dsp_words(c, 0x0A, (FLOOR_FROM - CENTRE,))
+    c.op(REP, 0x20, LDA_D, 0x14, CLC, ADC_I, 6, 0, TAX, SEP, 0x20)
+    for run, lines in ((1, first), (2, 49)):
+        c.op(LDY_I, lines, 0)
+        c.label(f"line{run}")
+        for k in range(8):                        # A, B into the AB table; C, D into the CD table
+            base = 0x2000 + (k & 3) + (0x800 if k >= 4 else 0)
+            c.op(LDA_L, *DR, STA_LX, base & 0xFF, base >> 8, 0x7E)
+        c.op(INX, INX, INX, INX, DEY)
+        c.op(BEQ, 3)
+        c.rel16(BRL, f"line{run}")
+        c.op(INX)                                 # over the second run's line count
+    c.label("vblank")
+    c.op(LDA_A, 0x12, 0x42)
+    c.rel8(BPL, "vblank")
+    # show the buffer just built; the mode 7 centre and scroll from Cx, Cy
+    c.op(REP, 0x20, LDA_D, 0x14, CLC, ADC_I, 0x00, 0x20)
+    c.op(STA_A, 0x12, 0x43, CLC, ADC_I, 0x00, 0x08, STA_A, 0x22, 0x43)
+    c.op(LDA_D, 0x14, 0x49, 0x00, 0x10, STA_D, 0x14)  # EOR #$1000
+    c.op(LDA_D, 0x20, SEC, SBC_I, 128, 0, STA_D, 0x28, LDA_D, 0x22, SEC, SBC_I, CENTRE, 0, STA_D, 0x2A, SEP, 0x20)
+    for reg, dp in ((0x211F, 0x20), (0x2120, 0x22), (0x210D, 0x28), (0x210E, 0x2A)):
+        c.op(LDA_D, dp)
+        sta(c, reg)
+        c.op(LDA_D, dp + 1)
+        sta(c, reg)
+    set_reg(c, 0x420C, 0x0E)
+    set_reg(c, 0x2100, 0x0F)
+    c.label("vblank_end")
+    c.op(LDA_A, 0x12, 0x42)
+    c.rel8(BMI, "vblank_end")
+    c.rel16(BRL, "frame")
+    c.label("tm_table")                           # sprites only above the floor, then BG1 too
+    c.op(FLOOR_FROM, 0x10, 1, 0x11, 0)
+    code = c.done()
+    rom = bytearray(0x8000)
+    rom[0:len(code)] = code
+    header(rom, 0x7FC0, "DREAMBOY SNES DSP1", 0x20, 0x03, 0x00, {RESET_EMU: c.labels["reset"]})
+    return bytes(rom)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name, data in (("snes_demo.sfc", snes_demo()), ("snes_hirom.sfc", snes_hirom()),
-                       ("snes_hires.sfc", snes_hires())):
+                       ("snes_hires.sfc", snes_hires()), ("snes_dsp1.sfc", snes_dsp1())):
         (OUT / name).write_bytes(data)
         print(f"wrote {OUT / name} ({len(data)} bytes)")
 
