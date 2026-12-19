@@ -61,6 +61,7 @@ void snes_bus_map(snes_t *s) {
             map_page(s, b, off);
             if (dsp1_page(s, b, off)) s->page[b << 3 | off >> 13] = (snes_page_t){NULL, 0, SNES_PG_DSP1};
         }
+    snes_cheats_map(s);
 }
 
 /* Master clocks per access (SNESdev wiki, "Timing"): the system area by offset; ROM in banks $80-$FF at 6 with
@@ -224,15 +225,21 @@ static void io_write(snes_t *s, uint32_t off, uint8_t v) {
     snes_reg_write(s, off, v);
 }
 
+static uint8_t page_read(snes_t *s, const snes_page_t *pg, uint32_t a) {
+    if (pg->p) return pg->p[a & pg->mask];
+    if (pg->kind == SNES_PG_IO) return io_read(s, a & 0xFFFF);
+    if (pg->kind == SNES_PG_DSP1) return snes_dsp1_read(s, a);
+    return s->mdr;
+}
+
 uint8_t snes_bus_read(snes_t *s, uint32_t a) {
     s->io.last_access = s->clock;
     s->clock += speed(s, a);
     s->cyc++;
     const snes_page_t *pg = &s->page[a >> 13];
     if (pg->p) return s->mdr = pg->p[a & pg->mask];
-    if (pg->kind == SNES_PG_IO) return s->mdr = io_read(s, a & 0xFFFF);
-    if (pg->kind == SNES_PG_DSP1) return s->mdr = snes_dsp1_read(s, a);
-    return s->mdr;
+    if (pg->kind == SNES_PG_CHEAT) return s->mdr = snes_cheat_read(s, a, page_read(s, &s->cheat_page[a >> 13], a));
+    return s->mdr = page_read(s, pg, a);
 }
 
 void snes_bus_write(snes_t *s, uint32_t a, uint8_t v) {
@@ -241,6 +248,7 @@ void snes_bus_write(snes_t *s, uint32_t a, uint8_t v) {
     s->cyc++;
     s->mdr = v;
     const snes_page_t *pg = &s->page[a >> 13];
+    if (pg->kind == SNES_PG_CHEAT) pg = &s->cheat_page[a >> 13]; /* writes reach the memory underneath */
     if (pg->kind >= SNES_PG_RAM) {
         pg->p[a & pg->mask] = v;
         if (pg->kind == SNES_PG_SRAM) s->save_dirty = true;
@@ -252,6 +260,6 @@ void snes_bus_write(snes_t *s, uint32_t a, uint8_t v) {
 }
 
 uint8_t snes_bus_peek(const snes_t *s, uint32_t a) {
-    const snes_page_t *pg = &s->page[(a & 0xFFFFFF) >> 13];
+    const snes_page_t *pg = &s->cheat_page[(a & 0xFFFFFF) >> 13]; /* the memory itself, without cheats */
     return pg->p ? pg->p[a & pg->mask] : s->mdr;
 }

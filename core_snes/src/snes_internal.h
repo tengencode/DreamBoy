@@ -9,8 +9,9 @@
 
 /* One 8 KiB page of the CPU's 24-bit address space (bus.c): memory (p non-NULL: byte = p[addr & mask]), the
  * system area's registers, or nothing (open bus). */
-/* SRAM: the cartridge's (the save); DSP1: the DSP-1's data and status registers */
-enum { SNES_PG_OPEN, SNES_PG_IO, SNES_PG_DSP1, SNES_PG_ROM, SNES_PG_RAM, SNES_PG_SRAM };
+/* SRAM: the cartridge's (the save); DSP1: the DSP-1's data and status registers; CHEAT: a page holding a cheat's
+ * read patch (the page itself is in cheat_page) */
+enum { SNES_PG_OPEN, SNES_PG_IO, SNES_PG_DSP1, SNES_PG_CHEAT, SNES_PG_ROM, SNES_PG_RAM, SNES_PG_SRAM };
 typedef struct {
     uint8_t *p;
     uint16_t mask;
@@ -158,6 +159,16 @@ typedef struct {
     int16_t les;               /* the screen's distance from the eye */
 } snes_dsp1_t;
 
+/* One cheat code (cheats.c). */
+#define SNES_MAX_CHEATS 256
+typedef struct {
+    uint32_t addr;       /* the 24-bit bus address */
+    uint8_t value, compare;
+    bool has_compare;
+    bool write;          /* a WRAM write each frame; else a read patch */
+    const uint8_t *ptr;  /* a read patch's byte in memory (set when the map is built); NULL: not memory, by address */
+} snes_code_t;
+
 #define SNES_AUDIO_BUF 2048 /* stereo frames kept for snes_audio_read */
 typedef struct {
     int16_t buf[SNES_AUDIO_BUF * 2]; /* the sound not yet read, oldest at head */
@@ -192,6 +203,9 @@ struct snes {
     snes_dsp1_t dsp1;
     uint16_t fb[SNES_WIDTH * SNES_HEIGHT];
     snes_page_t page[2048];
+    snes_code_t cheats[SNES_MAX_CHEATS]; /* the frontend's: never in a state */
+    uint16_t ncheats;
+    snes_page_t cheat_page[2048]; /* the memory map without the cheats' marks */
     struct rewind_ring *rewind; /* NULL: rewind off */
     size_t rewind_budget;       /* as configured: the ring is made again when a game loads */
     int rewind_interval;
@@ -281,6 +295,11 @@ extern const int16_t snes_dsp1_recip[128];
 uint8_t snes_dsp1_read(snes_t *s, uint32_t a); /* its data or status register (by the address) */
 void snes_dsp1_write(snes_t *s, uint32_t a, uint8_t v);
 bool snes_dsp1_state_ok(const uint8_t *chunk); /* a state's DSP1 chunk is one the chip can be in */
+
+/* cheats.c */
+void snes_cheats_map(snes_t *s);  /* after page[] is built: marks the read patches' pages */
+uint8_t snes_cheat_read(const snes_t *s, uint32_t a, uint8_t v); /* a read on a marked page: v, or a patch's value */
+void snes_cheats_run(snes_t *s);  /* the WRAM writes, as a frame ends */
 
 /* state.c */
 void snes_rewind_after_frame(snes_t *s);

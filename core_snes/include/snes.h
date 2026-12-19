@@ -77,6 +77,18 @@ size_t snes_save_write(const snes_t *s, uint8_t *buf, size_t cap);
 void snes_save_read(snes_t *s, const uint8_t *data, size_t size);
 int snes_save_dirty(snes_t *s);
 
+/* Cheats (cheats.c): the type numbers the app uses. A cheat is its codes as text, one per line or separated by '+' or
+ * spaces (256 codes at most in all). snes_cheat_check gives the type of the first code (auto reads each as what it
+ * is) and *bad_line 0, or the first line that is not a code (1-based). snes_cheats_set replaces the cheats on; on
+ * SNES_ERR_CHEAT none are on. Loading another ROM drops them; states never hold them. */
+typedef enum { SNES_CHEAT_AUTO = 0, SNES_CHEAT_PAR = 1, SNES_CHEAT_GAME_GENIE = 2, SNES_CHEAT_RAW = 3 } snes_cheat_type_t;
+snes_cheat_type_t snes_cheat_check(const char *text, snes_cheat_type_t type, int *bad_line);
+snes_err_t snes_cheats_set(snes_t *s, const char *const *texts, const snes_cheat_type_t *types, size_t count);
+
+/* RetroAchievements' view of the memory (rcheevos' console 3): up to count bytes from address into buffer; returns
+ * how many, stopping at the first address not served. Changes nothing. */
+uint32_t snes_ra_peek(const snes_t *s, uint32_t address, uint8_t *buffer, uint32_t count);
+
 /* Save states: refused (SNES_ERR_STATE, the machine unchanged) for another ROM, the other TV system or a damaged
  * file. Rewind keeps a snapshot every interval_frames frames within budget_bytes (0: off). */
 size_t snes_state_size(const snes_t *s);

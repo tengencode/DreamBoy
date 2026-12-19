@@ -926,15 +926,15 @@ Genie, 3 raw: the numbers 21d's `Console.cheatTypes` uses), `snes_ra_peek`. The 
   `0x000000–0x01FFFF` WRAM, `0x020000–0x09FFFF` the cartridge RAM (as far as it goes), `0x0A0000–0x0A07FF` the SA-1's
   I-RAM (21b; nothing in 21a). It stops at the first address not served.
 
-- [ ] **Step 1: Failing tests:** `snes_par_decode`, `snes_par_writes_wram`, `snes_genie_decode` (made-up codes against
+- [x] **Step 1: Failing tests:** `snes_par_decode`, `snes_par_writes_wram`, `snes_genie_decode` (made-up codes against
   values worked out by hand from the rule, no game's), `snes_genie_patches_reads` (through each layout's mirror of the
   address), `snes_raw_codes`, `snes_cheat_check_lines` (bad line numbers, blank lines counted, auto picks per code,
   placeholders refused), `snes_cheats_too_many`, `snes_cheats_not_in_state`, `snes_ra_peek_map` (WRAM at 0; the
   cartridge RAM at 0x020000 only as far as it exists; nothing at 0x0A0000 in 21a), `snes_ra_peek_no_side_effects` (a
   state saved before and after 1,000 peeks over the whole range: identical).
-- [ ] **Step 2–4:** fail; implement; pass. Then add the `own_snes_demo_cheat` CTest: a made-up raw code holds the demo's
+- [x] **Step 2–4:** fail; implement; pass. Then add the `own_snes_demo_cheat` CTest: a made-up raw code holds the demo's
   counter in its RAM through `--cheat tests/own_roms/snes_demo_cheat.txt`, and the hashes are locked.
-- [ ] **Step 5:** Commit `snes: cheats and the RetroAchievements memory view`.
+- [x] **Step 5:** Commit `snes: cheats and the RetroAchievements memory view`.
 
 ### Task 18: The viewer, the bench, the game check; homebrew and the user's games; 21a exit
 

@@ -20,6 +20,7 @@ snes_err_t snes_load_rom(snes_t *s, const uint8_t *rom, size_t size) {
     snes_err_t err = snes_cart_load(s, rom, size);
     if (err != SNES_OK) return err;
     s->save_dirty = false;
+    s->ncheats = 0; /* another game: its cheats go */
     snes_reset(s);
     snes_rewind_configure(s, s->rewind_budget, s->rewind_interval); /* rewind set up before the first game */
     return SNES_OK;
@@ -56,6 +57,7 @@ void snes_run_frame(snes_t *s) {
     if (!s->rom) return;
     s->io.frame_ready = false;
     while (!s->io.frame_ready) snes_cpu_run(s); /* each turn runs an instruction or skips to an event */
+    snes_cheats_run(s);
     snes_apu_run(s);
     snes_rewind_after_frame(s);
 }

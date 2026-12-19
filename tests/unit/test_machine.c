@@ -650,6 +650,29 @@ TEST(machine_snes_runs) {
     free(rom);
 }
 
+TEST(machine_snes_cheats) { /* 21a Task 17 */
+    int bad;
+    CHECK_EQ(machine_cheat_check(MACHINE_SNES, "7E0010FF", 0, &bad), (int)SNES_CHEAT_PAR);
+    CHECK_EQ(bad, 0);
+    CHECK_EQ(machine_cheat_check(MACHINE_SNES, "9CBD-DDDD", 0, &bad), (int)SNES_CHEAT_GAME_GENIE);
+    CHECK_EQ(bad, 0);
+    machine_cheat_check(MACHINE_SNES, "0010:42", 0, &bad); /* an NES raw code: not the SNES's */
+    CHECK_EQ(bad, 1);
+    size_t size;
+    uint8_t *rom = snestu_rom(SNES_MAP_LOROM, 256, 0, 0, &size);
+    machine_t *m = machine_create(MACHINE_SNES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    const char *good = "7E0010:5A", *bad_text = "7E0010:5";
+    int type = (int)SNES_CHEAT_RAW;
+    CHECK_EQ(machine_cheats_set(m, &good, &type, 1), MACHINE_OK);
+    machine_run_frame(m);
+    CHECK_EQ(snes_wram(machine_snes(m))[0x10], 0x5A);
+    CHECK_EQ(machine_cheats_set(m, &bad_text, &type, 1), MACHINE_ERR_CHEAT);
+    CHECK_EQ(machine_cheats_set(m, NULL, NULL, 0), MACHINE_OK);
+    machine_destroy(m);
+    free(rom);
+}
+
 /* The pad's 16 bits through the manual port $4016. */
 static uint16_t snes_pad_bits(snes_t *s) {
     snes_debug_write(s, 0x004016, 1);

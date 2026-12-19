@@ -248,10 +248,7 @@ void machine_set_rtc(machine_t *m, int64_t unix_seconds, int32_t utc_offset_s) {
 }
 
 int machine_cheat_check(machine_kind_t kind, const char *text, int type, int *bad_line) {
-    if (kind == MACHINE_SNES) { /* shortcut: the SNES's cheats answer "none" until 21a Task 17 */
-        *bad_line = 1;
-        return 0;
-    }
+    if (kind == MACHINE_SNES) return (int)snes_cheat_check(text, (snes_cheat_type_t)type, bad_line);
     if (kind == MACHINE_GBA) return (int)gba_cheat_check(text, (gba_cheat_type_t)type, bad_line);
     if (kind == MACHINE_NES) return (int)nes_cheat_check(text, (nes_cheat_type_t)type, bad_line);
     if (kind >= MACHINE_SMS && kind <= MACHINE_SG) return (int)sms_cheat_check(text, (sms_cheat_type_t)type, bad_line);
@@ -261,10 +258,11 @@ int machine_cheat_check(machine_kind_t kind, const char *text, int type, int *ba
 int machine_cheats_set(machine_t *m, const char *const *texts, const int *types, size_t count) {
     /* (the type enums are ints here; the cores take them as their own) */
     _Static_assert(sizeof(gba_cheat_type_t) == sizeof(int) && sizeof(gb_cheat_type_t) == sizeof(int) &&
-                       sizeof(nes_cheat_type_t) == sizeof(int) && sizeof(sms_cheat_type_t) == sizeof(int),
+                       sizeof(nes_cheat_type_t) == sizeof(int) && sizeof(sms_cheat_type_t) == sizeof(int) &&
+                       sizeof(snes_cheat_type_t) == sizeof(int),
                    "cheat types are ints");
-    if (m->snes) return MACHINE_ERR_CHEAT;
-    bool ok = m->gba   ? gba_cheats_set(m->gba, texts, (const gba_cheat_type_t *)types, count) == GBA_OK
+    bool ok = m->snes ? snes_cheats_set(m->snes, texts, (const snes_cheat_type_t *)types, count) == SNES_OK
+              : m->gba ? gba_cheats_set(m->gba, texts, (const gba_cheat_type_t *)types, count) == GBA_OK
               : m->nes ? nes_cheats_set(m->nes, texts, (const nes_cheat_type_t *)types, count) == NES_OK
               : m->sms ? sms_cheats_set(m->sms, texts, (const sms_cheat_type_t *)types, count) == SMS_OK
                        : gb_cheats_set(m->gb, texts, (const gb_cheat_type_t *)types, count) == GB_OK;

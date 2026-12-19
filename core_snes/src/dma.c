@@ -7,14 +7,18 @@ static const uint8_t pattern[8][4] = {{0, 0, 0, 0}, {0, 1, 0, 1}, {0, 0, 0, 0}, 
                                       {0, 1, 2, 3}, {0, 1, 0, 1}, {0, 0, 0, 0}, {0, 0, 1, 1}};
 static const uint8_t unit_len[8] = {1, 2, 2, 4, 4, 4, 2, 4};
 
-/* The A bus as DMA sees it: memory only; registers and nothing read the open bus. */
+/* The A bus as DMA sees it: memory only (with the cheats' read patches); registers and nothing read the open bus. */
 static uint8_t abus_read(snes_t *s, uint32_t a) {
     const snes_page_t *pg = &s->page[a >> 13];
+    if (pg->kind == SNES_PG_CHEAT) {
+        const snes_page_t *own = &s->cheat_page[a >> 13];
+        return s->mdr = snes_cheat_read(s, a, own->p ? own->p[a & own->mask] : s->mdr);
+    }
     return s->mdr = pg->p ? pg->p[a & pg->mask] : s->mdr;
 }
 
 static void abus_write(snes_t *s, uint32_t a, uint8_t v) {
-    const snes_page_t *pg = &s->page[a >> 13];
+    const snes_page_t *pg = &s->cheat_page[a >> 13]; /* writes reach the memory under a cheat's mark */
     s->mdr = v;
     if (pg->kind >= SNES_PG_RAM) {
         pg->p[a & pg->mask] = v;
