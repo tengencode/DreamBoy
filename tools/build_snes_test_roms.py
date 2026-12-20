@@ -19,6 +19,12 @@
   three sprites at the top left, green when it agreed, red when not. Then, every frame, a mode 7 floor (32-pixel
   checks) seen from a camera that turns: 02h sets the view, 0Ah gives each line's matrix from line 48 down, written
   into one of two HDMA tables (the other one is being shown) and swapped in at VBlank; above line 48 only the sky.
+- snes_superfx.sfc (128 KiB LoROM, chip $15: a Super FX of the second generation with 64 KiB of battery RAM; 21b
+  Task 6): the GSU draws a test card (colour bars of every colour, a border, a diagonal, a square with a transparent
+  and a drawn part, a dithered square, a bar as long as the boot counter in the battery RAM) at 21.48 MHz, its loops
+  from the code cache; the CPU copies it to VRAM and shows it for a second, then the next of four: 4 colours at 128
+  lines (mode 0), 16 at 160 (mode 1), 256 at 192 (mode 3), 16 in OBJ mode (mode 1). With A held the GSU draws the
+  card over and over and never stops (the bench's busy scene: not a game).
 
 Each ROM's header at $FFC0 (in bank 0) has its map and chip bytes, sizes, country 01 and the checksum pair. Written as
 65816 and SPC700 machine code with labels (no assembler). Re-run after editing and commit the regenerated files.
@@ -814,10 +820,262 @@ def snes_dsp1():
     return bytes(rom)
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# The Super FX test ROM (21b Task 6).
+
+class Gsu(Code):
+    """Super FX (GSU) machine code beside the 65816's (fullsnes, the GSU opcode chapters). A jump runs the byte behind
+    it first, so every branch here is followed by a NOP."""
+
+    def ibt(self, r, value):                      # IBT Rr,#value (sign-extended)
+        self.op(0xA0 | r, value)
+
+    def iwt(self, r, value):                      # IWT Rr,#value
+        self.op(0xF0 | r, value, value >> 8)
+
+    def move(self, dst, src):                     # MOVE Rdst,Rsrc = WITH Rsrc; TO Rdst
+        self.op(0x20 | src, 0x10 | dst)
+
+    def inc(self, r):
+        self.op(0xD0 | r)
+
+    def dec(self, r):
+        self.op(0xE0 | r)
+
+    def branch(self, opcode, target):
+        self.rel8(opcode, target)
+        self.op(G_NOP)
+
+
+G_STOP, G_NOP, G_CACHE, G_BNE, G_BPL, G_LOOP, G_PLOT, G_COLOR = 0x00, 0x01, 0x02, 0x08, 0x0A, 0x3C, 0x4C, 0x4E
+G_ALT1, G_FROM_R2, G_FROM_R5, G_CMP_R0, G_IWT_R15 = 0x3D, 0xB2, 0xB5, (0x3F, 0x60), 0xFF
+
+
+def gsu_card(g, name, busy):
+    """The test card's GSU program. The CPU gives R8 = the screen's height, R9 = a colour bar's width (so that 256
+    pixels show every colour of the depth) and R10 = the boot counter. It clears the screen by plotting colour 0,
+    then draws: colour bars on rows 16-47; a border and a diagonal; a square of colour 3 whose left half is plotted
+    again with colour 0 while colour 0 is transparent (it stays) and with a hole plotted while it is not; a dithered
+    square (colours 1 and 2 in a check; one colour in 256 colours, which do not dither); a bar of R10 + 1 pixels.
+    RPIX at the end writes the last pixels out. `busy`: instead of STOP it starts again, for ever."""
+    count = [0]
+
+    def lab():
+        count[0] += 1
+        return f"{name}_{count[0]}"
+
+    def run(pixels=None, reg=None):               # PLOT along the row from R1: `pixels`, or the register's count
+        if reg is None:
+            g.iwt(12, pixels)
+        else:
+            g.move(12, reg)
+            g.inc(12)
+        g.move(13, 15)                            # R13 = the next opcode's address: the loop's start
+        g.op(G_PLOT, G_LOOP, G_NOP)
+
+    def colour(v):
+        g.ibt(0, v)
+        g.op(G_COLOR)
+
+    def mode(v):                                  # CMODE: bit 0 colour 0 is drawn, bit 1 dither
+        g.ibt(0, v)
+        g.op(G_ALT1, G_COLOR)
+
+    def rows_down(body):                          # R2 = R8 - 1 down to 0
+        g.move(2, 8)
+        g.dec(2)
+        top = lab()
+        g.label(top)
+        body()
+        g.dec(2)
+        g.branch(G_BPL, top)
+
+    def until_row(top, last):                     # INC R2; back to `top` until R2 = last
+        g.inc(2)
+        g.ibt(0, last)
+        g.op(G_FROM_R2, *G_CMP_R0)
+        g.branch(G_BNE, top)
+
+    def rect(x, y, w, h):
+        g.ibt(2, y)
+        top = lab()
+        g.label(top)
+        g.iwt(1, x)
+        run(w)
+        until_row(top, y + h)
+
+    g.label(name)
+    mode(1)
+    colour(0)
+    g.op(G_CACHE)                                 # from here on the code runs from the cache
+    rows_down(lambda: (g.ibt(1, 0), run(256)))    # the clear
+    g.ibt(2, 16)                                  # the colour bars
+    bar_row, bar_px, bar_next = lab(), lab(), lab()
+    g.label(bar_row)
+    g.ibt(1, 0)
+    g.ibt(5, 0)
+    g.move(6, 9)
+    g.iwt(12, 256)
+    g.move(13, 15)
+    g.label(bar_px)
+    g.op(G_FROM_R5, G_COLOR, G_PLOT)
+    g.dec(6)
+    g.branch(G_BNE, bar_next)
+    g.move(6, 9)
+    g.inc(5)
+    g.label(bar_next)
+    g.op(G_LOOP, G_NOP)
+    until_row(bar_row, 48)
+    colour(3)                                     # the border
+    g.ibt(2, 0)
+    g.ibt(1, 0)
+    run(256)
+    g.move(2, 8)
+    g.dec(2)
+    g.ibt(1, 0)
+    run(256)
+    rows_down(lambda: (g.ibt(1, 0), g.op(G_PLOT), g.iwt(1, 255), g.op(G_PLOT)))
+    colour(2)                                     # the diagonal
+    rows_down(lambda: (g.move(1, 2), g.op(G_PLOT)))
+    colour(3)                                     # the square
+    rect(32, 64, 32, 32)
+    mode(0)                                       # colour 0 transparent: nothing is drawn
+    colour(0)
+    rect(32, 64, 16, 32)
+    mode(1)                                       # colour 0 drawn: a hole
+    rect(56, 72, 8, 16)
+    mode(3)                                       # dither
+    colour(0x21)
+    rect(128, 64, 32, 32)
+    mode(1)
+    colour(1)                                     # the boot counter's bar
+    g.ibt(2, 104)
+    top = lab()
+    g.label(top)
+    g.ibt(1, 32)
+    run(reg=10)
+    until_row(top, 108)
+    g.op(G_ALT1, G_PLOT)                          # RPIX
+    if busy:
+        g.abs16(G_IWT_R15, name)
+        g.op(G_NOP)
+    else:
+        g.op(G_STOP, G_NOP)
+
+
+def snes_superfx():
+    # BGMODE, SCMR's depth and height bits, the height, a bar's width, the tiles' bytes, a blank tile's VRAM word
+    # address and its bytes (a tile no card's pixels reach, for the map rows below the screen)
+    cards = [
+        (0x00, 0x00, 128, 64, 0x2000, 1023 * 8, 16),    # 4 colours, 128 lines: mode 0's BG1
+        (0x01, 0x05, 160, 16, 0x5000, 1023 * 16, 32),   # 16 colours, 160 lines: mode 1's BG1
+        (0x03, 0x23, 192, 1, 0xC000, 800 * 32, 64),     # 256 colours, 192 lines: mode 3's BG1
+        (0x01, 0x25, 256, 16, 0x8000, 800 * 32, 64),    # 16 colours, OBJ mode (256 lines; every map row is its own)
+    ]
+    blank = (1023, 1023, 800, 0)
+    c = Gsu(0x8000)
+    c.label("reset")
+    boot(c)
+    # The CPU cannot read the ROM while the GSU has it: this routine in RAM ($1000) starts the GSU (A = R15's high
+    # byte) and waits there for GO to clear. STA $301F; wait: LDA $3030; AND #$20; BNE wait; RTS
+    for i, b in enumerate((0x8D, 0x1F, 0x30, 0xAD, 0x30, 0x30, 0x29, 0x20, 0xD0, 0xF9, RTS)):
+        set_reg(c, 0x1000 + i, b)
+    c.op(LDA_L, 0xF0, 0xFF, 0x70, INC, STA_L, 0xF0, 0xFF, 0x70, STA_D, 0x10)  # the boot counter, in the battery RAM
+    stz(c, 0x2121)
+    dma(c, 0, 0x00, 0x22, "palette", 512)
+    set_reg(c, 0x2107, 0x70)                      # BG1's map at word $7000, its tiles at 0
+    stz(c, 0x210B)
+    set_reg(c, 0x210E, 0xFF)                      # BG1VOFS = -1: the first line shows the GSU's row 0
+    sta(c, 0x210E)
+    set_reg(c, 0x212C, 0x01)
+    set_reg(c, 0x2115, 0x80)
+    set_reg(c, 0x4200, 0x01)                      # the joypad is read every frame
+    set_reg(c, 0x3037, 0x80)                      # CFGR: no IRQ at STOP
+    set_reg(c, 0x3039, 0x01)                      # CLSR: 21.48 MHz
+    stz(c, 0x3038)                                # SCBR: the screen at the RAM's start
+    stz(c, 0x3034)                                # PBR
+
+    def start(k, label):                          # R15 = the label, through the RAM routine
+        c.abs16(LDX_I, label)
+        c.op(0x86, 0x12, LDA_D, 0x12)             # STX $12
+        sta(c, 0x301E)
+        c.op(LDA_D, 0x13, JSR, 0x00, 0x10)
+
+    c.label("again")
+    for k, (bgmode, scmr, height, bar, size, blank_at, blank_bytes) in enumerate(cards):
+        set_reg(c, 0x2100, 0x80)
+        set_reg(c, 0x2105, bgmode)
+        c.op(LDX_I, 0x00, 0x70, STX_A, 0x16, 0x21)
+        dma(c, 0, 0x01, 0x18, f"map{k}", 2048)
+        set_reg(c, 0x303A, scmr | 0x18)           # SCMR: the depth and height, both buses to the GSU
+        for reg, value in ((8, height), (9, bar)):
+            set_reg(c, 0x3000 + 2 * reg, value & 0xFF)
+            set_reg(c, 0x3001 + 2 * reg, value >> 8)
+        c.op(LDA_D, 0x10)
+        sta(c, 0x3014)
+        stz(c, 0x3015)                            # R10 = the boot counter
+        start(k, "card")
+        c.op(LDX_I, 0, 0, STX_A, 0x16, 0x21)      # the GSU's screen to VRAM, the picture off meanwhile
+        set_reg(c, 0x4300, 0x01)
+        set_reg(c, 0x4301, 0x18)
+        c.op(LDX_I, 0, 0, STX_A, 0x02, 0x43)
+        set_reg(c, 0x4304, 0x70)
+        c.op(LDX_I, size & 0xFF, size >> 8, STX_A, 0x05, 0x43)
+        set_reg(c, 0x420B, 0x01)
+        c.op(LDX_I, blank_at & 0xFF, blank_at >> 8, STX_A, 0x16, 0x21)
+        dma(c, 0, 0x01, 0x18, "zero", blank_bytes, fixed=True)
+        set_reg(c, 0x2100, 0x0F)
+        c.op(LDY_I, 60, 0)                        # a second; A held: the busy loop instead
+        c.label(f"wait{k}")
+        c.op(LDA_A, 0x12, 0x42)
+        c.rel8(BPL, f"wait{k}")
+        c.op(LDA_A, 0x18, 0x42)
+        c.rel8(BMI, f"busy{k}")
+        c.label(f"vblank{k}")
+        c.op(LDA_A, 0x12, 0x42)
+        c.rel8(BMI, f"vblank{k}")
+        c.op(DEY)
+        c.rel8(BNE, f"wait{k}")
+        c.rel8(BRA, f"next{k}")
+        c.label(f"busy{k}")
+        start(k, "busy")                          # never comes back: the GSU keeps the ROM
+        c.label(f"next{k}")
+    c.rel16(BRL, "again")
+    c.label("zero")
+    c.op(0x00)
+    c.label("palette")
+    c.data += bgr(0, 0, 8) + bgr(31, 0, 0) + bgr(0, 31, 0) + bgr(31, 31, 31)
+    for i in range(4, 16):
+        c.data += bgr(i * 2 & 31, i * 5 & 31, i * 11 & 31)
+    for i in range(16, 256):
+        c.data += bgr(i & 31, i >> 2 & 31, 31 - (i >> 3))
+    for k, (_, _, height, _, _, _, _) in enumerate(cards):
+        c.label(f"map{k}")
+        rows = height // 8
+        for row in range(32):
+            for col in range(32):
+                if k == 3:                        # OBJ mode: four 16 x 16 quarters
+                    tile = (row // 16) * 512 + (col // 16) * 256 + (row % 16) * 16 + col % 16
+                else:                             # columns of `rows` tiles
+                    tile = col * rows + row if row < rows else blank[k]
+                c.data += tile.to_bytes(2, "little")
+    gsu_card(c, "card", False)
+    gsu_card(c, "busy", True)
+    code = c.done()
+    rom = bytearray(0x20000)
+    rom[0:len(code)] = code
+    assert len(code) < 0x7FB0, len(code)
+    rom[0x7FBD] = 6                               # the extended header: 64 KiB of RAM
+    rom[0x7FDA] = 0x33
+    header(rom, 0x7FC0, "DREAMBOY SNES SUPERFX", 0x20, 0x15, 0x00, {RESET_EMU: c.labels["reset"]})
+    return bytes(rom)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name, data in (("snes_demo.sfc", snes_demo()), ("snes_hirom.sfc", snes_hirom()),
-                       ("snes_hires.sfc", snes_hires()), ("snes_dsp1.sfc", snes_dsp1())):
+                       ("snes_hires.sfc", snes_hires()), ("snes_dsp1.sfc", snes_dsp1()),
+                       ("snes_superfx.sfc", snes_superfx())):
         (OUT / name).write_bytes(data)
         print(f"wrote {OUT / name} ({len(data)} bytes)")
 

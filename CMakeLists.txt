@@ -129,6 +129,12 @@ if(NOT ANDROID)
              COMMAND ${CMAKE_COMMAND} -DTR=$<TARGET_FILE:testrunner> -DROM=${SNES_DEMO}
                      -DSAVE=${CMAKE_CURRENT_BINARY_DIR}/own_snes_demo_save.srm -DFIRST=c32bc878fc16bf05
                      -DSECOND=c130def397959105 -P ${PROJECT_SOURCE_DIR}/tests/sms_save_twice.cmake)
+    # Our own Super FX ROM (21b Task 6) twice on one save file: the boot counter in the GSU's battery RAM is the length
+    # of a bar the GSU draws, so the second run's picture differs. Its picture is in expected_frames.json.
+    add_test(NAME own_snes_superfx_save
+             COMMAND ${CMAKE_COMMAND} -DTR=$<TARGET_FILE:testrunner> -DROM=${PROJECT_SOURCE_DIR}/tests/own_roms/snes_superfx.sfc
+                     -DSAVE=${CMAKE_CURRENT_BINARY_DIR}/own_snes_superfx_save.srm -DFIRST=e92363c499fd4219
+                     -DSECOND=a847a44f1733ce11 -P ${PROJECT_SOURCE_DIR}/tests/sms_save_twice.cmake)
     # With a made-up raw cheat (21a Task 17): a read patch holds the seconds counter in the battery RAM at $2A.
     add_test(NAME own_snes_demo_cheat
              COMMAND testrunner ${SNES_DEMO} --frames 200 --cheat ${PROJECT_SOURCE_DIR}/tests/own_roms/snes_demo_cheat.txt

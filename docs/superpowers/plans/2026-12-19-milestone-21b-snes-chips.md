@@ -453,7 +453,7 @@ the battery RAM keeps a frame counter that the next boot shows. **The busy scene
 with a key held, decided here: `A`) keeps the GSU running every clock of every frame at 21.48 MHz (it clears and
 redraws the screen in a loop that never waits), harder than most games; the bench report says it is not a game.
 
-- [ ] **Step 1: Failing tests** (`test_snes_gsu_state.c`): `snes_gsu_state_round_trip` (saved in the middle of a GSU
+- [x] **Step 1: Failing tests** (`test_snes_gsu_state.c`): `snes_gsu_state_round_trip` (saved in the middle of a GSU
   program — `GO` set, the pixel cache half full, the ROM buffer filling, inside a delayed branch — loaded into a new
   machine and saved again: the same bytes; then 30 frames: the same picture and sound hashes), `snes_gsu_state_refuses`
   (Review Focus 3: truncated at the chunk, one byte short, its version changed, a plain game's state into a Super FX
@@ -462,14 +462,14 @@ redraws the screen in a loop that never waits), harder than most games; the benc
   KiB: `snes_save_size` 32 KiB; chip $14: 0; the RAM written by the GSU sets the dirty flag), `snes_gsu_cheats`
   (a raw code at `$70:0010` is seen by a GSU `LM`; a Game Genie code on ROM changes the CPU's read, not the GSU's
   `GETB`).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: Our own ROM.** Build `snes_superfx.sfc`; run it and look at every test card (`--screenshot` at the frames
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: Our own ROM.** Build `snes_superfx.sfc`; run it and look at every test card (`--screenshot` at the frames
   each one shows), compare the 2 bpp card at height 128 with the same card PeterLemon's programs draw (a sanity check,
   not a lock), check the counter survives a save and reload. Lock `own_snes_superfx` (picture and sound: its
   `frame_` / `state_` / `rewind_` CTests prove states and rewind replay exactly with the chip running, spec §10.2).
   Add both bench scenes with their hashes; `bash tools/dev.sh bench --runs 3` → record their fps against §5.10 (floor
   ≈ 700, aim ≈ 1,080).
-- [ ] **Step 6:** Commit `snes: Super FX states, rewind, save, cheats; our own Super FX test ROM`.
+- [x] **Step 6:** Commit `snes: Super FX states, rewind, save, cheats; our own Super FX test ROM`.
 
 ### Task 7: The SA-1 — the second 65816, both memory maps, start-up, vectors, the waiting model
 

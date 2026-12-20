@@ -493,6 +493,21 @@ void snes_gsu_reg_write(snes_t *s, uint16_t off, uint8_t v) {
     owner_changed(s, before);
 }
 
+/* A state's chunk (state.c): the values that index a table are in range, the registers hold only bits they have, and
+ * the chip's clocks sit where this core leaves them: its own at most a line ahead of the machine's (it runs whole
+ * instructions, and to the line's next event beside a waiting CPU that its IRQ then wakes earlier) and never a frame
+ * behind, the IRQ's and the buffers' not after it (the buffers by their own short times). PBR, ROMBR, R0-R15
+ * and the caches' contents are safe whatever they hold. */
+bool snes_gsu_state_ok(const snes_t *s, const uint8_t *chunk, uint64_t clock) {
+    snes_gsu_t g;
+    memcpy(&g, chunk, sizeof g);
+    return g.sreg < 16 && g.dreg < 16 && g.r.rambr <= 1 && !(g.r.scmr & 0xC0) && !(g.r.por & 0xE0) && g.r.clsr <= 1 &&
+           !(g.r.cfgr & 0x5F) && !(g.r.cbr & 0x000F) && !(g.r.sfr & ~(0x1E | F_GO | F_PREFIX | F_IRQ)) &&
+           g.r.vcr == (s->cart.gsu2 ? 0x04 : 0x01) && !(g.px_x & 7) && g.clock <= clock + 4096 &&
+           clock <= g.clock + 500000 && g.irq_at <= g.clock && g.rom_ready <= g.clock + 1024 &&
+           g.ram_ready <= g.clock + 1024;
+}
+
 /* The line to the CPU: SFR's IRQ flag unless CFGR bit 7 masks it; it rose at the STOP's clock. */
 bool snes_gsu_irq(const snes_t *s, uint64_t *at) {
     *at = s->gsu.irq_at;

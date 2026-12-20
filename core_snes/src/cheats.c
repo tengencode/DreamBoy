@@ -32,6 +32,16 @@ static size_t hexes(const char *s, size_t len, size_t max, unsigned *v) {
     return i;
 }
 
+/* The Super FX's RAM for a bus address ($70-$71 / $F0-$F1, the $6000-$7FFF window), or NULL: a code there is a
+ * write each frame, as in WRAM, so the GSU reads it too (the CPU's page may be the GSU's at that moment). */
+static uint8_t *gsu_ram_at(snes_t *s, uint32_t a) {
+    unsigned b = a >> 16 & 0x7F, off = a & 0xFFFF;
+    if (s->coproc != SNES_COPROC_GSU || !s->sram) return NULL;
+    if (b == 0x70 || b == 0x71) return &s->sram[((b & 1u) << 16 | off) & s->sram_mask];
+    if (b < 0x40 && off >= 0x6000 && off < 0x8000) return &s->sram[(off & 0x1FFF) & s->sram_mask];
+    return NULL;
+}
+
 /* WRAM's place for a bus address, or -1 when it is not WRAM. */
 static long wram_at(uint32_t a) {
     unsigned b = a >> 16, off = a & 0xFFFF;
@@ -91,7 +101,8 @@ static bool decode(const char *s, size_t len, snes_cheat_type_t type, snes_code_
         return false;
     }
     if (type != SNES_CHEAT_AUTO && type != is) return false;
-    out->write = is != SNES_CHEAT_GAME_GENIE && wram_at(out->addr) >= 0;
+    out->genie = is == SNES_CHEAT_GAME_GENIE;
+    out->write = !out->genie && wram_at(out->addr) >= 0;
     *used = is;
     return true;
 }
@@ -141,6 +152,8 @@ snes_err_t snes_cheats_set(snes_t *s, const char *const *texts, const snes_cheat
         if (!texts[i] || read_text(texts[i], types[i], s->cheats, &got, SNES_MAX_CHEATS, &used) != 0) err = SNES_ERR_CHEAT;
     }
     s->ncheats = err == SNES_OK ? (uint16_t)got : 0;
+    for (size_t i = 0; i < s->ncheats; i++) /* the cartridge decides: the Super FX's RAM is written, not patched */
+        if (!s->cheats[i].genie && gsu_ram_at(s, s->cheats[i].addr)) s->cheats[i].write = true;
     if (s->rom) snes_bus_map(s); /* the read patches' pages */
     return err;
 }
@@ -176,7 +189,8 @@ void snes_cheats_run(snes_t *s) {
     for (size_t i = 0; i < s->ncheats; i++) {
         const snes_code_t *c = &s->cheats[i];
         if (!c->write) continue;
-        uint8_t *p = &s->wram[wram_at(c->addr)];
+        long at = wram_at(c->addr);
+        uint8_t *p = at >= 0 ? &s->wram[at] : gsu_ram_at(s, c->addr);
         if (!c->has_compare || *p == c->compare) *p = c->value;
     }
 }

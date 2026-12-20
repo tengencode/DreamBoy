@@ -36,7 +36,7 @@ typedef struct {
 } chunk_t;
 
 enum { C_CPU, C_TIME, C_DMA, C_PPU, C_VRAM, C_CGRM, C_OAM, C_WRAM, C_SMP, C_ARAM, C_DSP, C_PICT, C_SND, C_MISC,
-       C_SRAM, C_DSP1, CHUNK_MAX };
+       C_SRAM, C_DSP1, C_GSU, CHUNK_MAX };
 
 #define PPU_REGS offsetof(snes_ppu_t, inidisp) /* the registers after VRAM, CGRAM and OAM */
 #define SMP_REGS offsetof(snes_apu_t, r)       /* the SMP's fields after its RAM */
@@ -58,6 +58,7 @@ static const chunk_t chunks[CHUNK_MAX] = {
     [C_MISC] = {{'M', 'I', 'S', 'C'}, 1, 0, sizeof(misc_t)},
     [C_SRAM] = {{'S', 'R', 'A', 'M'}, 1, 0, 0}, /* the cartridge RAM's size */
     [C_DSP1] = {{'D', 'S', 'P', '1'}, 1, offsetof(struct snes, dsp1), sizeof(snes_dsp1_t)},
+    [C_GSU] = {{'G', 'S', 'U', ' '}, 1, offsetof(struct snes, gsu), sizeof(snes_gsu_t)},
 };
 
 _Static_assert(sizeof(bool) == 1, "the bool checks read one byte");
@@ -70,7 +71,10 @@ static size_t chunk_size(const snes_t *s, int i) {
 
 /* The cartridge's chunks only when it has the part. */
 static bool present(const snes_t *s, int i) {
-    return i == C_SRAM ? s->sram != NULL : i == C_DSP1 ? s->cart.chip == SNES_CHIP_DSP1 : true;
+    return i == C_SRAM   ? s->sram != NULL
+           : i == C_DSP1 ? s->cart.chip == SNES_CHIP_DSP1
+           : i == C_GSU  ? s->coproc == SNES_COPROC_GSU
+                         : true;
 }
 
 static int chunk_count(const snes_t *s) {
@@ -194,7 +198,8 @@ static bool values_ok(const snes_t *s, const uint8_t *const data[]) {
            smp_ok(s, data[C_SMP], misc.clock) && dsp_ok(data[C_DSP], smp_cycles) &&
            FIELD(data[C_SND], snes_audio_t, head) < SNES_AUDIO_BUF &&
            FIELD(data[C_SND], snes_audio_t, count) <= SNES_AUDIO_BUF && misc.wmadd <= 0x1FFFF && misc.memsel <= 1 &&
-           misc.save_dirty <= 1 && (!present(s, C_DSP1) || snes_dsp1_state_ok(data[C_DSP1]));
+           misc.save_dirty <= 1 && (!present(s, C_DSP1) || snes_dsp1_state_ok(data[C_DSP1])) &&
+           (!present(s, C_GSU) || snes_gsu_state_ok(s, data[C_GSU], misc.clock));
 }
 
 size_t snes_state_size(const snes_t *s) {
@@ -261,9 +266,6 @@ static snes_err_t state_load(snes_t *s, const void *buf, size_t len) {
             memcpy(chunk_ptr(s, i), data[i], chunk_size(s, i));
         }
     }
-    /* The state does not carry the Super FX yet (the 21b plan's Task 6): it goes on from the loaded clock, so a clock
-     * far ahead cannot become one long catch-up. */
-    if (s->coproc == SNES_COPROC_GSU) s->gsu.clock = s->clock;
     snes_bus_map(s); /* the memory map is built from the cartridge, never taken from the file */
     return SNES_OK;
 }

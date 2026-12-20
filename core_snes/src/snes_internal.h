@@ -166,7 +166,7 @@ typedef struct {
     int16_t les;               /* the screen's distance from the eye */
 } snes_dsp1_t;
 
-/* The Super FX (gsu.c). Cleared at power-on. No bools: a state's chunk is checked by snes_gsu_state_ok (Task 6). */
+/* The Super FX (gsu.c). Cleared at power-on. No bools: a state's chunk is checked by snes_gsu_state_ok. */
 typedef struct {
     snes_gsu_regs_t r;
     uint64_t clock;      /* the master clock it has run to */
@@ -192,7 +192,8 @@ typedef struct {
     uint32_t addr;       /* the 24-bit bus address */
     uint8_t value, compare;
     bool has_compare;
-    bool write;          /* a WRAM write each frame; else a read patch */
+    bool write;          /* a write each frame (WRAM, or the Super FX's RAM); else a read patch */
+    bool genie;          /* a Game Genie code: always a read patch */
     const uint8_t *ptr;  /* a read patch's byte in memory (set when the map is built); NULL: not memory, by address */
 } snes_code_t;
 
@@ -329,7 +330,7 @@ bool snes_dsp1_state_ok(const uint8_t *chunk); /* a state's DSP1 chunk is one th
 /* cheats.c */
 void snes_cheats_map(snes_t *s);  /* after page[] is built: marks the read patches' pages */
 uint8_t snes_cheat_read(const snes_t *s, uint32_t a, uint8_t v); /* a read on a marked page: v, or a patch's value */
-void snes_cheats_run(snes_t *s);  /* the WRAM writes, as a frame ends */
+void snes_cheats_run(snes_t *s);  /* the RAM writes, as a frame ends */
 
 /* state.c */
 void snes_rewind_after_frame(snes_t *s);
@@ -350,6 +351,8 @@ uint8_t snes_gsu_vector_byte(uint32_t a);              /* a CPU ROM read while t
 uint8_t snes_gsu_owns(const snes_t *s);                /* SCMR's RON ($10) and RAN ($08) while GO is set, else 0 */
 bool snes_gsu_irq(const snes_t *s, uint64_t *at);      /* its IRQ line to the CPU and when it rose */
 uint32_t snes_gsu_rom_mask(const snes_t *s);           /* the ROM both sides see: 1 MiB on the first generation */
+/* A state's GSU chunk is one the chip can be in, beside a machine at `clock`. */
+bool snes_gsu_state_ok(const snes_t *s, const uint8_t *chunk, uint64_t clock);
 
 /* gsu_plot.c: each returns the RAM bytes it moved (gsu.c charges their time) */
 unsigned snes_gsu_plot(snes_t *s);                     /* PLOT: COLR at (R1, R2) into the pixel cache, R1 + 1 */

@@ -515,24 +515,3 @@ TEST(snes_gsu_cpu_meets_running) {
     free(a);
     free(b);
 }
-
-/* A state from much later loaded while the GSU runs: until the state carries the chip (the 21b plan's Task 6) the
- * GSU goes on from the loaded clock; it must not run the whole difference in one catch-up. */
-TEST(snes_gsu_state_load_clock) {
-    static const uint8_t loop[] = {0x05, 0xFE, 0x01};
-    snes_t *a = snestu_fx_machine(32, 0x15, 5), *s = snestu_fx_machine(32, 0x15, 5);
-    for (int f = 0; f < 5; f++) snes_run_frame(a);
-    size_t n = snes_state_size(a);
-    uint8_t *buf = malloc(n);
-    CHECK_EQ(snes_state_save(a, buf, n), n);
-    snestu_gsu_code(s, 0x8100, loop, sizeof loop);
-    start(s, RON | RAN, 0x00, 0x8100);
-    uint64_t g0 = snes_debug_gsu_cycles(s);
-    CHECK_EQ(snes_state_load(s, buf, n), SNES_OK);
-    snes_debug_step(s); /* to the next line event: a line's clocks at most */
-    CHECK(snes_debug_gsu_cycles(s) - g0 <= 1364);
-    CHECK_EQ(G(s)->sfr & GO, GO);
-    free(buf);
-    snes_destroy(a);
-    snes_destroy(s);
-}
