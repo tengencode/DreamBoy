@@ -3,7 +3,7 @@
 **Date:** 2026-12-17
 **Status:** **Approved by the user 2026-12-17** ("Approve, downloads OK"), after brainstorming with them the same day.
 With the approval the user also gave **the OK for the test-ROM and homebrew downloads** (§13 step 2); publishing 1.7.0
-still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); building on branch `milestone-21` (**21a done 2026-12-19**, all 18 tasks; 21b's plan next). Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
+still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); building on branch `milestone-21` (**21a done 2026-12-19**, all 18 tasks). **21b's plan:** `docs/superpowers/plans/2026-12-19-milestone-21b-snes-chips.md` (written 2026-12-19, 13 tasks; waits for the user's approval and their OK for §10.2's downloads, which §13 step 2 did not cover). Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
 happens when a test game is missing, what DSP-1 may be built from, IPS patches and copier headers, the Super FX RAM
 size, the width of the key path).
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones, row 21).
@@ -465,6 +465,8 @@ fingerprints, states and rewind).
 1. ✅ **Approve this spec** (2026-12-17).
 2. ✅ **OK the downloads** (given 2026-12-17 with the approval): the test material of §10.1 (about 510 MB at most, nearly all of it the 65816 single-step data)
    and a handful of free homebrew games — all free to download, none committed.
+   **OK 21b's downloads** (open): §10.2's material in the 21b plan's table — PeterLemon's GSU programs and
+   VitorVilela7's SA-1 speed test, about 2.1 MB, free to download, none committed.
 3. **Put their own SNES games into the Downloads folder** (§2), before 21a's game check; the Super FX and SA-1 ones
    before 21b's.
 4. **Connect phone B over USB** for 21c, and again for the release check.
