@@ -438,6 +438,20 @@ TEST(snes_gsu_bad_banks) {
     snestu_gsu_exec(s, 0x00, 0xFFFF, 2);
     CHECK_EQ(G(s)->r[1], 0x09);
     CHECK_EQ(G(s)->r[15], 0x0004);
+    /* ROMB $FF: the ROM buffer reads $FF there. */
+    static const uint8_t romb[] = {0xA0, 0xFF, 0x3F, 0xDF, 0xFE, 0x00, 0x90, 0x11, 0xEF, 0x00, 0x01};
+    snestu_gsu_code(s, 0x8100, romb, sizeof romb); /* IBT R0,#-1; ROMB; IWT R14,#$9000; TO R1; GETB; STOP */
+    snestu_gsu_exec(s, 0x00, 0x8100, 2);
+    CHECK_EQ(R(0x3036), 0xFF);
+    CHECK_EQ(G(s)->r[1], 0x00FF);
+    /* LJMP to bank $FF: code bytes $FF for ever, and the frames still end. */
+    static const uint8_t ljmp[] = {0xA9, 0xFF, 0x3D, 0x99, 0x01}; /* IBT R9,#-1; LJMP R9; NOP */
+    snestu_gsu_code(s, 0x8200, ljmp, sizeof ljmp);
+    start(s, RON | RAN, 0x00, 0x8200);
+    snes_run_frame(s);
+    check_frames(s, 3);
+    CHECK_EQ(R(0x3034), 0xFF);
+    CHECK_EQ(G(s)->sfr & GO, GO);
     snes_destroy(s);
 }
 

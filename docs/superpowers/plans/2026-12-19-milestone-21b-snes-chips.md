@@ -340,7 +340,7 @@ terse). **The ROM buffer:** any opcode that changes `R14` starts a read of `[ROM
 waits until it is filled; `SFR` bit 6 `R` is set while it fills. **The RAM buffer:** a store goes into a one-entry
 buffer; the next store or a RAM read waits for it (Task 4 gives the clocks).
 
-- [ ] **Step 1: Failing tests** (`test_snes_gsu_ops.c`, each opcode run through `snestu_gsu_exec` with its result and
+- [x] **Step 1: Failing tests** (`test_snes_gsu_ops.c`, each opcode run through `snestu_gsu_exec` with its result and
   the four flags against values worked out from fullsnes's definitions — signed and unsigned edges $0000, $7FFF,
   $8000, $FFFF): `snes_gsu_alu`, `snes_gsu_logic`, `snes_gsu_shifts` (`DIV2` of −1, `ROL` / `ROR` through carry),
   `snes_gsu_bytes` (`SWAP`, `SEX`, `LOB`, `HIB`, `MERGE` flags), `snes_gsu_mult` (`MULT` 8 × 8 signed, `UMULT`,
@@ -353,14 +353,14 @@ buffer; the next store or a RAM read waits for it (Task 4 gives the clocks).
   `snes_gsu_prefix_reset` (`TO R2; NOP; ADD R1` writes `R0`, not `R2`; `WITH R3` then a branch keeps `B` for the opcode
   after it; `FROM` / `TO` with `B` set act as `MOVE` / `MOVES`), and `snes_gsu_bad_banks` gains `ROMB` $FF and an `LJMP`
   to bank $FF.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: The ROM tests** (skip with a note when Task 1 Step 1 had no OK). Add PeterLemon's 31
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: The ROM tests** (skip with a note when Task 1 Step 1 had no OK). Add PeterLemon's 31
   `GSUTest/*/GSU*.sfc` to `tests/snes_tests.json` and run each in the release build (`ctest --test-dir build/release
   -R snes_gsu`); compare each screenshot with its `.png` (`python tools/png_compare.py --levels 32`); read each
   program's `_gsu.asm` for what it checks. A difference is a GSU bug (superpowers:systematic-debugging, test-first),
   except `CACHEINJECT` (needs Task 4's cache: add it there). Lock each right one as `hash`. Record every result in
   PROGRESS.md.
-- [ ] **Step 6:** Commit `snes: every Super FX opcode, the ROM and RAM buffers; PeterLemon's GSU tests`.
+- [x] **Step 6:** Commit `snes: every Super FX opcode, the ROM and RAM buffers; PeterLemon's GSU tests`.
 
 ### Task 4: The GSU — the code cache, both clock speeds, the cycle counts, both generations
 

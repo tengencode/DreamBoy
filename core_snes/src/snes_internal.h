@@ -175,6 +175,8 @@ typedef struct {
     uint8_t pipe;        /* the pipeline: the opcode byte fetched behind the last instruction, at R15 - 1 */
     uint8_t latch;       /* the low byte of a register write */
     uint8_t sreg, dreg;  /* FROM / TO / WITH's registers */
+    uint8_t rom_buf;     /* the ROM buffer: the byte at ROMBR:R14, read when R14 last changed */
+    uint16_t ram_addr;   /* the last RAM address a load or store used (SBK writes there) */
 } snes_gsu_t;
 
 /* One cheat code (cheats.c). */
