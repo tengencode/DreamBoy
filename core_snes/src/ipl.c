@@ -23,21 +23,21 @@ const uint8_t snes_ipl[64] = {
     0xEB, 0xF4,       /* FFD9       MOV Y,$F4         the command's counter                     */
     0xE4, 0xF5,       /* FFDB       MOV A,$F5         port 1: 0 = jump, else a block follows    */
     0xCB, 0xF4,       /* FFDD       MOV $F4,Y         echo the counter                          */
-    0xF0, 0x17,       /* FFDF       BEQ jump                                                    */
-    0x8D, 0x00,       /* FFE1       MOV Y,#0          the block's first byte                    */
-    0x7E, 0xF4,       /* FFE3 wait: CMP Y,$F4         port 0 = the index of the byte in port 1  */
-    0xD0, 0x0D,       /* FFE5       BNE other                                                   */
-    0xE4, 0xF5,       /* FFE7       MOV A,$F5                                                   */
-    0xCB, 0xF4,       /* FFE9       MOV $F4,Y         echo the index                            */
-    0xD7, 0x00,       /* FFEB       MOV [$00]+Y,A                                               */
-    0xFC,             /* FFED       INC Y                                                       */
-    0xD0, 0xF3,       /* FFEE       BNE wait                                                    */
-    0xAB, 0x01,       /* FFF0       INC $01           the next 256 bytes                        */
-    0x2F, 0xEF,       /* FFF2       BRA wait                                                    */
-    0x30, 0xDF,       /* FFF4 other: BMI cmd          port 0 ahead of Y: a new command          */
-    0x2F, 0xEB,       /* FFF6       BRA wait          else the byte has not come yet            */
-    0x5D,             /* FFF8 jump: MOV X,A           X = 0                                     */
-    0x1F, 0x00, 0x00, /* FFF9       JMP [!$0000+X]                                              */
-    0x00, 0x00,       /* FFFC       (unused)                                                    */
+    0xF0, 0x19,       /* FFDF       BEQ jump                                                    */
+    0xEB, 0xF4,       /* FFE1 w0:   MOV Y,$F4         a block: wait for port 0 to drop to 0 (the    */
+    0xD0, 0xFC,       /* FFE3       BNE w0            first byte; port 1 may already hold it)     */
+    0x7E, 0xF4,       /* FFE5 wait: CMP Y,$F4         port 0 = the index of the byte in port 1  */
+    0xD0, 0x0D,       /* FFE7       BNE other                                                   */
+    0xE4, 0xF5,       /* FFE9       MOV A,$F5                                                   */
+    0xCB, 0xF4,       /* FFEB       MOV $F4,Y         echo the index                            */
+    0xD7, 0x00,       /* FFED       MOV [$00]+Y,A                                               */
+    0xFC,             /* FFEF       INC Y                                                       */
+    0xD0, 0xF3,       /* FFF0       BNE wait                                                    */
+    0xAB, 0x01,       /* FFF2       INC $01           the next 256 bytes                        */
+    0x2F, 0xEF,       /* FFF4       BRA wait                                                    */
+    0x30, 0xDD,       /* FFF6 other: BMI cmd          port 0 ahead of Y: a new command          */
+    0x2F, 0xEB,       /* FFF8       BRA wait          else the byte has not come yet            */
+    0x5D,             /* FFFA jump: MOV X,A           X = 0                                     */
+    0x1F, 0x00, 0x00, /* FFFB       JMP [!$0000+X]                                              */
     0xC0, 0xFF,       /* FFFE       the reset vector: $FFC0                                     */
 };

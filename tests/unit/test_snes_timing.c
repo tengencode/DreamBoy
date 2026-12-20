@@ -288,3 +288,19 @@ TEST(snes_frame_always_ends) {
     CHECK_EQ(s->wram[0x20], (uint8_t)600);
     snes_destroy(s);
 }
+
+/* Overscan switched on before line 225 and off again after it: that frame has no VBlank line, and the frame still
+ * ends where the next one begins (final review, 21a Task 18). */
+TEST(snes_frame_ends_without_vblank) {
+    snes_t *s = snestu_machine(SNES_MAP_LOROM, 256, 0, 0);
+    snes_run_frame(s);
+    snestu_go(s, 200, 0); /* the next frame */
+    s->io.overscan = true;
+    snestu_go(s, 230, 0); /* line 225 passed with VBlank at 240 */
+    s->io.overscan = false; /* now VBlank would be at 225: passed already */
+    uint64_t c0 = snes_debug_clock(s), f0 = snes_debug_frames(s);
+    snes_run_frame(s);
+    CHECK_EQ(snes_debug_frames(s), f0 + 1);
+    CHECK(snes_debug_clock(s) - c0 < 40 * 1364); /* it ended as line 0 began, not at the next frame's 225 */
+    snes_destroy(s);
+}

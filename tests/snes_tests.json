@@ -87,7 +87,7 @@
   {"name": "peterlemon_spc700_inc", "rom": "peterlemon/CPUTest/SPC700/INC/SPC700INC.sfc", "mode": "hash", "hash": "5b104bb6c7d690c1", "frames": 2000, "slow": true},
   {"name": "peterlemon_spc700_ora", "rom": "peterlemon/CPUTest/SPC700/ORA/SPC700ORA.sfc", "mode": "hash", "hash": "9d8521cba2d42825", "frames": 2000, "slow": true},
   {"name": "peterlemon_spc700_sbc", "rom": "peterlemon/CPUTest/SPC700/SBC/SPC700SBC.sfc", "mode": "hash", "hash": "d4244204ebe2d8fb", "frames": 2000, "slow": true},
-  {"name": "blargg_spc_smp", "rom": "higan/blargg-spc-6/spc_smp.sfc", "mode": "hash", "hash": "860bb05cb730c570", "frames": 1800},
+  {"name": "blargg_spc_smp", "rom": "higan/blargg-spc-6/spc_smp.sfc", "mode": "hash", "hash": "2405e60834a72c15", "frames": 1800},
   {"name": "blargg_spc_timer", "rom": "higan/blargg-spc-6/spc_timer.sfc", "mode": "hash", "hash": "ca692b444a5c6f5d", "frames": 1800},
   {"name": "blargg_spc_mem_access_times", "rom": "higan/blargg-spc-6/spc_mem_access_times.sfc", "mode": "hash", "hash": "a6a2111319802313", "frames": 1800},
   {"name": "240p_menu", "rom": "240p/240pSuite.sfc", "mode": "hash", "hash": "fdb4f2ac8449e4e9", "frames": 300, "tv": "auto"},
@@ -96,10 +96,10 @@
   {"name": "240p_colour_bars", "rom": "240p/240pSuite.sfc", "mode": "hash", "hash": "fc92be44e04023ce", "frames": 390, "keys": "200:A,204:-,240:DOWN,244:-,270:A,274:-", "tv": "auto"},
   {"name": "240p_grid_239", "rom": "240p/240pSuite.sfc", "mode": "hash", "hash": "66d55803ef762025", "frames": 440, "keys": "200:A,204:-,240:DOWN,244:-,250:DOWN,254:-,260:DOWN,264:-,270:DOWN,274:-,280:DOWN,284:-,290:DOWN,294:-,320:A,324:-", "tv": "auto"},
   {"name": "blargg_spc_dsp6", "rom": "higan/blargg-spc-6/spc_dsp6.sfc", "mode": "hash", "hash": "06d85dedc7f253b8", "frames": 3000, "slow": true},
-  {"name": "peterlemon_spc700_italotest", "rom": "peterlemon/SPC700/ItaloTest/ItaloTest.sfc", "mode": "hash", "hash": "045b5aaabee52325", "frames": 600, "audio": "af7961e048913d58"},
-  {"name": "peterlemon_spc700_pitchmod", "rom": "peterlemon/SPC700/PitchMod/PitchMod.sfc", "mode": "hash", "hash": "045b5aaabee52325", "frames": 600, "audio": "0d96b723fcd3d935"},
+  {"name": "peterlemon_spc700_italotest", "rom": "peterlemon/SPC700/ItaloTest/ItaloTest.sfc", "mode": "hash", "hash": "045b5aaabee52325", "frames": 600, "audio": "8e4d169f64318468"},
+  {"name": "peterlemon_spc700_pitchmod", "rom": "peterlemon/SPC700/PitchMod/PitchMod.sfc", "mode": "hash", "hash": "045b5aaabee52325", "frames": 600, "audio": "b05ebc073d37da0a"},
   {"name": "peterlemon_spc700_playbrrsample", "rom": "peterlemon/SPC700/PlayBRRSample/PlayBRRSample.sfc", "mode": "hash", "hash": "045b5aaabee52325", "frames": 600, "audio": "6558d6e62c8d3294"},
-  {"name": "peterlemon_spc700_playnoise", "rom": "peterlemon/SPC700/PlayNoise/PlayNoise.sfc", "mode": "hash", "hash": "045b5aaabee52325", "frames": 600, "audio": "149cb26fa54228b0"},
+  {"name": "peterlemon_spc700_playnoise", "rom": "peterlemon/SPC700/PlayNoise/PlayNoise.sfc", "mode": "hash", "hash": "045b5aaabee52325", "frames": 600, "audio": "8f4184cbdfb4808a"},
   {"name": "peterlemon_spc700_twinkle", "rom": "peterlemon/SPC700/Twinkle/Twinkle.sfc", "mode": "hash", "hash": "045b5aaabee52325", "frames": 600, "audio": "7f3b63f411113669"},
-  {"name": "240p_sound_test", "rom": "240p/240pSuite.sfc", "mode": "hash", "hash": "45a2a0cc311a660a", "frames": 710, "audio": "e6e65411008c6ad4", "keys": "200:DOWN,204:-,210:DOWN,214:-,220:DOWN,224:-,230:DOWN,234:-,240:DOWN,244:-,250:DOWN,254:-,260:DOWN,264:-,270:DOWN,274:-,280:DOWN,284:-,290:DOWN,294:-,300:DOWN,304:-,330:A,334:-,390:A,394:-", "tv": "auto"}
+  {"name": "240p_sound_test", "rom": "240p/240pSuite.sfc", "mode": "hash", "hash": "45a2a0cc311a660a", "frames": 710, "audio": "faf959fd7c35778f", "keys": "200:DOWN,204:-,210:DOWN,214:-,220:DOWN,224:-,230:DOWN,234:-,240:DOWN,244:-,250:DOWN,254:-,260:DOWN,264:-,270:DOWN,274:-,280:DOWN,284:-,290:DOWN,294:-,300:DOWN,304:-,330:A,334:-,390:A,394:-", "tv": "auto"}
 ]}

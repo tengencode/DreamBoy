@@ -3,7 +3,7 @@
 **Date:** 2026-12-17
 **Status:** **Approved by the user 2026-12-17** ("Approve, downloads OK"), after brainstorming with them the same day.
 With the approval the user also gave **the OK for the test-ROM and homebrew downloads** (§13 step 2); publishing 1.7.0
-still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); building on branch `milestone-21` (Tasks 1–17 done by 2026-12-18). Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
+still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); building on branch `milestone-21` (**21a done 2026-12-19**, all 18 tasks; 21b's plan next). Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
 happens when a test game is missing, what DSP-1 may be built from, IPS patches and copier headers, the Super FX RAM
 size, the width of the key path).
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones, row 21).
@@ -405,6 +405,8 @@ fingerprints, states and rewind).
 - The PC viewer plays an SNES game with sound at both rates; the bench reports the new core's scenes; the numbers are
   recorded against §5.10's table.
 - Every other console's tests, fingerprints and locked games unchanged; speeds within goal 5.
+
+**Result (21a, 2026-12-19):** every point above is met (PROGRESS.md, 21a Task 18's entry, point by point), except the user's own games, of which none had come: no real game has proven HiROM, ExLoROM, ExHiROM, DSP-1, battery RAM or European cartridges yet. Speeds were recorded against §5.10 on battery power and the other cores' comparison waits for a run on mains power.
 
 ### 10.2 Part 21b — Super FX and SA-1
 - Unit tests for every opcode and unit of both chips.

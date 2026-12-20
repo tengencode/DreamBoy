@@ -266,6 +266,32 @@ TEST(snes_state_bad_values_safe) {
     }
 }
 
+/* Values in range for their type that would still wedge the machine (final review, 21a Task 18): a multiply with more
+ * than 8 steps to go, and an interrupt or access clock in the future. Refused. */
+TEST(snes_state_wedging_values_refused) {
+    static const struct {
+        size_t at, width;
+        uint64_t value;
+    } cases[] = {
+        {offsetof(snes_io_t, m_left), 1, 12}, /* with m_div 0: a multiply has 8 steps */
+        {offsetof(snes_io_t, irq_at), 8, ~0ull},
+        {offsetof(snes_io_t, nmi_at), 8, ~0ull},
+        {offsetof(snes_io_t, last_access), 8, ~0ull},
+    };
+    for (size_t k = 0; k < sizeof cases / sizeof cases[0]; k++) {
+        snes_t *s = busy(SNES_MAP_LOROM, SNES_NTSC, 0);
+        run(s, 3);
+        size_t n;
+        uint8_t *st = state(s, &n);
+        uint8_t *d = chunk(st, n, "TIME", NULL);
+        d[offsetof(snes_io_t, m_div)] = 0;
+        memcpy(d + cases[k].at, &cases[k].value, cases[k].width);
+        CHECK_EQ(snes_state_load(s, st, n), SNES_ERR_STATE);
+        free(st);
+        snes_destroy(s);
+    }
+}
+
 TEST(snes_rewind_steps_back) {
     snes_t *s = busy(SNES_MAP_LOROM, SNES_NTSC, 0), *twin = busy(SNES_MAP_LOROM, SNES_NTSC, 0);
     CHECK_EQ(snes_rewind_step_back(s), 0); /* off */

@@ -72,6 +72,8 @@ static void new_line(snes_t *s) {
     snes_apu_run(s); /* the sound processor catches up at each line's end */
     io->line_start += io->line_len;
     if (++io->v >= lines_in_frame(s)) {
+        /* No VBlank line this frame (overscan switched on before line 225, off again after it): the frame ends here. */
+        if (io->vblank_frame != io->frames) io->frame_ready = true;
         io->v = 0;
         io->field = !io->field;
         io->frames++;
@@ -81,6 +83,7 @@ static void new_line(snes_t *s) {
     io->done = -1;
     if (io->v == vblank_line(s)) {
         io->frame_ready = true;
+        io->vblank_frame = io->frames;
         snes_ppu_vblank(s);
     }
 }

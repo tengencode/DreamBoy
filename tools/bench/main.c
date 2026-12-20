@@ -7,14 +7,15 @@
  *   name | rom file | save file or - | keys | warm-up frames | timed frames | picture hash | sound hash
  * keys: the testrunner's --keys syntax ("10:DOWN,12:-,14:A+B"), or - for none; CW / CCW also turn a rotation
  * sensor clockwise / counter-clockwise while held. The ROM and save are read from
- * --roms (default: the current folder); a ROM name starting with tonc/ or homebrew/ is read from tests/roms/, one
+ * --roms (default: the current folder); a ROM name starting with tonc/, homebrew/ or snes/ is read from tests/roms/, one
  * starting with own_roms/ from tests/, when --roms holds no such file. The save is only read, never written. The
  * clock of every cartridge is fixed (2026-01-01 12:00 UTC), so runs are identical. An NES game runs at the TV
  * system its NES 2.0 header or its file name's region tags name (else NTSC); a Master System, Game Gear or SG-1000
- * game at the TV system and region its file name's tags name (else NTSC, overseas).
+ * game at the TV system and region its file name's tags name (else NTSC, overseas); an SNES game at the TV system its
+ * valid header's country names, else its file name's tags (else NTSC).
  * Per scene it prints the timed part's best frames per second of --runs runs (default 3), as × real time (the
  * console's own frame rate: 59.7275 for GBA and Game Boy, 60.0988 / 50.0070 for NES, 59.9227 / 49.7015 for the
- * Master System family),
+ * Master System family, 60.0988 / 50.0070 for the SNES),
  * and the picture hash after the last frame + the hash of all the sound, with ok / DIFFERENT against the
  * list ("-" in the list: not checked). Every run of a scene must give the same hashes.
  * The warm-up is played once; every timed run starts from a save state of its end, in a new machine.
@@ -44,6 +45,7 @@
 #include "key_script.h"
 #include "nes.h"
 #include "sms.h"
+#include "snes.h"
 #include "png.h"
 #include "ra.h"
 #include "ra_fake.h"
@@ -159,7 +161,8 @@ static uint8_t *read_game_file(const char *roms, const char *name, size_t *size)
     snprintf(path, sizeof path, "%s/%s", roms, name);
     uint8_t *data = read_file(path, size);
     bool own = !strncmp(name, "own_roms/", 9);
-    if (!data && (own || !strncmp(name, "tonc/", 5) || !strncmp(name, "homebrew/", 9))) { /* public test files */
+    if (!data && (own || !strncmp(name, "tonc/", 5) || !strncmp(name, "homebrew/", 9) || !strncmp(name, "snes/", 5))) {
+        /* public test files */
         snprintf(path, sizeof path, own ? "tests/%s" : "tests/roms/%s", name);
         data = read_file(path, size);
     }
@@ -281,6 +284,7 @@ static machine_t *new_machine(const scene_t *sc, const uint8_t *rom, size_t rom_
     for (const char *c = sc->rom; *c; c++)
         if (*c == '/' || *c == '\\') file = c + 1;
     if (m && machine_nes(m)) nes_set_timing(machine_nes(m), nes_timing_auto(rom, rom_size, file));
+    if (m && machine_snes(m)) snes_set_tv(machine_snes(m), snes_tv_auto(rom, rom_size, file));
     if (m && machine_sms(m)) {
         sms_set_tv(machine_sms(m), sms_tv_auto(file));
         sms_set_region(machine_sms(m), sms_region_auto(file));

@@ -2,11 +2,12 @@
  * gbaview: play a ROM in a window, with sound.
  *   gbaview <rom> [--bios <file>] [--tv auto|ntsc|pal] [--region auto|japan|overseas] [--console sms|gg|sg] [--mute]
  *           [--autotest <frames> <out.png>]
- * The ROM: a Game Boy Advance, Game Boy, Game Boy Color, NES, Master System, Game Gear or SG-1000 game. --tv picks an
- * NES or Master System game's TV system (auto: an NES 2.0 header, else the file name's region tags, else NTSC; PAL
- * runs at 50.0070 fps on NES, 49.7015 on the Master System). --region picks a Master System or Game Gear game's
- * console (auto: the file name's tags); --console runs a .sms / .gg / .sg game as that console's.
- * Keys: arrows = D-pad, Z = A, X = B, A = L, S = R, Enter = Start, Backspace = Select,
+ * The ROM: a Game Boy Advance, Game Boy, Game Boy Color, NES, Master System, Game Gear, SG-1000 or SNES game. --tv
+ * picks an NES, Master System or SNES game's TV system (auto: an NES 2.0 header or a valid SNES header's country, else
+ * the file name's region tags, else NTSC; PAL runs at 50.0070 fps on NES and SNES, 49.7015 on the Master System).
+ * --region picks a Master System or Game Gear game's console (auto: the file name's tags); --console runs a .sms /
+ * .gg / .sg game as that console's.
+ * Keys: arrows = D-pad, Z = A, X = B, D = X, C = Y (SNES), A = L, S = R, Enter = Start, Backspace = Select,
  *       F12 = screenshot (gbaview-<n>.png), Esc = quit.
  * Cartridge extras: I/J/K/L tilt, Q/E turn (gyro), [ and ] light -/+ (solar); the clock is set
  * from the PC's local time. The title shows the light level (solar carts) and RUMBLE.
@@ -33,6 +34,7 @@
 #include "nes.h"
 #include "png.h"
 #include "sms.h"
+#include "snes.h"
 
 #define SCALE 3
 #define AUDIO_BUFFERS 8
@@ -63,6 +65,8 @@ static uint16_t key_for(WPARAM vk) {
     case VK_RIGHT: return GBA_KEY_RIGHT;
     case 'Z': return GBA_KEY_A;
     case 'X': return GBA_KEY_B;
+    case 'D': return SNES_KEY_X; /* the machine passes X and Y to SNES games only */
+    case 'C': return SNES_KEY_Y;
     case 'A': return GBA_KEY_L;
     case 'S': return GBA_KEY_R;
     case VK_RETURN: return GBA_KEY_START;
@@ -337,8 +341,8 @@ int main(int argc, char **argv) {
         kind = !strcmp(console, "gg") ? MACHINE_GG : !strcmp(console, "sg") ? MACHINE_SG : MACHINE_SMS;
     machine = machine_create(kind);
     if (!machine) {
-        fprintf(stderr, "%s: not a Game Boy, Game Boy Color, Game Boy Advance, NES, Master System, Game Gear or SG-1000 ROM\n",
-                rom_path);
+        fprintf(stderr, "%s: not a Game Boy, Game Boy Color, Game Boy Advance, NES, Master System, Game Gear, SG-1000 or SNES"
+                        " ROM\n", rom_path);
         return 1;
     }
     gba = machine_gba(machine);
@@ -356,6 +360,11 @@ int main(int argc, char **argv) {
         sms_set_region(sms, !strcmp(region, "japan")      ? SMS_REGION_JAPAN
                             : !strcmp(region, "overseas") ? SMS_REGION_OVERSEAS
                                                           : sms_region_auto(file));
+    }
+    if (machine_snes(machine)) {
+        snes_set_tv(machine_snes(machine), !strcmp(tv, "pal")    ? SNES_PAL
+                                           : !strcmp(tv, "ntsc") ? SNES_NTSC
+                                                                 : snes_tv_auto(rom, rom_size, file));
     }
     width = machine_width(machine);
     height = machine_height(machine);

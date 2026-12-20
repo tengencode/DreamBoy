@@ -1,12 +1,12 @@
 # The game check's games (milestone 13; tools/game_check.py, run with tools/dev.sh games). No game data here. Your own
 # games go in games.local.txt next to this file (same format, source user; gitignored, never in the repository).
 # name | file | source | sha256 | save | keys | frames | picture | sound | notes
-#   name: a-z, 0-9 and _ only. file: the game (.gba, .gb, .gbc, .nes, .sms, .gg or .sg), or a .zip holding one. source: user
+#   name: a-z, 0-9 and _ only. file: the game (.gba, .gb, .gbc, .nes, .sms, .gg, .sg, .sfc or .smc), or a .zip holding one. source: user
 #   (the --games folder, default ~/Downloads), test (tests/roms/), or the homebrew download URL (the file is in
 #   tests/roms/homebrew/, fetched by tools/fetch_test_roms.py). sha256: of the game file itself; - until locked.
 #   save: a save file next to the game, copied before every run, or -. keys: comma-separated items: F:KEYS holds
 #   KEYS from frame F on (- = none); A-B/N:KEYS taps KEYS every N frames from frame A up to B (A-B/N/D:KEYS: held
-#   D frames, not 4). Buttons: A B SELECT START RIGHT LEFT UP DOWN R L, and CW / CCW (turn the rotation sensor),
+#   D frames, not 4). Buttons: A B SELECT START RIGHT LEFT UP DOWN R L, X / Y (SNES), and CW / CCW (turn the rotation sensor),
 #   joined with +. frames: the run's length (60 = one second). picture, sound, notes: set by
 #   tools/dev.sh games --lock <name>; - until then.
 m7_demo | tonc/m7_demo.gba | test | 86644b01cd046fe267402c05d98d2a09f919ad6d407d484a12b1b20fcbc9ca82 | - | 60-1800/40:UP,80-1800/40:DOWN,300-1800/200:LEFT,400-1800/200:RIGHT | 1800 | 3d1733a7ef2e83d9 | c332341ac575f9f5 | midline-io:00000000 midline-io:00000002 midline-io:00000008 midline-palette:00000000
@@ -54,3 +54,13 @@ gg_waternet | Waternet.Sega.Game.Gear.zip | https://github.com/joyrider3774/wate
 gg_tunnel | tunnel.gg | https://github.com/liamhays/tunnel/releases/download/v1.0/tunnel.gg | becd29c22054b670f78aaed8e7c168c2388bea01d719e041ee77e0f2ff09cb73 | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | 8204c0ce7a1a6145 | a93471bec80d9475 | -
 sg_cheril_perils | cheril_perils_ntsc.sg | https://raw.githubusercontent.com/mojontwins/loves_the_sg1000/a25be2647792f3ce03f4af26e124ca8cbefde7ac/examples/cheril_perils_ntsc.sg | ef6ae32487d47f6aa8e09d7d072b58efe8aa3b6bf76f2449eadf19da132847f7 | - | 200-5400/40:A,900-5400/700:B,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | d2db158ed5f001e5 | 9434aecd55fbe6e1 | -
 sg_jet_paco | jet_paco_ntsc.sg | https://raw.githubusercontent.com/mojontwins/loves_the_sg1000/a25be2647792f3ce03f4af26e124ca8cbefde7ac/examples/jet_paco_ntsc.sg | 0cbd1429f1cfee4dce0eb5cff524fe56b0f7c5109d30041e196b26786b777580 | - | 200-5400/40:A,900-5400/700:B,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B | 5400 | aa92f3050ff9b115 | 5f67368ac9cea5c1 | -
+
+# Homebrew SNES games (milestone 21a; downloaded by tools/fetch_test_roms.py with the user's OK, 2026-12-17). The
+# standard script with Y and X taps added. Pink Wall starts at frame 904 and runs 1,400 frames: its sound driver hands
+# 135 bytes over every frame and the transfer ends right where VBlank's NMI starts; when the NMI hides the driver's
+# last echo, the game waits for ever (a race of the game's own, 21a Task 18).
+snes_gothicvania | gothicvania.sfc | https://github.com/donth77/snes-homebrew/releases/download/v1.0.0/gothicvania.sfc | 11d32045c69839309490676fe2dd46e3385806f79c8dad279c2d1f4ffa6027df | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B,1310-5400/61:Y,1320-5400/67:X | 5400 | e78d168fc367bebe | 34574f18fa57db18 | -
+snes_castle | Castle.Platformer.v1.04.zip | https://github.com/undisbeliever/castle_platformer/releases/download/v1.04/Castle.Platformer.v1.04.zip | 8b325cbc3b5eee257b906f11b0a0bced2925c503293e9f242ca0492f23804df8 | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B,1310-5400/61:Y,1320-5400/67:X | 5400 | fd74007896e393a1 | cc25a74af32035c5 | -
+snes_pinkwall | PinkWall.sfc | https://raw.githubusercontent.com/BrunoRNS/pinkwall-showcase/eec1b62f0b1f248b4119ced2cf4ec299ff1f3352/PinkWall.sfc | c25a17c65669fe1e42de535790ae2a03176e26b6b8432bfe568ffde824142ddc | - | 200-1400/40:A,904-1400/700:START,1200-1400/97/30:LEFT,1220-1400/131/30:RIGHT,1240-1400/173/40:UP,1260-1400/211/40:DOWN,1300-1400/53:B,1310-1400/61:Y,1320-1400/67:X | 1400 | be6ce37be826e81d | 3437e09bfb48ab55 | -
+snes_bot_manager | bot-manager.sfc | https://github.com/waterys419/bot-manager/releases/download/v1.1/bot-manager.sfc | ccd2939364b9eb9c7498144b439e1ca7d08a5b904f614eeda5af76ae2c4dc637 | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B,1310-5400/61:Y,1320-5400/67:X | 5400 | 6a4ce12e921d6121 | 92a2e60783317188 | -
+snes_example12 | SNES_12.sfc | https://raw.githubusercontent.com/nesdoug/SNES_12/ed12169a2c11d5f4e3804339085a6114a9050680/SNES_12.sfc | 185b2096ef1055c9ed9ff78828bb24bad3d52f0511530f50cbbb18d1fbb25b34 | - | 200-5400/40:A,900-5400/700:START,1200-5400/97/30:LEFT,1220-5400/131/30:RIGHT,1240-5400/173/40:UP,1260-5400/211/40:DOWN,1300-5400/53:B,1310-5400/61:Y,1320-5400/67:X | 5400 | 469ae4c0c558303a | cc25a74af32035c5 | -

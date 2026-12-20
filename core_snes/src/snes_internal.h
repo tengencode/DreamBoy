@@ -25,6 +25,7 @@ typedef struct {
     uint64_t line_start;  /* the master clock of the line's dot 0 */
     uint64_t next_event;  /* the master clock of the next line event (snes_sync runs it) */
     uint64_t frames;      /* frames begun (V = 0) since power-on */
+    uint64_t vblank_frame; /* the frames count when VBlank last began (a frame without one still ends at V = 0) */
     uint16_t v, line_len; /* the line, its master clocks (1,360 / 1,364 / 1,368) */
     int16_t done;         /* the line's events at offsets <= done have run */
     bool field;           /* toggles at each V = 0 */

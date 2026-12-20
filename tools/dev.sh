@@ -8,9 +8,9 @@
 #   tools/dev.sh run <args>       build, then run tools/testrunner with args (also .sfc / .smc SNES test ROMs:
 #                                 --tv auto|ntsc|pal, --snes-screentext <text> [--text-base <n>])
 #   tools/dev.sh view <args>      build the optimised build/release, then run its gbaview (Windows): a .gba, .gb, .gbc,
-#                                 .nes, .sms, .gg or .sg game (--tv ntsc|pal forces an NES or Master System game's TV
-#                                 system, --region japan|overseas a Master System or Game Gear game's console,
-#                                 --console sms|gg|sg runs a .sms / .gg / .sg game as that console's)
+#                                 .nes, .sms, .gg, .sg, .sfc or .smc game (--tv ntsc|pal forces an NES, Master System
+#                                 or SNES game's TV system, --region japan|overseas a Master System or Game Gear game's
+#                                 console, --console sms|gg|sg runs a .sms / .gg / .sg game as that console's)
 #   tools/dev.sh release          configure (if needed) and build build/release (Release, no sanitizers)
 #   tools/dev.sh bench <args>     build/release, then gbabench (speed scenes, tests/bench/scenes.txt + scenes.local.txt) with the
 #                                 games from $GBA_GAMES (default ~/Downloads); e.g. bench --check, bench --only m7_demo
@@ -153,7 +153,8 @@ phone_copy() {
 # Everything gbabench needs on the phone: itself (always), the scene list, and every game a scene names.
 phone_bench_push() {
     phone_bench_build || return 1 # a failed build must not run the old program
-    adb -s "$PHONE" shell mkdir -p "$PHONE_DIR/roms/tonc" "$PHONE_DIR/roms/homebrew" "$PHONE_DIR/roms/own_roms"
+    adb -s "$PHONE" shell mkdir -p "$PHONE_DIR/roms/tonc" "$PHONE_DIR/roms/homebrew" "$PHONE_DIR/roms/own_roms" \
+        "$PHONE_DIR/roms/snes/240p"
     adb -s "$PHONE" push "$(cygpath -w "$PHONE_BUILD/tools/bench/gbabench")" "$PHONE_DIR/gbabench" >/dev/null 2>&1
     adb -s "$PHONE" shell chmod 755 "$PHONE_DIR/gbabench"
     join_scenes
@@ -163,7 +164,7 @@ phone_bench_push() {
         rom=$(echo "$rom" | xargs); save=$(echo "$save" | xargs)
         for f in "$rom" "$save"; do
             [ -z "$f" ] || [ "$f" = "-" ] && continue
-            case "$f" in tonc/*|homebrew/*) phone_copy "$ROOT/tests/roms/$f" "$PHONE_DIR/roms/$f" ;;
+            case "$f" in tonc/*|homebrew/*|snes/*) phone_copy "$ROOT/tests/roms/$f" "$PHONE_DIR/roms/$f" ;;
                 own_roms/*) phone_copy "$ROOT/tests/$f" "$PHONE_DIR/roms/$f" ;;
                 *) phone_copy "$GAMES/$f" "$PHONE_DIR/roms/$f" ;; esac
         done

@@ -180,6 +180,38 @@ TEST(snes_ipl_handshake) {
     snes_destroy(s);
 }
 
+/* A second block whose first byte is $00, written while the program still sees the block command's counter in port 0
+ * (k = $12: 16 bytes in the first block). Port 1 changes at the moment the program reads its command again ($FFD9),
+ * before port 0 drops to 0: the program must not take the $00 as "jump" (final review, 21a Task 18). */
+TEST(snes_ipl_first_byte_waits) {
+    snes_t *s = snestu_machine(SNES_MAP_LOROM, 256, 0, 0);
+    CHECK(wait_port(s, 0, 0xAA));
+    uint8_t one[16] = {0x5F, 0x00, 0x05}; /* JMP !$0500 */
+    static const uint8_t two[] = {0x00, 0x8F, 0x5A, 0xF7, 0x2F, 0xFE}; /* NOP; MOV $F7,#$5A; BRA $ */
+    port_wr(s, 2, 0x00), port_wr(s, 3, 0x03), port_wr(s, 1, 1), port_wr(s, 0, 0xCC);
+    CHECK(wait_port(s, 0, 0xCC));
+    for (uint8_t i = 0; i < 16; i++) {
+        port_wr(s, 1, one[i]), port_wr(s, 0, i);
+        CHECK(wait_port(s, 0, i));
+    }
+    port_wr(s, 2, 0x00), port_wr(s, 3, 0x05), port_wr(s, 1, 1), port_wr(s, 0, 0x12);
+    CHECK(wait_port(s, 0, 0x12));
+    for (int n = 0; n < 200 && s->apu.r.pc != 0xFFD9; n++) snes_apu_step(s);
+    s->apu.in[1] = two[0]; /* the CPU's write of the first byte, exactly then */
+    for (int n = 0; n < 3; n++) snes_apu_step(s);
+    port_wr(s, 0, 0);
+    CHECK(wait_port(s, 0, 0));
+    for (uint8_t i = 1; i < sizeof two; i++) {
+        port_wr(s, 1, two[i]), port_wr(s, 0, i);
+        CHECK(wait_port(s, 0, i));
+    }
+    port_wr(s, 2, 0x00), port_wr(s, 3, 0x03), port_wr(s, 1, 0), port_wr(s, 0, (uint8_t)(sizeof two + 1));
+    CHECK(wait_port(s, 0, (uint8_t)(sizeof two + 1)));
+    CHECK_EQ(memcmp(s->apu.aram + 0x0500, two, sizeof two), 0);
+    CHECK(wait_port(s, 3, 0x5A));
+    snes_destroy(s);
+}
+
 TEST(snes_ipl_rerun) {
     snes_t *s = snestu_machine(SNES_MAP_LOROM, 256, 0, 0);
     static const uint8_t back[] = {0x8F, 0x01, 0xF7, 0x5F, 0xC0, 0xFF}; /* MOV $F7,#1; JMP !$FFC0 */
@@ -200,7 +232,7 @@ TEST(snes_ipl_own_bytes) {
     /* Our program, as written in ipl.c (an FNV-1a sum of its 64 bytes): a change to it shows here. */
     uint32_t h = 2166136261u;
     for (int i = 0; i < 64; i++) h = (h ^ snes_ipl[i]) * 16777619u;
-    CHECK_EQ(h, 0x0D6F5E0Eu);
+    CHECK_EQ(h, 0xC858F064u);
 }
 
 TEST(snes_smp_stop_frame_returns) {

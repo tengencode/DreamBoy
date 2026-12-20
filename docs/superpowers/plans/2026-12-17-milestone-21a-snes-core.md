@@ -943,49 +943,49 @@ Genie, 3 raw: the numbers 21d's `Console.cheatTypes` uses), `snes_ra_peek`. The 
 text: `.sfc` / `.smc`); the gitignored `tests/games/games.local.txt` and `tests/bench/scenes.local.txt` for the user's
 games; docs.
 
-- [ ] **Step 1: The viewer** opens SNES games through `machine_*` (window 256 × 224 × 3), with the TV system from
+- [x] **Step 1: The viewer** opens SNES games through `machine_*` (window 256 × 224 × 3), with the TV system from
   `snes_tv_auto` and `--tv` to force it. X is the `D` key and Y the `C` key (decided here: free keys next to Z / X / A / S).
   Claude's own check: `bash tools/dev.sh view tests/own_roms/snes_demo.sfc` shows the picture with sound at 60.0988 Hz;
   `240pSuite-PAL.sfc` runs at 50 Hz (the window's frame counter, or `--wav` length = frames ÷ 50.0070 s); Gothicvania
   and Castle Platformer play.
-- [ ] **Step 2: Homebrew.** Pin in `fetch_test_roms.py`'s `HOMEBREW` (URL, size, SHA-256; downloaded twice) the five
+- [x] **Step 2: Homebrew.** Pin in `fetch_test_roms.py`'s `HOMEBREW` (URL, size, SHA-256; downloaded twice) the five
   games of the table: `gothicvania.sfc`, `Castle.Platformer.v1.04.zip`, `PinkWall.sfc`, `bot-manager.sfc`,
   `SNES_12.sfc`, with a comment naming each licence (MIT, MIT, GPL-3.0, MIT, MIT).
-- [ ] **Step 3: The game check** accepts `.sfc` / `.smc` (and a zip holding one). SNES games keep their own file name in
+- [x] **Step 3: The game check** accepts `.sfc` / `.smc` (and a zip holding one). SNES games keep their own file name in
   the run (add them to `OWN_NAME_ENDINGS`: the header decides first, the name when the header is invalid). The
   buttons `X` and `Y` are accepted for SNES games and refused for the others; L and R are allowed for SNES games.
   Contact sheets keep 256 × 224. Tool tests first (`python tools/test_game_check.py`). Then list the homebrew in
   `tests/games/games.txt` (`snes_gothicvania`, `snes_castle`, `snes_pinkwall`, `snes_bot_manager`,
   `snes_example12`) with the standard button script (`200-5400/40:A,900-5400/700:START,…`, Y and X taps added), and
   `snes_bot_manager_save`, which starts from the save file its first run wrote.
-- [ ] **Step 4: The user's games** (spec §2, §10.1): `ls "$GBA_GAMES"` (default `~/Downloads`) for `.sfc` / `.smc` /
+- [x] **Step 4: The user's games** (spec §2, §10.1): `ls "$GBA_GAMES"` (default `~/Downloads`) for `.sfc` / `.smc` /
   zips. For each plain, DSP-1 and European game there: an entry in the gitignored `tests/games/games.local.txt` (names
   "game H", "game I", … in PROGRESS.md; the real names only in that file), a button script that gets past its title
   screen into play, one battery game through a save and a reload, a scene in the gitignored `scenes.local.txt`.
   Contact sheets and sound checked by eye and `wav_probe.py`; fixed test-first where wrong; locked. **A missing game
   blocks nothing** (spec §2): PROGRESS.md names each cartridge type that no real game has proven yet, for the user's
   decision before the release.
-- [ ] **Step 5:** `bash tools/dev.sh games` → look at every new contact sheet (status bars steady, no garbage lines,
+- [x] **Step 5:** `bash tools/dev.sh games` → look at every new contact sheet (status bars steady, no garbage lines,
   sprites where expected, the split screens still) and probe every sound file (no silence or clipping; the length =
   frames ÷ the game's fps). Anything wrong is a core bug: fix it test-first. Then `games --lock` each new game;
   `games --check` → all pass (54 + the new ones).
-- [ ] **Step 6: The bench.** `gbabench` runs SNES scenes through `machine_*` (the TV system from `snes_tv_auto`; ×
+- [x] **Step 6: The bench.** `gbabench` runs SNES scenes through `machine_*` (the TV system from `snes_tv_auto`; ×
   real time from `machine_fps`). Add to `tests/bench/scenes.txt`: `snes_demo` (own), `snes_dsp1` (own; the DSP-1
   scene), `snes_gothicvania`, `snes_castle`, `snes_pinkwall`, `snes_240p_pal` (`snes/240p/240pSuite-PAL.sfc`), with
   their hashes. On a quiet PC: `bash tools/dev.sh bench --runs 3` → record every SNES scene's fps in PROGRESS.md
   **against spec §5.10's table** (plain and DSP-1: floor ≈ 1,080, aim ≈ 1,620 PC fps for 60 Hz games; PAL scenes
   scaled by 50.0070 / 60.0988). This is no gate (21c judges on the phone). Also check: GBA within its 97 % floors and
   the other cores within 97 % of Task 1 Step 7's numbers.
-- [ ] **Step 7: Exit checks:** `bash tools/dev.sh test` (all, the slow ones included), `games --check`,
+- [x] **Step 7: Exit checks:** `bash tools/dev.sh test` (all, the slow ones included), `games --check`,
   `bench --check`, `bash tools/dev.sh apk`, `python tools/public_scan.py --history` clean, and `ponytail-review` of the
   whole branch diff with its findings fixed. Go through §10.1's list point by point and write the result of each in
   PROGRESS.md.
-- [ ] **Step 8: Documents:** PROGRESS.md (21a done; a results table of every test-ROM group: passed / time-boxed and
+- [x] **Step 8: Documents:** PROGRESS.md (21a done; a results table of every test-ROM group: passed / time-boxed and
   why; the speed numbers against §5.10; the cartridge types proven by a real game; Next = write 21b's plan), this
   plan's boxes, the spec's status line and §10.1, `CLAUDE.md`'s key files, the parent spec's §10 row 21,
   `docs/BUILDING.md`'s layout (`core_snes/`), and `third_party/README.md` (the Gaussian formula, from Task 14). README
   is **not** changed yet: the app cannot play these games until 21d.
-- [ ] **Step 9:** Commit `milestone 21a done: the SNES core on the PC for plain and DSP-1 cartridges`. Stay on branch
+- [x] **Step 9:** Commit `milestone 21a done: the SNES core on the PC for plain and DSP-1 cartridges`. Stay on branch
   `milestone-21`: 21b continues there.
 
 ## Self-review notes

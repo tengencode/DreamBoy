@@ -65,7 +65,7 @@ class Keys(unittest.TestCase):
         self.assertEqual(masks[30], 0)
 
     def test_refuses_unknown_buttons_and_bad_ranges(self):
-        for bad in ["10:X", "20-10/5:A", "0-10/0:A", "10", "0-10/5/0:A"]:
+        for bad in ["10:Z", "20-10/5:A", "0-10/0:A", "10", "0-10/5/0:A"]:
             with self.assertRaises(ValueError):
                 gc.expand_keys(bad, 30)
 
@@ -146,7 +146,10 @@ class GameFiles(unittest.TestCase):
         self.assertEqual(gc.game_member(["LICENSE", "README.pdf", "quest.sms", "quest.sms.png"]), "quest.sms")
         self.assertEqual(gc.game_member(["quest.GG", "notes.txt"]), "quest.GG")
         self.assertEqual(gc.game_member(["examples/quest_ntsc.sg"]), "examples/quest_ntsc.sg")
-        for bad in [["a.gba", "b.gb"], ["readme.txt"], [], ["a.nes", "b.nes"], ["a.sms", "a.gg"], ["a.sg", "b.sg"]]:
+        self.assertEqual(gc.game_member(["Quest (v1)/LICENSE", "Quest (v1)/Quest (v1).sfc"]), "Quest (v1)/Quest (v1).sfc")
+        self.assertEqual(gc.game_member(["QUEST.SMC", "readme.txt"]), "QUEST.SMC")
+        for bad in [["a.gba", "b.gb"], ["readme.txt"], [], ["a.nes", "b.nes"], ["a.sms", "a.gg"], ["a.sg", "b.sg"],
+                    ["a.sfc", "b.smc"]]:
             with self.assertRaises(ValueError):
                 gc.game_member(bad)
 
@@ -159,15 +162,29 @@ class GameFiles(unittest.TestCase):
         self.assertEqual(gc.run_file_name("roms/Quest (Europe).sms"), "Quest (Europe).sms")
         self.assertEqual(gc.run_file_name("Quest (Japan).GG"), "Quest (Japan).GG")
         self.assertEqual(gc.run_file_name("quest_ntsc.sg"), "quest_ntsc.sg")
+        # and an SNES game (its name decides the TV system when the header is not valid)
+        self.assertEqual(gc.run_file_name("roms/Quest (Europe).sfc"), "Quest (Europe).sfc")
+        self.assertEqual(gc.run_file_name("QUEST.SMC"), "QUEST.SMC")
 
     def test_game_boy_games_have_no_shoulder_buttons_or_rotation_sensor(self):
         gc.check_keys("x.gba", [gc.key_mask("L+R+CW"), gc.key_mask("A")])
         gc.check_keys("x.gb", [gc.key_mask("A+B+START+SELECT+UP"), 0])
         gc.check_keys("x.nes", [gc.key_mask("A+B+START+SELECT+UP"), 0])
-        for keys in ["L", "R", "CW", "CCW", "A+R"]:
+        for keys in ["L", "R", "CW", "CCW", "A+R", "X", "Y"]:
             for name in ["x.gb", "x.GBC", "x.nes", "x.sms", "x.GG", "x.sg"]:
                 with self.assertRaises(ValueError):
                     gc.check_keys(name, [0, gc.key_mask(keys)])
+        for keys in ["X", "Y"]:  # the SNES's own buttons: not on a Game Boy Advance
+            with self.assertRaises(ValueError):
+                gc.check_keys("x.gba", [gc.key_mask(keys)])
+
+    def test_snes_games_have_x_y_l_and_r_but_no_rotation_sensor(self):
+        for name in ["x.sfc", "x.SMC"]:
+            gc.check_keys(name, [gc.key_mask("A+B+X+Y+L+R+START+SELECT+UP"), 0])
+            for keys in ["CW", "CCW"]:
+                with self.assertRaises(ValueError):
+                    gc.check_keys(name, [gc.key_mask(keys)])
+        self.assertEqual(gc.key_events([gc.key_mask("X+Y"), 0]), "0:X+Y,1:-")
 
 
 if __name__ == "__main__":

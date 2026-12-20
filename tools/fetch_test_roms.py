@@ -4,7 +4,7 @@
 - jsmolka/gba-tests: pinned commit, sizes checked.
 - Tonc demos: tonc-bin.zip from coranac.com; only the demos listed in TONC_DEMOS are kept.
 - mGBA test suite: suite-latest.zip from mGBA's storage, SHA-256 pinned; suite.gba is kept.
-- Homebrew games for the game check (GBA, Game Boy, NES, Master System, Game Gear, SG-1000): pinned URLs, sizes and SHA-256s (HOMEBREW), in
+- Homebrew games for the game check (GBA, Game Boy, NES, Master System, Game Gear, SG-1000, SNES): pinned URLs, sizes and SHA-256s (HOMEBREW), in
   tests/roms/homebrew/.
 - Game Boy / Game Boy Color test ROMs (milestone 17), in tests/roms/gb/: blargg's test ROMs (a pinned commit of the
   retrio/gb-test-roms collection), the mooneye test suite's prebuilt package, dmg-acid2 and cgb-acid2 with their
@@ -324,6 +324,30 @@ HOMEBREW.update({
         "examples/jet_paco_ntsc.sg",
         49152, "0cbd1429f1cfee4dce0eb5cff524fe56b0f7c5109d30041e196b26786b777580"),
 })
+
+# Homebrew SNES games (milestone 21a; the user OK'd these downloads with the milestone 21 spec, 2026-12-17); free
+# downloads from their authors, for local testing only (never committed). Each was downloaded twice on 2026-12-18 and
+# the copies matched the sums taken while planning. Licences: MIT (Gothicvania Cemetery, Castle Platformer - a zip -,
+# Bot Manager - battery RAM -, nesdoug's SNES example 12 - checksum left 0 -), GPL-3.0 (Pink Wall).
+HOMEBREW.update({
+    "gothicvania.sfc": (
+        "https://github.com/donth77/snes-homebrew/releases/download/v1.0.0/gothicvania.sfc",
+        524288, "11d32045c69839309490676fe2dd46e3385806f79c8dad279c2d1f4ffa6027df"),
+    "Castle.Platformer.v1.04.zip": (
+        "https://github.com/undisbeliever/castle_platformer/releases/download/v1.04/Castle.Platformer.v1.04.zip",
+        39237, "e75da7af6f3a1bd10c21cf4324d0c4321271ce3b9ef3408b2dc2db9cb05f9159"),
+    "PinkWall.sfc": (
+        "https://raw.githubusercontent.com/BrunoRNS/pinkwall-showcase/eec1b62f0b1f248b4119ced2cf4ec299ff1f3352/"
+        "PinkWall.sfc",
+        1048576, "c25a17c65669fe1e42de535790ae2a03176e26b6b8432bfe568ffde824142ddc"),
+    "bot-manager.sfc": (
+        "https://github.com/waterys419/bot-manager/releases/download/v1.1/bot-manager.sfc",
+        524288, "ccd2939364b9eb9c7498144b439e1ca7d08a5b904f614eeda5af76ae2c4dc637"),
+    "SNES_12.sfc": (
+        "https://raw.githubusercontent.com/nesdoug/SNES_12/ed12169a2c11d5f4e3804339085a6114a9050680/SNES_12.sfc",
+        262144, "185b2096ef1055c9ed9ff78828bb24bad3d52f0511530f50cbbb18d1fbb25b34"),
+})
+
 
 def fetch_homebrew():
     out_dir = ROOT / "homebrew"

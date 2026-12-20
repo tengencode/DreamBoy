@@ -43,7 +43,7 @@ enum { C_CPU, C_TIME, C_DMA, C_PPU, C_VRAM, C_CGRM, C_OAM, C_WRAM, C_SMP, C_ARAM
 
 static const chunk_t chunks[CHUNK_MAX] = {
     [C_CPU] = {{'C', 'P', 'U', ' '}, 1, offsetof(struct snes, cpu), sizeof(w65816_regs_t)},
-    [C_TIME] = {{'T', 'I', 'M', 'E'}, 1, offsetof(struct snes, io), sizeof(snes_io_t)},
+    [C_TIME] = {{'T', 'I', 'M', 'E'}, 2, offsetof(struct snes, io), sizeof(snes_io_t)},
     [C_DMA] = {{'D', 'M', 'A', ' '}, 1, offsetof(struct snes, dma), sizeof(snes_dma_t)},
     [C_PPU] = {{'P', 'P', 'U', ' '}, 1, offsetof(struct snes, ppu) + PPU_REGS, sizeof(snes_ppu_t) - PPU_REGS},
     [C_VRAM] = {{'V', 'R', 'A', 'M'}, 1, offsetof(struct snes, ppu.vram), sizeof(((snes_ppu_t *)0)->vram)},
@@ -131,7 +131,10 @@ static bool time_ok(const snes_t *s, const uint8_t *t, uint64_t clock) {
     memcpy(&done, t + offsetof(snes_io_t, done), 2);
     return BOOLS_OK(t, bools) && FIELD(t, snes_io_t, v) < (s->tv == SNES_PAL ? 313u : 263u) &&
            (len == 1360 || len == 1364 || len == 1368) && done >= -1 && done < (int)len && start <= clock &&
-           clock - start < 4 * len && next >= start && next <= start + len && FIELD(t, snes_io_t, m_left) <= 16 &&
+           clock - start < 4 * len && next >= start && next <= start + len &&
+           FIELD(t, snes_io_t, m_left) <= (t[offsetof(snes_io_t, m_div)] ? 16u : 8u) &&
+           FIELD(t, snes_io_t, irq_at) <= clock && FIELD(t, snes_io_t, nmi_at) <= clock &&
+           FIELD(t, snes_io_t, last_access) <= clock && /* clocks in the future would hold interrupts back */
            FIELD(t, snes_io_t, htime) <= 0x1FF && FIELD(t, snes_io_t, vtime) <= 0x1FF;
 }
 
