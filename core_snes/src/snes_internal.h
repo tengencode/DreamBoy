@@ -166,6 +166,17 @@ typedef struct {
     int16_t les;               /* the screen's distance from the eye */
 } snes_dsp1_t;
 
+/* The Super FX (gsu.c). Cleared at power-on. No bools: a state's chunk is checked by snes_gsu_state_ok (Task 6). */
+typedef struct {
+    snes_gsu_regs_t r;
+    uint64_t clock;      /* the master clock it has run to */
+    uint64_t irq_at;     /* the clock of the last STOP: when its IRQ line rose */
+    uint64_t cycles;     /* GSU cycles run since power-on */
+    uint8_t pipe;        /* the pipeline: the opcode byte fetched behind the last instruction, at R15 - 1 */
+    uint8_t latch;       /* the low byte of a register write */
+    uint8_t sreg, dreg;  /* FROM / TO / WITH's registers */
+} snes_gsu_t;
+
 /* One cheat code (cheats.c). */
 #define SNES_MAX_CHEATS 256
 typedef struct {
@@ -210,6 +221,7 @@ struct snes {
     snes_dsp_t dsp;
     snes_audio_t audio; /* the sound not yet read */
     snes_dsp1_t dsp1;
+    snes_gsu_t gsu;
     uint16_t fb[SNES_WIDTH * SNES_HEIGHT];
     snes_page_t page[2048];
     snes_code_t cheats[SNES_MAX_CHEATS]; /* the frontend's: never in a state */
@@ -319,6 +331,15 @@ void snes_coproc_run(snes_t *s, uint64_t until);      /* the chip up to `until` 
 uint64_t snes_coproc_wait(snes_t *s, uint64_t until); /* the same, stopping at the clock it raises an IRQ for the
                                                          CPU; returns the clock reached */
 bool snes_coproc_irq(const snes_t *s, uint64_t *at);  /* the chip's IRQ line to the CPU and when it rose */
+
+/* gsu.c: the Super FX */
+void snes_gsu_reset(snes_t *s);
+void snes_gsu_run(snes_t *s, uint64_t until);          /* whole instructions up to `until` master clocks */
+uint8_t snes_gsu_reg_read(snes_t *s, uint16_t off);    /* $3000-$34FF, the GSU already caught up */
+void snes_gsu_reg_write(snes_t *s, uint16_t off, uint8_t v);
+uint8_t snes_gsu_vector_byte(uint32_t a);              /* a CPU ROM read while the GSU owns ROM */
+uint8_t snes_gsu_owns(const snes_t *s);                /* SCMR's RON ($10) and RAN ($08) while GO is set, else 0 */
+bool snes_gsu_irq(const snes_t *s, uint64_t *at);      /* its IRQ line to the CPU and when it rose */
 
 /* cpu.c: the main CPU, the 65816 template's instance */
 int snes_cpu_step(snes_t *s); /* the template's step: 0 while stopped or waiting */

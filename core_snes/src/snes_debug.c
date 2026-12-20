@@ -69,6 +69,14 @@ unsigned snes_debug_bg_map(const snes_t *s, int bg) {
     return (unsigned)(s->ppu.bgsc[bg & 3] & 0xFC) << 8;
 }
 
+const snes_gsu_regs_t *snes_debug_gsu(const snes_t *s) {
+    return s->coproc == SNES_COPROC_GSU ? &s->gsu.r : NULL;
+}
+
+uint64_t snes_debug_gsu_cycles(const snes_t *s) {
+    return s->gsu.cycles;
+}
+
 void snes_debug_chip_sync(snes_t *s) {
     if (s->coproc) snes_coproc_run(s, s->clock);
 }

@@ -8,6 +8,21 @@ static void set_mem(snes_t *s, unsigned page, uint8_t kind, uint8_t *base, uint3
     s->page[page] = (snes_page_t){base + (lin & mask & ~m), (uint16_t)m, kind};
 }
 
+/* A Super FX board's cartridge page (fullsnes, "SNES Cart GSU-n Memory Map", the GSU-2's map for both generations):
+ * banks $00-$3F / $80-$BF hold the RAM's first 8 KiB at $6000 and the ROM as LoROM at $8000; $40-$5F / $C0-$DF the
+ * same ROM in 64 KiB banks (2 MiB at most); $70-$71 / $F0-$F1 the RAM. What the GSU owns now the CPU does not see:
+ * ROM reads give the fixed vector bytes, RAM is open bus. */
+static void gsu_page(snes_t *s, unsigned page, unsigned lb, unsigned off) {
+    uint8_t owns = snes_gsu_owns(s);
+    if (lb < 0x40 ? off >= 0x8000 : lb < 0x60) {
+        if (owns & 0x10) s->page[page].kind = SNES_PG_GSU;
+        else set_mem(s, page, SNES_PG_ROM, s->rom, lb < 0x40 ? lb << 15 | (off & 0x7FFF) : (lb & 0x1F) << 16 | off,
+                     s->rom_mask);
+    } else if ((lb < 0x40 || lb == 0x70 || lb == 0x71) && s->sram && !(owns & 0x08)) {
+        set_mem(s, page, SNES_PG_SRAM, s->sram, lb < 0x40 ? off & 0x1FFF : (lb & 1) << 16 | off, s->sram_mask);
+    }
+}
+
 /* One page: bank b, offset off (a multiple of 8 KiB). */
 static void map_page(snes_t *s, unsigned b, unsigned off) {
     unsigned page = b << 3 | off >> 13;
@@ -21,6 +36,8 @@ static void map_page(snes_t *s, unsigned b, unsigned off) {
         set_mem(s, page, SNES_PG_RAM, s->wram, off, 0x1FFF);
     } else if (system && off < 0x6000) {
         s->page[page].kind = SNES_PG_IO;
+    } else if (s->coproc == SNES_COPROC_GSU) {
+        gsu_page(s, page, b & 0x7F, off);
     } else if (system && off < 0x8000) {
         /* HiROM's RAM at $20-$3F / $A0-$BF:$6000-$7FFF, ExHiROM's at $80-$BF; 8 KiB a bank. */
         bool here = map == SNES_MAP_HIROM ? (b & 0x7F) >= 0x20 : map == SNES_MAP_EXHIROM && b >= 0x80;
@@ -153,6 +170,7 @@ uint8_t snes_reg_read(snes_t *s, uint32_t off) {
         return (uint8_t)(io->joy[(off - 0x4218) >> 1] >> (off & 1) * 8);
     default:
         if (off >= 0x4300 && off < 0x4380) return snes_dma_reg_read(s, (uint8_t)off);
+        if (s->coproc == SNES_COPROC_GSU && off >= 0x3000 && off < 0x3500) return snes_gsu_reg_read(s, (uint16_t)off);
         return s->mdr;
     }
 }
@@ -210,6 +228,7 @@ void snes_reg_write(snes_t *s, uint32_t off, uint8_t v) {
     case 0x420D: s->memsel = v & 1; break;
     default:
         if (off >= 0x4300 && off < 0x4380) snes_dma_reg_write(s, (uint8_t)off, v);
+        else if (s->coproc == SNES_COPROC_GSU && off >= 0x3000 && off < 0x3500) snes_gsu_reg_write(s, (uint16_t)off, v);
         break;
     }
 }
@@ -231,6 +250,7 @@ static uint8_t page_read(snes_t *s, const snes_page_t *pg, uint32_t a) {
     if (pg->p) return pg->p[a & pg->mask];
     if (pg->kind == SNES_PG_IO) return io_read(s, a & 0xFFFF);
     if (pg->kind == SNES_PG_DSP1) return snes_dsp1_read(s, a);
+    if (pg->kind == SNES_PG_GSU) return snes_gsu_vector_byte(a);
     return s->mdr;
 }
 

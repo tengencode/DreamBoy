@@ -185,7 +185,8 @@ snes_err_t snes_cart_load(snes_t *s, const uint8_t *rom, size_t size) {
     size_t skip = copier_skip(size), len = size - skip;
     snes_cart_info_t info;
     if (!snes_cart_parse(rom + skip, len, &info)) return SNES_ERR_ROM;
-    if (info.chip != SNES_CHIP_NONE && info.chip != SNES_CHIP_DSP1) return SNES_ERR_UNSUPPORTED_CART;
+    if (info.chip != SNES_CHIP_NONE && info.chip != SNES_CHIP_DSP1 && info.chip != SNES_CHIP_SUPERFX)
+        return SNES_ERR_UNSUPPORTED_CART; /* the SA-1 comes in the 21b plan's Task 7 */
     uint32_t crc = crc32_of(rom, size);
     if (info.chip == SNES_CHIP_DSP1) {
         uint32_t bare = skip ? crc32_of(rom + skip, len) : crc;

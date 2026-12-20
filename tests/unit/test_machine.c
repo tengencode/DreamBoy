@@ -643,7 +643,7 @@ TEST(machine_snes_runs) {
     machine_set_tilt(m, 1, 1);
     machine_set_look(m, 1);
     machine_set_rtc(m, 1700000000, 0);
-    rom[0x7FD6] = 0x15; /* Super FX: not until 21b */
+    rom[0x7FD6] = 0x43; /* a chip the core does not have */
     CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_ERR_UNSUPPORTED);
     CHECK_EQ(machine_load_rom(m, rom, 1), MACHINE_ERR_ROM);
     machine_destroy(m);

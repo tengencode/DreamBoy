@@ -3,6 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "test.h"
+
 /* The checksum pair of the header at h: the pair's bytes add up to $1FE before and after. */
 static void fix_sum(uint8_t *rom, size_t size, uint8_t *h) {
     h[0x1C] = h[0x1D] = 0xFF;
@@ -71,6 +73,35 @@ snes_t *snestu_machine(snes_map_t map, size_t kib, uint8_t chip, uint8_t ram_byt
     }
     free(rom);
     return s;
+}
+
+snes_t *snestu_fx_machine(size_t kib, uint8_t chip, int exp_ram) {
+    size_t size;
+    uint8_t *rom = snestu_fx_rom(kib, chip, exp_ram, &size);
+    snes_t *s = snes_create();
+    if (s && snes_load_rom(s, rom, size) != SNES_OK) {
+        snes_destroy(s);
+        s = NULL;
+    }
+    free(rom);
+    if (s) snes_debug_step(s); /* the reset code's STP, before a test hands the ROM to the GSU */
+    return s;
+}
+
+void snestu_gsu_code(snes_t *s, uint16_t at, const uint8_t *code, size_t n) {
+    memcpy(s->rom + (at & 0x7FFF), code, n);
+}
+
+void snestu_gsu_exec(snes_t *s, uint8_t pbr, uint16_t pc, int max_frames) {
+    snes_debug_write(s, 0x303A, 0x18); /* SCMR: RON | RAN */
+    snes_debug_write(s, 0x3034, pbr);
+    snes_debug_write(s, 0x301E, (uint8_t)pc);
+    snes_debug_write(s, 0x301F, (uint8_t)(pc >> 8));
+    for (int f = 0; f < max_frames && (snes_debug_gsu(s)->sfr & 0x20); f++) snes_run_frame(s);
+    if (snes_debug_gsu(s)->sfr & 0x20) {
+        fprintf(stderr, "  snestu_gsu_exec: GO still set after %d frames\n", max_frames);
+        test_fail();
+    }
 }
 
 void snestu_code(snes_t *s, uint32_t addr24, const uint8_t *code, size_t n) {

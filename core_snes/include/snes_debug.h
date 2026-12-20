@@ -44,6 +44,15 @@ unsigned snes_debug_bg_map(const snes_t *s, int bg);                  /* BGnSC's
 const uint8_t *snes_debug_aram(const snes_t *s);                      /* the sound RAM, 64 KiB */
 const spc700_regs_t *snes_debug_smp(const snes_t *s);                 /* the sound processor's registers */
 const uint8_t *snes_debug_dsp_regs(const snes_t *s);                  /* the S-DSP's 128 registers */
+/* The Super FX's registers as the CPU reads them at $3000-$303F (fullsnes, "SNES Cart GSU-n I/O Map"). */
+typedef struct {
+    uint16_t r[16]; /* R0-R15 */
+    uint16_t sfr;   /* Z 1, CY 2, S 3, OV 4, GO 5, R 6, ALT1 8, ALT2 9, IL 10, IH 11, B 12, IRQ 15 */
+    uint16_t cbr;
+    uint8_t pbr, rombr, rambr, cfgr, scbr, clsr, scmr, por, colr, vcr;
+} snes_gsu_regs_t;
+const snes_gsu_regs_t *snes_debug_gsu(const snes_t *s);               /* NULL unless the cartridge has a Super FX */
+uint64_t snes_debug_gsu_cycles(const snes_t *s);                      /* GSU cycles run since power-on */
 void snes_debug_chip_sync(snes_t *s);                                 /* catch the cartridge's chip up to the CPU's clock */
 uint64_t snes_debug_chip_entries(const snes_t *s);                    /* times the chip code was entered (debug build) */
 

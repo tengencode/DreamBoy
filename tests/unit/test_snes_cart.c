@@ -24,7 +24,7 @@ TEST(snes_load_sizes) {
     s->sram[5] = 0x12;
     s->wram[7] = 0x34;
     CHECK_EQ(snes_load_rom(s, buf, 1), SNES_ERR_ROM);
-    rom[0x7FD6] = 0x15; /* Super FX: not yet */
+    rom[0x7FD6] = 0x43; /* a chip the core does not have */
     CHECK_EQ(snes_load_rom(s, rom, size), SNES_ERR_UNSUPPORTED_CART);
     CHECK_EQ(snes_rom_crc32(s), crc);
     CHECK_EQ(s->sram[5], 0x12);
@@ -207,10 +207,10 @@ TEST(snes_chips) {
         {0x20, 0x02, SNES_CHIP_NONE, true, SNES_OK},
         {0x20, 0x03, SNES_CHIP_DSP1, false, SNES_OK},
         {0x20, 0x05, SNES_CHIP_DSP1, true, SNES_OK},
-        {0x20, 0x13, SNES_CHIP_SUPERFX, false, SNES_ERR_UNSUPPORTED_CART},
-        {0x20, 0x14, SNES_CHIP_SUPERFX, false, SNES_ERR_UNSUPPORTED_CART},
-        {0x20, 0x15, SNES_CHIP_SUPERFX, true, SNES_ERR_UNSUPPORTED_CART},
-        {0x20, 0x1A, SNES_CHIP_SUPERFX, true, SNES_ERR_UNSUPPORTED_CART},
+        {0x20, 0x13, SNES_CHIP_SUPERFX, false, SNES_OK},
+        {0x20, 0x14, SNES_CHIP_SUPERFX, false, SNES_OK},
+        {0x20, 0x15, SNES_CHIP_SUPERFX, true, SNES_OK},
+        {0x20, 0x1A, SNES_CHIP_SUPERFX, true, SNES_OK},
         {0x23, 0x35, SNES_CHIP_SA1, true, SNES_ERR_UNSUPPORTED_CART},
         {0x20, 0x43, SNES_CHIP_OTHER, false, SNES_ERR_UNSUPPORTED_CART},
         {0x20, 0x55, SNES_CHIP_OTHER, true, SNES_ERR_UNSUPPORTED_CART},

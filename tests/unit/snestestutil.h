@@ -20,6 +20,17 @@ uint8_t *snestu_fx_rom(size_t kib, uint8_t chip, int exp_ram, size_t *size);
 /* An SA-1 cartridge (21b): a LoROM snestu_rom with map $23, the chip byte ($32 / $34 / $35) and RAM byte given. */
 uint8_t *snestu_sa1_rom(size_t kib, uint8_t chip, uint8_t ram_byte, size_t *size);
 
+/* A machine with snestu_fx_rom(kib, chip, exp_ram) loaded (the ROM freed) and the CPU stopped by the reset code's
+ * STP; NULL on any error. */
+snes_t *snestu_fx_machine(size_t kib, uint8_t chip, int exp_ram);
+
+/* Copies GSU (or CPU) code into the loaded ROM image at bank $00's address `at` ($8000 + x is the file's x). */
+void snestu_gsu_code(snes_t *s, uint16_t at, const uint8_t *code, size_t n);
+
+/* Runs a GSU program: the CPU side writes SCMR with RON | RAN, PBR, then R15 low and high, and frames run until GO
+ * clears. Fails the test after max_frames. */
+void snestu_gsu_exec(snes_t *s, uint8_t pbr, uint16_t pc, int max_frames);
+
 /* A machine with snestu_rom(map, kib, chip, ram_byte) loaded (the ROM freed); NULL on any error. */
 snes_t *snestu_machine(snes_map_t map, size_t kib, uint8_t chip, uint8_t ram_byte);
 

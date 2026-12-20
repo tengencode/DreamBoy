@@ -300,7 +300,7 @@ fullsnes gives the first generation's RAM at `$70–$71` too and marks the oldes
 - **The catch-up:** `snes_gsu_run(s, until)` runs whole GSU instructions while `GO` and its clock < `until`; while
   `GO` = 0 its clock follows the CPU's. Reads of `SFR` or any register first catch it up.
 
-- [ ] **Step 1: Failing tests** (`test_snes_gsu_bus.c`): `snes_gsu_cpu_map` (every bank `$00–$FF` at `$0000 $3000
+- [x] **Step 1: Failing tests** (`test_snes_gsu_bus.c`): `snes_gsu_cpu_map` (every bank `$00–$FF` at `$0000 $3000
   $6000 $7FFF $8000 $FFFF` for RAM 32 / 64 / 128 KiB and ROM 32 KiB / 1 MiB / 2 MiB, against a table written from the
   map above; no sanitizer report), `snes_gsu_regs` (the R latch rule, `SFR` bits that read back, `VCR` $01 / $04 by
   generation, `ROMBR` / `RAMBR` / `CBR` read-only), `snes_gsu_start_stop` (a program `IWT R1,#$1234; STOP` at
@@ -318,9 +318,9 @@ fullsnes gives the first generation's RAM at `$70–$71` too and marks the oldes
   `snes_gsu_cpu_meets_running` (Review Focus 4: the CPU reads `SFR` and `R0` while the GSU runs: the values the GSU
   has reached at that clock; a write of `R15` high while running restarts at the new address; `SFR` = 0 aborts:
   `CBR` = 0; two runs give the same `snes_state_save` bytes).
-- [ ] **Step 2:** `snes_chips` expects `SNES_OK` for $13 / $14 / $15 / $1A. Fail; implement; pass.
-- [ ] **Step 3:** `bash tools/dev.sh unit` → all pass, no `runtime error`; `snes_fx_plain_*` still pass.
-- [ ] **Step 4:** Commit `snes: the Super FX's memory map, registers, start, STOP and its IRQ`.
+- [x] **Step 2:** `snes_chips` expects `SNES_OK` for $13 / $14 / $15 / $1A. Fail; implement; pass.
+- [x] **Step 3:** `bash tools/dev.sh unit` → all pass, no `runtime error`; `snes_fx_plain_*` still pass.
+- [x] **Step 4:** Commit `snes: the Super FX's memory map, registers, start, STOP and its IRQ`.
 
 ### Task 3: The GSU — every opcode, the ROM and RAM buffers; PeterLemon's GSU tests
 
