@@ -415,7 +415,7 @@ with the bytes in RAM: read, then write); `RPIX` and a change of `SCMR` flush bo
 bit 1, 2 and 4 bpp): when `(R1 ^ R2) & 1`, the high nibble is drawn. Each flushed byte costs a RAM byte's time
 (Task 4); `RPIX` costs its flush and its reads.
 
-- [ ] **Step 1: Failing tests** (`test_snes_gsu_plot.c`; the expected RAM bytes come from a reference written in the
+- [x] **Step 1: Failing tests** (`test_snes_gsu_plot.c`; the expected RAM bytes come from a reference written in the
   test as the SNES's planar tile format — SNESdev wiki, "Tiles" — at the address formula above): `snes_gsu_plot_depths`
   (one pixel of each colour in 2 / 4 / 8 bpp), `snes_gsu_plot_heights` (a pixel at (255, 127 / 159 / 191) and at
   (200, 200) in OBJ mode lands in its tile), `snes_gsu_plot_cache_flush` (8 pixels of a row flushed as whole bytes; 3
@@ -423,11 +423,11 @@ bit 1, 2 and 4 bpp): when `(R1 ^ R2) & 1`, the high nibble is drawn. Each flushe
   `snes_gsu_color_modes` (`COLOR` / `GETC` with high nibble and freeze-high), `snes_gsu_rpix` (reads back each depth
   after a flush), `snes_gsu_plot_edges` (Review Focus 2: X / Y 255 in every height and depth with `SCBR` = $FF and RAM
   32 KiB: the write lands at the address masked by the RAM's size; no sanitizer report).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: The ROM tests:** PeterLemon's 27 `{2BPP,4BPP,8BPP}/{FillPoly,PlotLine,PlotPixel}/…` programs, each
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: The ROM tests:** PeterLemon's 27 `{2BPP,4BPP,8BPP}/{FillPoly,PlotLine,PlotPixel}/…` programs, each
   against its `.png` (`--levels 32`), fixed or recorded, locked as `hash` (time-boxed: stop after two debugging rounds
   bring nothing; record).
-- [ ] **Step 6:** Commit `snes: Super FX PLOT and RPIX with the pixel caches, every depth and height`.
+- [x] **Step 6:** Commit `snes: Super FX PLOT and RPIX with the pixel caches, every depth and height`.
 
 ### Task 6: The GSU — states, rewind, the save file, cheats and the memory view; our own Super FX ROM
 

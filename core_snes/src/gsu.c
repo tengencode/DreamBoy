@@ -1,6 +1,6 @@
 /* The Super FX (GSU): its registers at $3000-$34FF, its view of the cartridge, start and STOP, and the interpreter the
  * CPU's clock pulls along, with every opcode, the ROM and RAM buffers, the code cache and the cycle counts (the 21b
- * plan's Tasks 2-4; PLOT comes in Task 5).
+ * plan's Tasks 2-4; PLOT and RPIX are in gsu_plot.c).
  * Sources: fullsnes, "SNES Cart GSU-n Memory Map", "... I/O Map", the "GSU-n CPU ... Opcodes" chapters, "GSU-n
  * Code-Cache" and "GSU-n Other Caches"; superfamicom.org's Super FX flag and cycle-time tables. Nothing here comes
  * from another emulator's code.
@@ -226,7 +226,18 @@ static unsigned step(snes_t *s) {
         } else if (n == 15) { /* NOT */
             DST(~sv);
             set_sz(g, (uint16_t)~sv);
-        } /* $4C PLOT / RPIX: Task 5 */
+        } else { /* PLOT; ALT1: RPIX. Each RAM byte they move takes a RAM byte's time. */
+            unsigned bytes;
+            if (alt & 1) {
+                uint16_t v;
+                bytes = snes_gsu_rpix(s, &v);
+                DST(v);
+                set_sz(g, v);
+            } else {
+                bytes = snes_gsu_plot(s);
+            }
+            if (bytes) RAM_LOAD(bytes);
+        }
         break;
     case 0x5:   /* ADD Rn; ALT1 ADC Rn; ALT2 ADD #n; ALT3 ADC #n */
     case 0x6: { /* SUB Rn; ALT1 SBC Rn; ALT2 SUB #n; ALT3 CMP Rn */
@@ -471,7 +482,10 @@ void snes_gsu_reg_write(snes_t *s, uint16_t off, uint8_t v) {
         case 0x37: g->r.cfgr = v & 0xA0; break; /* bit 7 masks the IRQ line, bit 5 MS0 */
         case 0x38: g->r.scbr = v; break;
         case 0x39: g->r.clsr = v & 1; break;
-        case 0x3A: g->r.scmr = v & 0x3F; break;
+        case 0x3A:
+            if ((g->r.scmr ^ v) & 0x27) snes_gsu_pixel_flush(s); /* a new depth or height: the row goes out first */
+            g->r.scmr = v & 0x3F;
+            break;
         default: return; /* BRAMR ($3033) has nothing to switch on any board made; the rest is read-only */
         }
     }

@@ -42,6 +42,11 @@ void snes_reset(snes_t *s) {
     s->cpu.s = 0x01FF;
     memset(&s->io, 0, sizeof s->io);
     memset(&s->dma, 0, sizeof s->dma);
+    for (int i = 0; i < 8; i++) { /* every $43xx register powers on $FF (fullsnes) */
+        snes_dma_ch_t *c = &s->dma.ch[i];
+        c->dmap = c->bbad = c->a1b = c->dasb = c->ntrl = c->unused = 0xFF;
+        c->a1t = c->das = c->a2a = 0xFFFF;
+    }
     memset(&s->dsp1, 0, sizeof s->dsp1);
     s->io.wrio = s->io.wrmpya = 0xFF; /* power-on values (fullsnes) */
     s->io.wrdiv = 0xFFFF;

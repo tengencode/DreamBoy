@@ -366,3 +366,17 @@ TEST(snes_dma_irq_after) {
     CHECK_EQ(a_at_irq(false), 2);
     CHECK_EQ(a_at_irq(true), 1);
 }
+
+/* fullsnes, "SNES DMA and HDMA Channel 0..7 Registers": every $43xx register holds $FF after power-on. A program
+ * that starts channels it never set up (PeterLemon's 4 bpp 256 x 128 Super FX programs write the line number into
+ * MDMAEN) then moves B -> A into ROM, which changes nothing, instead of A -> B into INIDISP. */
+TEST(snes_dma_power_on_ff) {
+    snes_t *s = snestu_machine(SNES_MAP_LOROM, 32, 0x00, 0x00);
+    int bad = 0;
+    for (unsigned ch = 0; ch < 8; ch++)
+        for (unsigned reg = 0; reg <= 0x0B; reg++) bad += snes_debug_read(s, 0x4300 + ch * 16 + reg) != 0xFF;
+    CHECK_EQ(bad, 0);
+    CHECK_EQ(s->dma.hdmaen, 0);
+    for (int i = 0; i < 3; i++) snes_run_frame(s); /* HDMA is off: the registers alone start nothing */
+    snes_destroy(s);
+}
