@@ -186,6 +186,24 @@ typedef struct {
     uint8_t px_x, px_y;  /* the row's place: X & $F8 and Y */
 } snes_gsu_t;
 
+/* The SA-1 (sa1.c, sa1_io.c). Cleared at power-on. No bools but the 65816's: a state's chunk is checked by
+ * snes_sa1_state_ok. Register names are fullsnes's ("SNES Cart SA-1 I/O Map"). */
+typedef struct {
+    w65816_regs_t cpu;
+    uint8_t mdr;         /* the last byte on its bus: what an address with nothing behind it reads */
+    uint8_t ccnt;        /* $2200 as the CPU wrote it: bits 0-3 the message, 5 reset, 6 wait */
+    uint8_t scnt;        /* $2209 as the SA-1 wrote it: bits 0-3 the message, 4 / 6 the CPU's NMI / IRQ vector */
+    uint8_t cie;         /* $220A: the SA-1's interrupt enables (4 NMI, 5 DMA, 6 timer, 7 IRQ) */
+    uint8_t cfr;         /* $2301 bits 4-7: the SA-1's interrupt flags */
+    uint8_t nmi_line;    /* cfr AND cie bit 4 as it last was: an NMI is its rise */
+    uint8_t mmc[4];      /* $2220-$2223 CXB DXB EXB FXB */
+    uint8_t bmaps, bmap; /* $2224, $2225: the 8 KiB BW-RAM block at $6000 for the CPU and for the SA-1 */
+    uint16_t crv, cnv, civ; /* $2203-$2208: the SA-1's reset, NMI and IRQ vectors */
+    uint16_t snv, siv;   /* $220C-$220F: the CPU's NMI and IRQ vectors when SCNT says so */
+    uint64_t clock;      /* the master clock it has run to */
+    uint8_t iram[0x800]; /* I-RAM */
+} snes_sa1_t;
+
 /* One cheat code (cheats.c). */
 #define SNES_MAX_CHEATS 256
 typedef struct {
@@ -232,6 +250,9 @@ struct snes {
     snes_audio_t audio; /* the sound not yet read */
     snes_dsp1_t dsp1;
     snes_gsu_t gsu;
+    snes_sa1_t sa1;
+    snes_page_t sa1_page[2048]; /* the SA-1's own view of the cartridge (built by snes_sa1_map; never in a state) */
+    uint8_t sa1_cost[SNES_PG_SRAM + 1]; /* master clocks an SA-1 access takes now, by page kind (IO: I-RAM) */
     uint16_t fb[SNES_WIDTH * SNES_HEIGHT];
     snes_page_t page[2048];
     snes_code_t cheats[SNES_MAX_CHEATS]; /* the frontend's: never in a state */
@@ -353,6 +374,25 @@ bool snes_gsu_irq(const snes_t *s, uint64_t *at);      /* its IRQ line to the CP
 uint32_t snes_gsu_rom_mask(const snes_t *s);           /* the ROM both sides see: 1 MiB on the first generation */
 /* A state's GSU chunk is one the chip can be in, beside a machine at `clock`. */
 bool snes_gsu_state_ok(const snes_t *s, const uint8_t *chunk, uint64_t clock);
+
+/* sa1.c: the SA-1's processor and memory */
+void snes_sa1_reset(snes_t *s);
+void snes_sa1_run(snes_t *s, uint64_t until);          /* whole instructions up to `until` master clocks */
+void snes_sa1_start(snes_t *s);                        /* CCNT's reset bit let go: a 65816 reset, to CRV */
+void snes_sa1_irq_update(snes_t *s);                   /* its interrupt flags or enables changed */
+void snes_sa1_map(snes_t *s);                          /* the SA-1's page table */
+snes_page_t snes_sa1_page(snes_t *s, unsigned b, unsigned off, bool own); /* a cartridge page, by side */
+uint8_t snes_sa1_cpu_read(snes_t *s, uint32_t a);      /* the CPU (or its DMA) on a SNES_PG_SA1 page: BW-RAM */
+void snes_sa1_cpu_write(snes_t *s, uint32_t a, uint8_t v);
+uint8_t snes_sa1_bus_read(snes_t *s, uint32_t a);      /* the SA-1's own bus, without its time */
+void snes_sa1_bus_write(snes_t *s, uint32_t a, uint8_t v);
+
+/* sa1_io.c: the SA-1's registers */
+uint8_t snes_sa1_reg_read(snes_t *s, uint16_t off);    /* $2200-$23FF and I-RAM at $3000-$37FF from the CPU, the
+                                                          SA-1 already caught up */
+void snes_sa1_reg_write(snes_t *s, uint16_t off, uint8_t v);
+uint8_t snes_sa1_io_read(snes_t *s, uint16_t off);     /* $2200-$23FF from the SA-1 */
+void snes_sa1_io_write(snes_t *s, uint16_t off, uint8_t v);
 
 /* gsu_plot.c: each returns the RAM bytes it moved (gsu.c charges their time) */
 unsigned snes_gsu_plot(snes_t *s);                     /* PLOT: COLR at (R1, R2) into the pixel cache, R1 + 1 */

@@ -19,6 +19,16 @@ static inline void cpu_poll(snes_t *s) {
                       (s->coproc && snes_coproc_irq(s, &chip_at) && cpu_sees(s, chip_at));
 }
 
+/* An SA-1 cartridge can replace the CPU's NMI and IRQ vectors (fullsnes, "SA-1 Interrupt/Control": SCNT bits 4 and 6
+ * choose SNV / SIV over the ROM's $FFEA / $FFEE; decided in the 21b plan: the emulation-mode vectors $FFFA / $FFFE
+ * of a hardware interrupt likewise). */
+static inline uint16_t cpu_vec(const snes_t *s, uint16_t vector, uint16_t value) {
+    if (s->coproc != SNES_COPROC_SA1) return value;
+    if ((vector | 0x10) == 0xFFFA) return s->sa1.scnt & 0x10 ? s->sa1.snv : value;
+    if ((vector | 0x10) == 0xFFFE) return s->sa1.scnt & 0x40 ? s->sa1.siv : value;
+    return value;
+}
+
 #define W65_FN(name) cpu65_##name
 #define W65_CTX snes_t
 #define W65_REGS(c) ((c)->cpu)
@@ -26,6 +36,7 @@ static inline void cpu_poll(snes_t *s) {
 #define W65_WRITE(c, addr, v) snes_bus_write((c), (addr), (v))
 #define W65_IDLE(c) ((c)->io.last_access = (c)->clock, (c)->clock += 6, (c)->cyc++)
 #define W65_POLL(c) cpu_poll(c)
+#define W65_VEC(c, vector, value) cpu_vec((c), (vector), (value))
 #include "w65816.h"
 #undef W65_FN
 #undef W65_CTX

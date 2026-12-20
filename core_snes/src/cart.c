@@ -93,10 +93,10 @@ bool snes_cart_parse(const uint8_t *rom, size_t size, snes_cart_info_t *out) {
     /* The chip byte: low nibble 0-2 ROM / RAM / RAM + battery, 3 and up a coprocessor that the high nibble names;
      * $x5, $x6 and $1A (Super FX 2) have a battery (fullsnes, "Chipset"). */
     out->battery = lo == 2 || lo == 5 || lo == 6 || chip == 0x1A;
-    if (lo < 3) out->chip = SNES_CHIP_NONE;
+    if (chip >> 4 == 3 && (map & 0x0F) == 3) out->chip = SNES_CHIP_SA1; /* $32, $34, $35 on the SA-1's map $23 */
+    else if (lo < 3) out->chip = SNES_CHIP_NONE;
     else if (chip >> 4 == 0) out->chip = SNES_CHIP_DSP1;
     else if (chip >> 4 == 1) out->chip = SNES_CHIP_SUPERFX;
-    else if (chip >> 4 == 3 && (map & 0x0F) == 3) out->chip = SNES_CHIP_SA1;
     else out->chip = SNES_CHIP_OTHER;
     /* Super FX boards: the expansion-RAM byte, 32 KiB without one (spec §5.6), at most 128 KiB (banks $70-$71);
      * SA-1 boards up to 256 KiB (fullsnes, "SNES Cart GSU-n Memory Map"; VitorVilela7's SA-1 doc). */
@@ -185,8 +185,7 @@ snes_err_t snes_cart_load(snes_t *s, const uint8_t *rom, size_t size) {
     size_t skip = copier_skip(size), len = size - skip;
     snes_cart_info_t info;
     if (!snes_cart_parse(rom + skip, len, &info)) return SNES_ERR_ROM;
-    if (info.chip != SNES_CHIP_NONE && info.chip != SNES_CHIP_DSP1 && info.chip != SNES_CHIP_SUPERFX)
-        return SNES_ERR_UNSUPPORTED_CART; /* the SA-1 comes in the 21b plan's Task 7 */
+    if (info.chip == SNES_CHIP_OTHER) return SNES_ERR_UNSUPPORTED_CART;
     uint32_t crc = crc32_of(rom, size);
     if (info.chip == SNES_CHIP_DSP1) {
         uint32_t bare = skip ? crc32_of(rom + skip, len) : crc;

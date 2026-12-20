@@ -24,6 +24,10 @@ uint8_t *snestu_sa1_rom(size_t kib, uint8_t chip, uint8_t ram_byte, size_t *size
  * STP; NULL on any error. */
 snes_t *snestu_fx_machine(size_t kib, uint8_t chip, int exp_ram);
 
+/* A machine with snestu_sa1_rom(kib, chip, ram_byte) loaded (the ROM freed) and the CPU stopped by the reset code's
+ * STP; the SA-1 is held in reset, as at power-on. NULL on any error. */
+snes_t *snestu_sa1_machine(size_t kib, uint8_t chip, uint8_t ram_byte);
+
 /* Copies GSU (or CPU) code into the loaded ROM image at bank $00's address `at` ($8000 + x is the file's x). */
 void snestu_gsu_code(snes_t *s, uint16_t at, const uint8_t *code, size_t n);
 

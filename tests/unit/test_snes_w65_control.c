@@ -569,3 +569,22 @@ TEST(snes_w65_cycles_control) {
         w65flat_destroy(m);
     }
 }
+
+/* The template's W65_VEC hook is left out here: an interrupt entry and reset jump to the vector as read (21b). */
+TEST(snes_w65_vec_default) {
+    w65flat_t *m = mk(false, 0);
+    put16(m, 0x00FFEA, 0xC123);
+    put16(m, 0x00FFEE, 0xC456);
+    put16(m, 0x00FFFC, 0xC789);
+    PROG(m, 0xEA, 0xEA);
+    m->r.nmi_edge = true;
+    w65flat_step(m);
+    CHECK_EQ(m->r.pc, 0xC123);
+    m->r.p &= (uint8_t)~W65_I;
+    m->r.irq_line = true;
+    w65flat_step(m);
+    CHECK_EQ(m->r.pc, 0xC456);
+    w65flat_reset(m);
+    CHECK_EQ(m->r.pc, 0xC789);
+    w65flat_destroy(m);
+}

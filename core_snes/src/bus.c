@@ -38,6 +38,8 @@ static void map_page(snes_t *s, unsigned b, unsigned off) {
         s->page[page].kind = SNES_PG_IO;
     } else if (s->coproc == SNES_COPROC_GSU) {
         gsu_page(s, page, b & 0x7F, off);
+    } else if (s->coproc == SNES_COPROC_SA1) {
+        s->page[page] = snes_sa1_page(s, b, off, false);
     } else if (system && off < 0x8000) {
         /* HiROM's RAM at $20-$3F / $A0-$BF:$6000-$7FFF, ExHiROM's at $80-$BF; 8 KiB a bank. */
         bool here = map == SNES_MAP_HIROM ? (b & 0x7F) >= 0x20 : map == SNES_MAP_EXHIROM && b >= 0x80;
@@ -78,6 +80,7 @@ void snes_bus_map(snes_t *s) {
             map_page(s, b, off);
             if (dsp1_page(s, b, off)) s->page[b << 3 | off >> 13] = (snes_page_t){NULL, 0, SNES_PG_DSP1};
         }
+    if (s->coproc == SNES_COPROC_SA1) snes_sa1_map(s);
     snes_cheats_map(s);
 }
 
@@ -171,6 +174,8 @@ uint8_t snes_reg_read(snes_t *s, uint32_t off) {
     default:
         if (off >= 0x4300 && off < 0x4380) return snes_dma_reg_read(s, (uint8_t)off);
         if (s->coproc == SNES_COPROC_GSU && off >= 0x3000 && off < 0x3500) return snes_gsu_reg_read(s, (uint16_t)off);
+        if (s->coproc == SNES_COPROC_SA1 && ((off >= 0x2200 && off < 0x2400) || (off >= 0x3000 && off < 0x3800)))
+            return snes_sa1_reg_read(s, (uint16_t)off);
         return s->mdr;
     }
 }
@@ -229,6 +234,8 @@ void snes_reg_write(snes_t *s, uint32_t off, uint8_t v) {
     default:
         if (off >= 0x4300 && off < 0x4380) snes_dma_reg_write(s, (uint8_t)off, v);
         else if (s->coproc == SNES_COPROC_GSU && off >= 0x3000 && off < 0x3500) snes_gsu_reg_write(s, (uint16_t)off, v);
+        else if (s->coproc == SNES_COPROC_SA1 && ((off >= 0x2200 && off < 0x2400) || (off >= 0x3000 && off < 0x3800)))
+            snes_sa1_reg_write(s, (uint16_t)off, v);
         break;
     }
 }
@@ -251,6 +258,7 @@ static uint8_t page_read(snes_t *s, const snes_page_t *pg, uint32_t a) {
     if (pg->kind == SNES_PG_IO) return io_read(s, a & 0xFFFF);
     if (pg->kind == SNES_PG_DSP1) return snes_dsp1_read(s, a);
     if (pg->kind == SNES_PG_GSU) return snes_gsu_vector_byte(a);
+    if (pg->kind == SNES_PG_SA1) return snes_sa1_cpu_read(s, a);
     return s->mdr;
 }
 
@@ -278,6 +286,8 @@ void snes_bus_write(snes_t *s, uint32_t a, uint8_t v) {
         io_write(s, a & 0xFFFF, v);
     } else if (pg->kind == SNES_PG_DSP1) {
         snes_dsp1_write(s, a, v);
+    } else if (pg->kind == SNES_PG_SA1) {
+        snes_sa1_cpu_write(s, a, v);
     }
 }
 

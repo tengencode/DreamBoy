@@ -88,6 +88,19 @@ snes_t *snestu_fx_machine(size_t kib, uint8_t chip, int exp_ram) {
     return s;
 }
 
+snes_t *snestu_sa1_machine(size_t kib, uint8_t chip, uint8_t ram_byte) {
+    size_t size;
+    uint8_t *rom = snestu_sa1_rom(kib, chip, ram_byte, &size);
+    snes_t *s = snes_create();
+    if (s && snes_load_rom(s, rom, size) != SNES_OK) {
+        snes_destroy(s);
+        s = NULL;
+    }
+    free(rom);
+    if (s) snes_debug_step(s); /* the reset code's STP */
+    return s;
+}
+
 void snestu_gsu_code(snes_t *s, uint16_t at, const uint8_t *code, size_t n) {
     memcpy(s->rom + (at & 0x7FFF), code, n);
 }

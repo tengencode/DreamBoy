@@ -266,6 +266,8 @@ static snes_err_t state_load(snes_t *s, const void *buf, size_t len) {
             memcpy(chunk_ptr(s, i), data[i], chunk_size(s, i));
         }
     }
+    /* Until the SA1 chunk (the 21b plan's Task 11) a state leaves the SA-1 as it was: only its clock follows. */
+    if (s->coproc == SNES_COPROC_SA1) s->sa1.clock = s->clock;
     snes_bus_map(s); /* the memory map is built from the cartridge, never taken from the file */
     return SNES_OK;
 }

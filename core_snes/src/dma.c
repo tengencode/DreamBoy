@@ -7,14 +7,17 @@ static const uint8_t pattern[8][4] = {{0, 0, 0, 0}, {0, 1, 0, 1}, {0, 0, 0, 0}, 
                                       {0, 1, 2, 3}, {0, 1, 0, 1}, {0, 0, 0, 0}, {0, 0, 1, 1}};
 static const uint8_t unit_len[8] = {1, 2, 2, 4, 4, 4, 2, 4};
 
-/* The A bus as DMA sees it: memory only (with the cheats' read patches); registers and nothing read the open bus. */
+/* The A bus as DMA sees it: memory only (with the cheats' read patches; an SA-1 cartridge's BW-RAM through the
+ * chip); registers and nothing read the open bus. */
+static uint8_t abus_mem(snes_t *s, const snes_page_t *pg, uint32_t a) {
+    if (pg->kind == SNES_PG_SA1) return snes_sa1_cpu_read(s, a);
+    return pg->p ? pg->p[a & pg->mask] : s->mdr;
+}
+
 static uint8_t abus_read(snes_t *s, uint32_t a) {
     const snes_page_t *pg = &s->page[a >> 13];
-    if (pg->kind == SNES_PG_CHEAT) {
-        const snes_page_t *own = &s->cheat_page[a >> 13];
-        return s->mdr = snes_cheat_read(s, a, own->p ? own->p[a & own->mask] : s->mdr);
-    }
-    return s->mdr = pg->p ? pg->p[a & pg->mask] : s->mdr;
+    if (pg->kind == SNES_PG_CHEAT) return s->mdr = snes_cheat_read(s, a, abus_mem(s, &s->cheat_page[a >> 13], a));
+    return s->mdr = abus_mem(s, pg, a);
 }
 
 static void abus_write(snes_t *s, uint32_t a, uint8_t v) {
@@ -23,6 +26,8 @@ static void abus_write(snes_t *s, uint32_t a, uint8_t v) {
     if (pg->kind >= SNES_PG_RAM) {
         pg->p[a & pg->mask] = v;
         if (pg->kind == SNES_PG_SRAM) s->save_dirty = true;
+    } else if (pg->kind == SNES_PG_SA1) {
+        snes_sa1_cpu_write(s, a, v);
     }
 }
 

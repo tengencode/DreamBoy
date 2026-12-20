@@ -53,6 +53,8 @@ typedef struct {
 } snes_gsu_regs_t;
 const snes_gsu_regs_t *snes_debug_gsu(const snes_t *s);               /* NULL unless the cartridge has a Super FX */
 uint64_t snes_debug_gsu_cycles(const snes_t *s);                      /* GSU cycles run since power-on */
+const w65816_regs_t *snes_debug_sa1(const snes_t *s);                 /* NULL unless the cartridge has an SA-1 */
+const uint8_t *snes_debug_iram(const snes_t *s);                      /* the SA-1's I-RAM, 2 KiB; NULL unless SA-1 */
 void snes_debug_chip_sync(snes_t *s);                                 /* catch the cartridge's chip up to the CPU's clock */
 uint64_t snes_debug_chip_entries(const snes_t *s);                    /* times the chip code was entered (debug build) */
 

@@ -8,6 +8,9 @@
  *   W65_POLL(c)           called once at the end of every step: the chip samples its interrupt lines before an
  *                         instruction's last cycle, so the includer sets nmi_edge / irq_line as they were when its
  *                         last counted access began (may be empty)
+ *   W65_VEC(c, vector, value)  optional: the address a hardware interrupt or reset jumps to, given the vector's
+ *                         bank-0 address and the word read there (the two reads happen either way). Left out, it
+ *                         is the word read. BRK and COP never ask. (The SA-1 replaces vectors on both processors.)
  * and #undef them after. It makes static int W65_FN(step)(W65_CTX *c): one instruction, one interrupt entry or one
  * byte of a block move, returning the bus and internal cycles it used (0 while stopped, or waiting with no line
  * raised), and static void W65_FN(reset)(W65_CTX *c). Interrupts enter between steps: a raised nmi_edge (cleared on
@@ -22,6 +25,10 @@
 #include <stdint.h>
 
 #include "w65816_regs.h"
+
+#ifndef W65_VEC
+#define W65_VEC(c, vector, value) (value)
+#endif
 
 /* An address with this bit set lies in bank 0 and its next byte wraps within bank 0 (direct page, stack); any other
  * address's next byte is the next of the 24-bit space. */
@@ -349,7 +356,8 @@ static void W65_FN(enter)(W65_CTX *c, int *n, uint16_t vector, bool brk) {
     W65_FN(push)(c, n, r->e && !brk ? (uint8_t)(r->p & ~0x10) : r->p, true);
     r->p = (uint8_t)((r->p | W65_I) & ~W65_D);
     r->pbr = 0;
-    r->pc = W65_FN(load)(c, n, vector, true);
+    uint16_t to = W65_FN(load)(c, n, vector, true);
+    r->pc = brk ? to : W65_VEC(c, vector, to);
 }
 
 /* A relative branch: one more cycle when taken, and one more in emulation mode when it lands in another page. */
@@ -697,9 +705,11 @@ static void W65_FN(reset)(W65_CTX *c) {
     r->d = 0;
     r->pbr = r->dbr = 0;
     r->wai = r->stp = false;
-    r->pc = W65_FN(load)(c, n, 0x00FFFC, true);
+    uint16_t to = W65_FN(load)(c, n, 0x00FFFC, true);
+    r->pc = W65_VEC(c, 0xFFFC, to);
 }
 
+#undef W65_VEC
 #undef W65_B0
 #undef W65RD
 #undef W65WR

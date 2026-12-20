@@ -77,6 +77,14 @@ uint64_t snes_debug_gsu_cycles(const snes_t *s) {
     return s->gsu.cycles;
 }
 
+const w65816_regs_t *snes_debug_sa1(const snes_t *s) {
+    return s->coproc == SNES_COPROC_SA1 ? &s->sa1.cpu : NULL;
+}
+
+const uint8_t *snes_debug_iram(const snes_t *s) {
+    return s->coproc == SNES_COPROC_SA1 ? s->sa1.iram : NULL;
+}
+
 void snes_debug_chip_sync(snes_t *s) {
     if (s->coproc) snes_coproc_run(s, s->clock);
 }

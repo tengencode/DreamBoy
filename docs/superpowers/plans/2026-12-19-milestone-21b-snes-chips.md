@@ -510,7 +510,7 @@ From fullsnes "SNES Cart SA-1 Memory Map" and VitorVilela7's doc:
   (`SNES_PG_SA1` pages and the register hooks), so neither processor sees the other's writes late by more than one
   SA-1 instruction.
 
-- [ ] **Step 1: Failing tests** (`test_snes_sa1_bus.c`): `snes_sa1_cpu_map` and `snes_sa1_own_map` (every bank at
+- [x] **Step 1: Failing tests** (`test_snes_sa1_bus.c`): `snes_sa1_cpu_map` and `snes_sa1_own_map` (every bank at
   `$0000 $07FF $2200 $3000 $37FF $6000 $8000 $FFFF` with ROM 1 / 4 / 8 MiB and BW-RAM 2 / 32 / 256 KiB, against a table
   from the map above), `snes_sa1_bank_switch` (`CXB` = 4 puts part 4 at `$00–$1F:$8000` and `$C0–$CF`; bit 7 = 0 keeps
   part 0's LoROM half; both CPUs see it at once), `snes_sa1_start` (held at power-on; started by clearing `CCNT` bit 5
@@ -522,8 +522,8 @@ From fullsnes "SNES Cart SA-1 Memory Map" and VitorVilela7's doc:
   off, in `STP`, held in reset, spinning on I-RAM: 600 frames each at the frame's clocks), `snes_w65_vec_default`
   (the flat instance's interrupt entry and reset take the vector as read: SingleStepTests' 65816 sample still 128,938
   pass, 3 skipped).
-- [ ] **Step 2–4:** fail; implement; pass. `bash tools/dev.sh unit snes_` → all, `snes_fx_plain_*` included.
-- [ ] **Step 5:** Commit `snes: the SA-1's 65816, memory maps, start-up, vectors and access times`.
+- [x] **Step 2–4:** fail; implement; pass. `bash tools/dev.sh unit snes_` → all, `snes_fx_plain_*` included.
+- [x] **Step 5:** Commit `snes: the SA-1's 65816, memory maps, start-up, vectors and access times`.
 
 ### Task 8: The SA-1 — messages and interrupts, the timer, write protection, the bitmap view
 
