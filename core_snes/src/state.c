@@ -261,6 +261,9 @@ static snes_err_t state_load(snes_t *s, const void *buf, size_t len) {
             memcpy(chunk_ptr(s, i), data[i], chunk_size(s, i));
         }
     }
+    /* The state does not carry the Super FX yet (the 21b plan's Task 6): it goes on from the loaded clock, so a clock
+     * far ahead cannot become one long catch-up. */
+    if (s->coproc == SNES_COPROC_GSU) s->gsu.clock = s->clock;
     snes_bus_map(s); /* the memory map is built from the cartridge, never taken from the file */
     return SNES_OK;
 }
