@@ -38,9 +38,9 @@ rulings per task: read Tasks 1, 2–3, 5, 6, 9, 15, 16, 17 and 18 before touchin
   test's notes): never copy those names. The user's games are "game H", "game I" and so on. Run
   `python tools/public_scan.py` before each commit; it must say `clean`.
 - **No ROMs committed** except our own hand-built test ROMs (`tools/build_snes_test_roms.py`). Downloads go only
-  through `tools/fetch_test_roms.py`, pinned by SHA-256 after two matching downloads. **The downloads below need the
-  user's OK** (they are §10.2's material, not §10.1's, which the user OK'd on 2026-12-17). Nothing in the table is
-  fetched before that OK.
+  through `tools/fetch_test_roms.py`, pinned by SHA-256 after two matching downloads. **The user approved this plan
+  and OK'd the downloads below on 2026-12-19** ("Approve, downloads OK"; they are §10.2's material, not §10.1's, which
+  the user OK'd on 2026-12-17), so they need no stop.
 - **Written from public hardware documentation**, never from other emulators' code (spec §4, anti-goals). The sources
   per chip are listed below ("Sources"). Each constant taken from a page names that page in a comment. Where the
   sources are silent or disagree, the plan decides (marked "decided here") and the task's PROGRESS entry records it.
@@ -118,7 +118,7 @@ them.
    stays 0), every 21a fingerprint and state is unchanged, and the bench's SNES scenes stay within 97 % of Task 1's
    baseline. Tests: Task 1 `snes_fx_plain_states_unchanged`, `snes_fx_plain_never_enters`; Task 13's bench.
 
-## The downloads (need the user's OK; all free to download, none committed)
+## The downloads (OK'd by the user 2026-12-19; all free to download, none committed)
 
 Listed while planning from the sources' public listings (GitHub's tree and release data); **not downloaded yet**. The
 builder downloads each twice through `tools/fetch_test_roms.py`, compares, and pins the SHA-256 (per file for single
@@ -239,7 +239,7 @@ and $1A are the first generation (`VCR` = $01, no `MS0`), $15 the second (`VCR` 
   and write every scene's fps in PROGRESS.md as **21b's baseline**. Compare the GBA, Game Boy, NES and Sega scenes
   with 21a Task 1's baseline (PROGRESS.md): this closes 21a's open check (its exit ran on battery). On battery: run
   it anyway, mark the numbers "battery", and leave the comparison open for Task 13.
-- [ ] **Step 1: The downloads** (only once the user has OK'd this plan's table): `fetch_snes_chips()` fetches the
+- [ ] **Step 1: The downloads** (OK'd by the user 2026-12-19): `fetch_snes_chips()` fetches the
   PeterLemon GSU set and the speed test as the table says, twice, compares, pins. Run it. Without the OK, skip this
   step and note it; Tasks 3, 5 and 12 then skip their ROM steps with a note.
 - [ ] **Step 2: Failing tests:** in `test_snes_cart.c`, `snes_ram_size` gains Super FX `$FFBD` = 7 → 128 KiB and 8 →
