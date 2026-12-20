@@ -140,7 +140,7 @@ TEST(snes_gsu_start_stop) {
     CHECK_EQ(G(s)->sfr & GO, 0);
     CHECK_EQ(G(s)->sfr & IRQ, IRQ);
     CHECK_EQ(G(s)->r[15], 0x8105); /* the STOP's address + 2 */
-    CHECK_EQ(snes_debug_gsu_cycles(s), 5); /* a cycle a byte here: the start, IWT's three, STOP */
+    CHECK_EQ(snes_debug_gsu_cycles(s), 15); /* 5 bytes fetched from ROM, 3 cycles each: IWT's 3, STOP, the next */
     CHECK_EQ(R(0x3030), 0x00);
     CHECK_EQ(G(s)->sfr & IRQ, IRQ); /* only $3031 clears it */
     CHECK_EQ(R(0x3031), 0x80);
@@ -339,15 +339,15 @@ TEST(snes_gsu_irq_to_cpu) {
         snes_debug_step(s);
         if (snes_debug_cpu(s)->pc == 0x8020) at = snes_debug_clock(s);
     }
-    /* The STOP begins 51 GSU cycles of 2 master clocks after the start (the start's cycle, 50 NOPs); the CPU's
-     * interrupt entry takes 52 clocks. */
-    uint64_t stop = t0 + 102;
+    /* The STOP begins 51 fetches from ROM (3 GSU cycles of 2 master clocks each) after the start: the first NOP's and
+     * one behind each of the 50 NOPs; the CPU's interrupt entry takes 52 clocks. */
+    uint64_t stop = t0 + 306;
     CHECK(at >= stop);
     CHECK(at <= stop + 80);
     int v, h;
     snes_debug_pos(s, &v, &h);
     CHECK_EQ(v, 5); /* not at the next line */
-    CHECK(h < 1000);
+    CHECK(h < 1300);
     CHECK_EQ(G(s)->sfr & IRQ, IRQ);
     snes_destroy(s);
     /* Masked by CFGR bit 7: the flag is set, the CPU sleeps on. */
@@ -467,12 +467,12 @@ static uint8_t *meets(size_t *n) {
     snestu_gsu_code(s, 0x8300, other, sizeof other);
     start(s, RON | RAN, 0x00, 0x8100);
     uint64_t t0 = snes_debug_clock(s);
-    /* The start takes one cycle (2 clocks), each IBT two: IBT #k has begun, and so run, when its first clock is
-     * before the read's. */
+    /* The first fetch takes 3 cycles (6 clocks), each IBT two fetches (12 clocks): IBT #k has begun, and so run,
+     * when its first clock is before the read's. */
     for (int i = 0; i < 12; i++) {
         uint8_t r0 = R(0x3000);
         uint64_t t = snes_debug_clock(s);
-        CHECK_EQ(r0, (t - t0 - 2 + 3) / 4);
+        CHECK_EQ(r0, (t - t0 - 6 + 11) / 12);
         CHECK_EQ(R(0x3030) & GO, GO);
     }
     CHECK(G(s)->r[0] < 100);

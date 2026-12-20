@@ -177,6 +177,10 @@ typedef struct {
     uint8_t sreg, dreg;  /* FROM / TO / WITH's registers */
     uint8_t rom_buf;     /* the ROM buffer: the byte at ROMBR:R14, read when R14 last changed */
     uint16_t ram_addr;   /* the last RAM address a load or store used (SBK writes there) */
+    uint64_t rom_ready;  /* the clock the ROM buffer is filled at */
+    uint64_t ram_ready;  /* the clock the RAM buffer's store is over at */
+    uint16_t cache_valid[32]; /* the code cache's 32 lines: a bit for each of a line's 16 bytes that is loaded */
+    uint8_t cache[512];  /* the code cache: the byte of GSU address A is at A & $1FF */
 } snes_gsu_t;
 
 /* One cheat code (cheats.c). */
@@ -342,6 +346,7 @@ void snes_gsu_reg_write(snes_t *s, uint16_t off, uint8_t v);
 uint8_t snes_gsu_vector_byte(uint32_t a);              /* a CPU ROM read while the GSU owns ROM */
 uint8_t snes_gsu_owns(const snes_t *s);                /* SCMR's RON ($10) and RAN ($08) while GO is set, else 0 */
 bool snes_gsu_irq(const snes_t *s, uint64_t *at);      /* its IRQ line to the CPU and when it rose */
+uint32_t snes_gsu_rom_mask(const snes_t *s);           /* the ROM both sides see: 1 MiB on the first generation */
 
 /* cpu.c: the main CPU, the 65816 template's instance */
 int snes_cpu_step(snes_t *s); /* the template's step: 0 while stopped or waiting */

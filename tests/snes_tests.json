@@ -131,5 +131,6 @@
   {"name": "peterlemon_gsu_sub", "rom": "peterlemon/CHIP/GSU/GSUTest/SUB/GSUSUB.sfc", "mode": "hash", "hash": "b1f0ba9e7a1fc7df", "frames": 300},
   {"name": "peterlemon_gsu_swap", "rom": "peterlemon/CHIP/GSU/GSUTest/SWAP/GSUSWAP.sfc", "mode": "hash", "hash": "72a976b08ea5685f", "frames": 300},
   {"name": "peterlemon_gsu_umult", "rom": "peterlemon/CHIP/GSU/GSUTest/UMULT/GSUUMULT.sfc", "mode": "hash", "hash": "2faeff64c3f556f9", "frames": 300},
-  {"name": "peterlemon_gsu_xor", "rom": "peterlemon/CHIP/GSU/GSUTest/XOR/GSUXOR.sfc", "mode": "hash", "hash": "c70fcfb81fd220d7", "frames": 300}
+  {"name": "peterlemon_gsu_xor", "rom": "peterlemon/CHIP/GSU/GSUTest/XOR/GSUXOR.sfc", "mode": "hash", "hash": "c70fcfb81fd220d7", "frames": 300},
+  {"name": "peterlemon_gsu_cacheinject", "rom": "peterlemon/CHIP/GSU/GSUTest/CACHEINJECT/GSUCACHEINJECT.sfc", "mode": "hash", "hash": "886680a19455ee41", "frames": 300}
 ]}

@@ -17,7 +17,7 @@ static void gsu_page(snes_t *s, unsigned page, unsigned lb, unsigned off) {
     if (lb < 0x40 ? off >= 0x8000 : lb < 0x60) {
         if (owns & 0x10) s->page[page].kind = SNES_PG_GSU;
         else set_mem(s, page, SNES_PG_ROM, s->rom, lb < 0x40 ? lb << 15 | (off & 0x7FFF) : (lb & 0x1F) << 16 | off,
-                     s->rom_mask);
+                     snes_gsu_rom_mask(s));
     } else if ((lb < 0x40 || lb == 0x70 || lb == 0x71) && s->sram && !(owns & 0x08)) {
         set_mem(s, page, SNES_PG_SRAM, s->sram, lb < 0x40 ? off & 0x1FFF : (lb & 1) << 16 | off, s->sram_mask);
     }

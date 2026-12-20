@@ -382,7 +382,7 @@ the first ($13 / $14 / $1A) has `VCR` $01, no `MS0` and a 1 MiB ROM window (larg
 `VCR` $04, `MS0`, 2 MiB. The first generation's documented hang on `STOP` right after a RAM write is not modelled
 (games avoid it; decided here).
 
-- [ ] **Step 1: Failing tests** (`test_snes_gsu_cache.c`): `snes_gsu_cache_fill` (a loop run twice: the second time
+- [x] **Step 1: Failing tests** (`test_snes_gsu_cache.c`): `snes_gsu_cache_fill` (a loop run twice: the second time
   every fetch costs 1 cycle; `snes_debug_gsu_cycles` against the sum), `snes_gsu_cache_cpu_window` (the CPU writes 32
   bytes of code at `$3100`, the second line's last byte last; the GSU runs it with `RON` = `RAN` = 0), `snes_gsu_cache_cbr`
   (`CACHE` at `$C3A5` → `CBR` = `$C3A0`, the window mapping), `snes_gsu_cache_invalidate` (`LJMP`, `GO` = 0 by the CPU,
@@ -391,9 +391,9 @@ the first ($13 / $14 / $1A) has `VCR` $01, no `MS0` and a 1 MiB ROM window (larg
   for the buffer), `snes_gsu_mult_speed` (`MS0` 0 / 1 on the second generation, no effect on the first),
   `snes_gsu_generations` (`VCR`; a 2 MiB ROM's bank `$20` reads its own bytes on the second and the bank-`$00` mirror
   on the first).
-- [ ] **Step 2–4:** fail; implement; pass. `snes_gsu_*` of Tasks 2–3 keep passing (their timing-free checks).
-- [ ] **Step 5:** add PeterLemon's `CACHEINJECT` (Task 3 Step 5's way); rerun the 31 `GSUTest` entries: unchanged.
-- [ ] **Step 6:** Commit `snes: the Super FX's code cache, clock speeds, cycle counts and both generations`.
+- [x] **Step 2–4:** fail; implement; pass. `snes_gsu_*` of Tasks 2–3 keep passing (their timing-free checks).
+- [x] **Step 5:** add PeterLemon's `CACHEINJECT` (Task 3 Step 5's way); rerun the 31 `GSUTest` entries: unchanged.
+- [x] **Step 6:** Commit `snes: the Super FX's code cache, clock speeds, cycle counts and both generations`.
 
 ### Task 5: The GSU — PLOT, RPIX and the pixel caches in every depth and height
 

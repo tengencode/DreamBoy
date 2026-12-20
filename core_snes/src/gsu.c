@@ -1,8 +1,13 @@
 /* The Super FX (GSU): its registers at $3000-$34FF, its view of the cartridge, start and STOP, and the interpreter the
- * CPU's clock pulls along, with every opcode and the ROM and RAM buffers (the 21b plan's Tasks 2-3; the code cache,
- * the exact cycle counts and PLOT come in Tasks 4-5).
- * Sources: fullsnes, "SNES Cart GSU-n Memory Map", "... I/O Map", the "GSU-n CPU ... Opcodes" chapters and "GSU-n
- * Other Caches"; superfamicom.org's Super FX flag table. Nothing here comes from another emulator's code. */
+ * CPU's clock pulls along, with every opcode, the ROM and RAM buffers, the code cache and the cycle counts (the 21b
+ * plan's Tasks 2-4; PLOT comes in Task 5).
+ * Sources: fullsnes, "SNES Cart GSU-n Memory Map", "... I/O Map", the "GSU-n CPU ... Opcodes" chapters, "GSU-n
+ * Code-Cache" and "GSU-n Other Caches"; superfamicom.org's Super FX flag and cycle-time tables. Nothing here comes
+ * from another emulator's code.
+ * Timing (decided in the plan from fullsnes's figures): a code byte costs 1 GSU cycle from the cache and 3 (at
+ * 10.74 MHz) or 5 (at 21.48 MHz) from ROM or RAM, and every byte fetched is counted once, when it enters the
+ * pipeline; a RAM data byte costs the same 3 / 5, a word twice that; the ROM buffer is filled 3 / 5 cycles after the
+ * instruction that changed R14; the multiplies add 0 / 1 (8 bits) and 3 / 7 (16 bits) cycles, fast / slow. */
 #include <string.h>
 
 #include "snes_internal.h"
@@ -29,14 +34,66 @@ static inline uint8_t bank_bus(uint8_t bank) {
     return bank < 0x60 ? SCMR_RON : bank == 0x70 || bank == 0x71 ? SCMR_RAN : 0;
 }
 
+/* The first generation's ROM window is 1 MiB (a larger ROM repeats in it); the second's is the plan's 2 MiB map. */
+uint32_t snes_gsu_rom_mask(const snes_t *s) {
+    return s->cart.gsu2 ? s->rom_mask : s->rom_mask & 0xFFFFF;
+}
+
 /* The GSU's view (fullsnes, "GSU Memory Map", the GSU-2's for both generations): $00-$3F the ROM as LoROM, its lower
  * halves the same; $40-$5F the ROM in 64 KiB banks; $70-$71 the RAM. 2 MiB of ROM at most. A bank outside them reads
  * $FF (decided in the plan). */
 static uint8_t gsu_read(const snes_t *s, uint8_t bank, uint16_t a) {
-    if (bank < 0x40) return s->rom[(bank << 15 | (a & 0x7FFF)) & s->rom_mask];
-    if (bank < 0x60) return s->rom[((bank & 0x1Fu) << 16 | a) & s->rom_mask];
+    if (bank < 0x40) return s->rom[(bank << 15 | (a & 0x7FFF)) & snes_gsu_rom_mask(s)];
+    if (bank < 0x60) return s->rom[((bank & 0x1Fu) << 16 | a) & snes_gsu_rom_mask(s)];
     if ((bank == 0x70 || bank == 0x71) && s->sram) return s->sram[((bank & 1u) << 16 | a) & s->sram_mask];
     return 0xFF;
+}
+
+/* The code cache (fullsnes, "GSU-n Code-Cache"): the 512 bytes from CBR on; a byte is loaded when the GSU first
+ * fetches it there, or with its whole line when the CPU writes the line's last byte. */
+static inline bool in_cache(const snes_gsu_t *g, uint16_t a) {
+    return (uint16_t)(a - g->r.cbr) < 0x200 && (g->cache_valid[(a & 0x1FF) >> 4] >> (a & 15) & 1);
+}
+
+static inline void cache_flush(snes_gsu_t *g) {
+    memset(g->cache_valid, 0, sizeof g->cache_valid);
+}
+
+/* One code byte into the pipeline, and its cycles: 1 from the cache, `mem` from the bank (the byte then stays in the
+ * cache when it is one of its 512). */
+static inline uint8_t fetch(snes_t *s, uint8_t pbr, uint16_t a, unsigned mem, unsigned *cycles) {
+    snes_gsu_t *g = &s->gsu;
+    if ((uint16_t)(a - g->r.cbr) >= 0x200) {
+        *cycles += mem;
+        return gsu_read(s, pbr, a);
+    }
+    unsigned i = a & 0x1FF;
+    if (g->cache_valid[i >> 4] >> (i & 15) & 1) {
+        *cycles += 1;
+    } else {
+        *cycles += mem;
+        g->cache[i] = gsu_read(s, pbr, a);
+        g->cache_valid[i >> 4] |= (uint16_t)(1u << (i & 15));
+    }
+    return g->cache[i];
+}
+
+/* The bus the next instruction's code bytes are on (its operands and the byte behind it): none when the cache has
+ * them all. */
+static uint8_t code_bus(const snes_t *s) {
+    const snes_gsu_t *g = &s->gsu;
+    uint8_t op = g->pipe;
+    unsigned n = (op >= 0x05 && op <= 0x0F) || op >> 4 == 0xA ? 1 : op >> 4 == 0xF ? 2 : 0;
+    for (unsigned i = 0; i <= n; i++)
+        if (!in_cache(g, (uint16_t)(g->r.r[15] + i))) return bank_bus(g->r.pbr);
+    return 0;
+}
+
+/* GSU cycles until a buffer is free or filled; never more than its own longest time (a state from elsewhere). */
+static inline unsigned buffer_wait(uint64_t ready, uint64_t now, unsigned mc) {
+    if (ready <= now) return 0;
+    uint64_t w = (ready - now + mc - 1) / mc;
+    return w > 10 ? 10 : (unsigned)w;
 }
 
 /* The RAM as the GSU addresses it: bank RAMBR, folded into the RAM's size; without RAM reads give $FF. */
@@ -91,15 +148,23 @@ static void set_colour(snes_gsu_t *g, uint8_t v) {
 /* One instruction, a prefix byte included: its GSU cycles. The byte behind it is already in the pipeline, so the byte
  * after a jump runs before the jump's target, and R15 is the address of the byte after the opcode (fullsnes, "GSU
  * CPU JMP and Prefix Opcodes"). An ALT prefix an opcode has no form for is ignored, ALT3 falling back to ALT1.
- * Every byte fetched is a cycle here; Task 4 makes the counts exact. */
+ * The opcode byte's own fetch was counted when it entered the pipeline. */
 static unsigned step(snes_t *s) {
     snes_gsu_t *g = &s->gsu;
     uint16_t *r = g->r.r, target = 0;
     uint8_t op = g->pipe, pbr = g->r.pbr, n = op & 15;
-    unsigned cycles = 1, f = g->r.sfr, alt = f >> 8 & 3;
+    unsigned cycles = 0, f = g->r.sfr, alt = f >> 8 & 3;
+    unsigned mem = g->r.clsr ? 5 : 3, mc = g->r.clsr ? 1 : 2; /* an uncached byte's cycles; a cycle's master clocks */
+    /* The fast multiplier: CFGR's MS0 on the second generation, and only at 10.74 MHz. */
+    bool fast = (g->r.cfgr & 0x20) && s->cart.gsu2 && !g->r.clsr;
     uint16_t sv = r[g->sreg];
     bool jump = false, prefix = false, r14 = false;
-#define OPERAND() (cycles++, gsu_read(s, pbr, r[15]++))
+#define OPERAND() fetch(s, pbr, r[15]++, mem, &cycles)
+#define NOW (g->clock + (uint64_t)cycles * mc)
+/* A RAM read waits for the store buffer, then takes its bytes' time; a store waits, then fills the buffer. */
+#define RAM_LOAD(bytes) (cycles += buffer_wait(g->ram_ready, NOW, mc) + (bytes) * mem)
+#define RAM_STORE(bytes) \
+    (cycles += buffer_wait(g->ram_ready, NOW, mc), g->ram_ready = NOW + (uint64_t)(bytes) * mem * mc)
 #define SET(reg, v) \
     ((reg) == 15 ? (void)(jump = true, target = (v)) : (void)(r[reg] = (v), r14 |= (reg) == 14))
 #define DST(v) SET(g->dreg, (uint16_t)(v))
@@ -109,8 +174,8 @@ static unsigned step(snes_t *s) {
         if (op == 0x00) { /* STOP: the IRQ flag is set even when CFGR masks the line */
             g->r.sfr = (uint16_t)((g->r.sfr & ~F_GO) | F_IRQ);
             g->irq_at = g->clock;
-        } else if (op == 0x02) { /* CACHE: the cache moves to the next opcode's line */
-            g->r.cbr = r[15] & 0xFFF0;
+        } else if (op == 0x02) { /* CACHE: the cache moves to the next opcode's line, empty, unless it is there */
+            if (g->r.cbr != (r[15] & 0xFFF0)) g->r.cbr = r[15] & 0xFFF0, cache_flush(g);
         } else if (op == 0x03) { /* LSR: S is cleared */
             DST(sv >> 1);
             FLAGS(F_S | F_CY | F_Z, (sv & 1 ? F_CY : 0) | (sv >> 1 ? 0 : F_Z));
@@ -136,6 +201,7 @@ static unsigned step(snes_t *s) {
     case 0x3:
         if (n < 12) { /* STW (Rn); ALT1: STB (Rn) */
             g->ram_addr = r[n];
+            RAM_STORE(alt & 1 ? 1 : 2);
             if (alt & 1) ram_write(s, r[n], (uint8_t)sv);
             else ram_write16(s, r[n], sv);
         } else if (n == 12) { /* LOOP: R12 counts down, R13 is the loop's start */
@@ -148,6 +214,7 @@ static unsigned step(snes_t *s) {
     case 0x4:
         if (n < 12) { /* LDW (Rn); ALT1: LDB (Rn) */
             g->ram_addr = r[n];
+            RAM_LOAD(alt & 1 ? 1 : 2);
             DST(alt & 1 ? ram_read(s, r[n]) : ram_read16(s, r[n]));
         } else if (n == 13) { /* SWAP */
             uint16_t v = (uint16_t)(sv << 8 | sv >> 8);
@@ -194,12 +261,14 @@ static unsigned step(snes_t *s) {
     case 0x8: { /* MULT Rn; ALT1 UMULT Rn; ALT2 MULT #n; ALT3 UMULT #n: 8 x 8 bits */
         uint16_t v = alt & 2 ? n : r[n];
         v = alt & 1 ? (uint16_t)((sv & 0xFF) * (v & 0xFF)) : (uint16_t)((int8_t)sv * (int8_t)v);
+        cycles += fast ? 0 : 1;
         DST(v);
         set_sz(g, v);
         break;
     }
     case 0x9:
         if (n == 0) { /* SBK: the source to the last RAM address used */
+            RAM_STORE(2);
             ram_write16(s, g->ram_addr, sv);
         } else if (n <= 4) { /* LINK #n */
             r[11] = (uint16_t)(r[15] + n);
@@ -219,9 +288,10 @@ static unsigned step(snes_t *s) {
             set_sz(g, v);
         } else if (n <= 13) { /* JMP Rn; ALT1: LJMP Rn, the bank from Rn and the address from the source */
             jump = true, target = r[n];
-            if (alt & 1) g->r.pbr = (uint8_t)r[n], target = sv, g->r.cbr = sv & 0xFFF0;
+            if (alt & 1) g->r.pbr = (uint8_t)r[n], target = sv, g->r.cbr = sv & 0xFFF0, cache_flush(g);
         } else { /* FMULT; ALT1: LMULT, the low word into R4 (16 x 16 bits signed, R6 the multiplier) */
             uint32_t p = (uint32_t)((int16_t)sv * (int16_t)r[6]);
+            cycles += fast ? 3 : 7;
             if (alt & 1) r[4] = (uint16_t)p;
             DST(p >> 16); /* into R4 too: LMULT's low word is lost then */
             FLAGS(F_CY, p & 0x8000 ? F_CY : 0);
@@ -231,8 +301,13 @@ static unsigned step(snes_t *s) {
     case 0xA: /* IBT Rn,#pp; ALT1: LMS Rn,(yy); ALT2: SMS (yy),Rn — yy = the byte x 2 */
         if (alt) {
             g->ram_addr = (uint16_t)(OPERAND() << 1);
-            if (alt & 1) SET(n, ram_read16(s, g->ram_addr));
-            else ram_write16(s, g->ram_addr, r[n]);
+            if (alt & 1) {
+                RAM_LOAD(2);
+                SET(n, ram_read16(s, g->ram_addr));
+            } else {
+                RAM_STORE(2);
+                ram_write16(s, g->ram_addr, r[n]);
+            }
         } else {
             SET(n, (uint16_t)(int8_t)OPERAND());
         }
@@ -255,6 +330,7 @@ static unsigned step(snes_t *s) {
         } else if (alt == 3) { /* ROMB: the ROM buffer keeps the old bank's byte */
             g->r.rombr = (uint8_t)sv;
         } else { /* GETC */
+            cycles += buffer_wait(g->rom_ready, NOW, mc);
             set_colour(g, g->rom_buf);
         }
         break;
@@ -264,6 +340,7 @@ static unsigned step(snes_t *s) {
             set_sz(g, --r[n]);
         } else { /* GETB; ALT1 GETBH; ALT2 GETBL; ALT3 GETBS */
             uint8_t b = g->rom_buf;
+            cycles += buffer_wait(g->rom_ready, NOW, mc);
             DST(alt == 0 ? b : alt == 1 ? (sv & 0x00FF) | b << 8 : alt == 2 ? (sv & 0xFF00) | b : (uint16_t)(int8_t)b);
         }
         break;
@@ -271,21 +348,34 @@ static unsigned step(snes_t *s) {
         uint8_t lo = OPERAND();
         uint16_t v = (uint16_t)(lo | OPERAND() << 8);
         if (alt) g->ram_addr = v;
-        if (alt & 1) v = ram_read16(s, v);
-        if (alt == 2) ram_write16(s, v, r[n]);
-        else SET(n, v);
+        if (alt & 1) {
+            RAM_LOAD(2);
+            v = ram_read16(s, v);
+        }
+        if (alt == 2) {
+            RAM_STORE(2);
+            ram_write16(s, v, r[n]);
+        } else {
+            SET(n, v);
+        }
         break;
     }
     default: break;
     }
-#undef OPERAND
 #undef SET
 #undef DST
 #undef FLAGS
+#undef RAM_LOAD
+#undef RAM_STORE
     if (!prefix) g->r.sfr &= ~F_PREFIX, g->sreg = g->dreg = 0; /* every opcode but a prefix or a branch */
-    if (r14) g->rom_buf = gsu_read(s, g->r.rombr, r[14]);     /* a new R14: the ROM buffer reads ahead */
-    g->pipe = gsu_read(s, pbr, r[15]);
-    r[15] = jump ? target : (uint16_t)(r[15] + 1);
+    g->pipe = OPERAND();
+    r[15] = jump ? target : r[15];
+    if (r14) { /* a new R14: the ROM buffer reads ahead */
+        g->rom_buf = gsu_read(s, g->r.rombr, r[14]);
+        g->rom_ready = NOW + (uint64_t)mem * mc;
+    }
+#undef OPERAND
+#undef NOW
     return cycles;
 }
 
@@ -300,7 +390,7 @@ void snes_gsu_run(snes_t *s, uint64_t until) {
     snes_gsu_t *g = &s->gsu;
     uint8_t before = snes_gsu_owns(s);
     while ((g->r.sfr & F_GO) && g->clock < until) {
-        uint8_t bus = bank_bus(g->r.pbr) | data_bus(g->pipe, g->r.sfr >> 8 & 3);
+        uint8_t bus = code_bus(s) | data_bus(g->pipe, g->r.sfr >> 8 & 3);
         if (bus & ~g->r.scmr) break;
         unsigned n = step(s);
         g->cycles += n;
@@ -318,7 +408,7 @@ uint8_t snes_gsu_vector_byte(uint32_t a) {
 }
 
 /* $3000-$34FF onto $00-$3F (the GSU-2's mirrors, fullsnes "GSU I/O Map"): $3020-$302F repeat $3030-$303F, every
- * 64 bytes repeat $3000-$303F, the cache's window $3100-$32FF (Task 4) apart; -1 for the window. */
+ * 64 bytes repeat $3000-$303F, the cache's window $3100-$32FF apart; -1 for the window. */
 static int reg_index(uint16_t off) {
     if (off >= 0x3100 && off < 0x3300) return -1;
     int i = off & 0x3F;
@@ -329,10 +419,10 @@ static int reg_index(uint16_t off) {
 uint8_t snes_gsu_reg_read(snes_t *s, uint16_t off) {
     snes_gsu_t *g = &s->gsu;
     int i = reg_index(off);
-    if (i < 0) return 0x00;
+    if (i < 0) return g->cache[off - 0x3100];
     if (i < 0x20) return (uint8_t)(g->r.r[i >> 1] >> (i & 1) * 8);
     switch (i) {
-    case 0x30: return (uint8_t)g->r.sfr;
+    case 0x30: return (uint8_t)(g->r.sfr | (g->rom_ready > g->clock ? 0x40 : 0)); /* R: the ROM buffer is filling */
     case 0x31: {
         uint8_t v = (uint8_t)(g->r.sfr >> 8);
         g->r.sfr &= ~F_IRQ; /* reading it takes the IRQ back */
@@ -353,7 +443,11 @@ void snes_gsu_reg_write(snes_t *s, uint16_t off, uint8_t v) {
     int i = reg_index(off);
     uint8_t before = snes_gsu_owns(s);
     bool was_go = g->r.sfr & F_GO;
-    if (i < 0) return;
+    if (i < 0) { /* the cache: a line's last byte marks the line loaded */
+        g->cache[off - 0x3100] = v;
+        if ((off & 15) == 15) g->cache_valid[(off - 0x3100) >> 4] = 0xFFFF;
+        return;
+    }
     if (i < 0x20) {
         /* An even address only latches the byte; an odd one writes the word. R15's high byte also sets GO. */
         if (!(i & 1)) {
@@ -369,9 +463,9 @@ void snes_gsu_reg_write(snes_t *s, uint16_t off, uint8_t v) {
     } else {
         switch (i) {
         case 0x30:
-            /* Bits 1-5 can be written. GO = 0 stops the program and sets CBR = 0 (the cache emptied: Task 4). */
+            /* Bits 1-5 can be written. GO = 0 stops the program, sets CBR = 0 and empties the cache. */
             g->r.sfr = (uint16_t)((g->r.sfr & ~0x3E) | (v & 0x3E));
-            if (!(v & F_GO)) g->r.cbr = 0;
+            if (!(v & F_GO)) g->r.cbr = 0, cache_flush(g);
             break;
         case 0x34: g->r.pbr = v; break;
         case 0x37: g->r.cfgr = v & 0xA0; break; /* bit 7 masks the IRQ line, bit 5 MS0 */
