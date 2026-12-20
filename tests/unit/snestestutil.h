@@ -13,6 +13,13 @@
  * (the reset code sits at $8010, so bank 0 keeps its 0). The file's length goes to *size; the caller frees it. */
 uint8_t *snestu_rom(snes_map_t map, size_t kib, uint8_t chip, uint8_t ram_byte, size_t *size);
 
+/* A Super FX cartridge (21b): a LoROM snestu_rom with map $20 and the chip byte given ($13 / $14 / $15 / $1A); with
+ * exp_ram >= 0 the extended header's $FFDA = $33 and $FFBD = exp_ram, without it no extended header. */
+uint8_t *snestu_fx_rom(size_t kib, uint8_t chip, int exp_ram, size_t *size);
+
+/* An SA-1 cartridge (21b): a LoROM snestu_rom with map $23, the chip byte ($32 / $34 / $35) and RAM byte given. */
+uint8_t *snestu_sa1_rom(size_t kib, uint8_t chip, uint8_t ram_byte, size_t *size);
+
 /* A machine with snestu_rom(map, kib, chip, ram_byte) loaded (the ROM freed); NULL on any error. */
 snes_t *snestu_machine(snes_map_t map, size_t kib, uint8_t chip, uint8_t ram_byte);
 

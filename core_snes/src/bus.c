@@ -217,11 +217,13 @@ void snes_reg_write(snes_t *s, uint32_t off, uint8_t v) {
 /* A register access from the CPU: the other units first catch up to its clock. */
 static uint8_t io_read(snes_t *s, uint32_t off) {
     if (s->clock >= s->io.next_event) snes_sync(s);
+    if (s->coproc) snes_coproc_run(s, s->clock);
     return snes_reg_read(s, off);
 }
 
 static void io_write(snes_t *s, uint32_t off, uint8_t v) {
     if (s->clock >= s->io.next_event) snes_sync(s);
+    if (s->coproc) snes_coproc_run(s, s->clock);
     snes_reg_write(s, off, v);
 }
 

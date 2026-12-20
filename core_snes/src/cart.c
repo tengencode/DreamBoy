@@ -98,10 +98,13 @@ bool snes_cart_parse(const uint8_t *rom, size_t size, snes_cart_info_t *out) {
     else if (chip >> 4 == 1) out->chip = SNES_CHIP_SUPERFX;
     else if (chip >> 4 == 3 && (map & 0x0F) == 3) out->chip = SNES_CHIP_SA1;
     else out->chip = SNES_CHIP_OTHER;
-    if (out->chip == SNES_CHIP_SUPERFX) /* Super FX boards: the expansion-RAM byte, 32 KiB without one (spec §5.6) */
-        out->ram_size = h[H_DEV] == 0x33 ? ram_bytes(h[H_EXP_RAM], 19) : 0x8000;
+    /* Super FX boards: the expansion-RAM byte, 32 KiB without one (spec §5.6), at most 128 KiB (banks $70-$71);
+     * SA-1 boards up to 256 KiB (fullsnes, "SNES Cart GSU-n Memory Map"; VitorVilela7's SA-1 doc). */
+    if (out->chip == SNES_CHIP_SUPERFX)
+        out->ram_size = h[H_DEV] == 0x33 ? ram_bytes(h[H_EXP_RAM], 17) : 0x8000;
     else
-        out->ram_size = ram_bytes(h[H_RAM], 17);
+        out->ram_size = ram_bytes(h[H_RAM], out->chip == SNES_CHIP_SA1 ? 18 : 17);
+    out->gsu2 = out->chip == SNES_CHIP_SUPERFX && chip == 0x15; /* $13, $14 and $1A are the first generation */
     memcpy(out->title, h, 21);
     for (int k = 21; k > 0 && (out->title[k] == 0 || out->title[k] == ' '); k--) out->title[k] = 0;
     if (out->title[0] == ' ') out->title[0] = 0;
@@ -207,5 +210,6 @@ snes_err_t snes_cart_load(snes_t *s, const uint8_t *rom, size_t size) {
     s->sram_mask = info.ram_size ? info.ram_size - 1 : 0;
     s->crc32 = crc;
     s->cart = info;
+    s->coproc = info.chip == SNES_CHIP_SUPERFX ? SNES_COPROC_GSU : info.chip == SNES_CHIP_SA1 ? SNES_COPROC_SA1 : 0;
     return SNES_OK;
 }

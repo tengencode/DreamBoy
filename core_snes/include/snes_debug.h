@@ -17,8 +17,9 @@ typedef struct {
     snes_map_t map;
     snes_chip_t chip;
     bool fastrom, battery, pair_ok; /* pair_ok: checksum ^ complement == 0xFFFF */
+    bool gsu2;                      /* a Super FX of the second generation (chip byte $15) */
     uint32_t header_at;             /* in the file without its copier header */
-    uint32_t ram_size;              /* bytes, 0..128 KiB (Super FX boards up to 512 KiB) */
+    uint32_t ram_size;              /* bytes, 0..128 KiB (SA-1 boards up to 256 KiB) */
     uint8_t country;
     char title[22];
 } snes_cart_info_t;
@@ -43,6 +44,8 @@ unsigned snes_debug_bg_map(const snes_t *s, int bg);                  /* BGnSC's
 const uint8_t *snes_debug_aram(const snes_t *s);                      /* the sound RAM, 64 KiB */
 const spc700_regs_t *snes_debug_smp(const snes_t *s);                 /* the sound processor's registers */
 const uint8_t *snes_debug_dsp_regs(const snes_t *s);                  /* the S-DSP's 128 registers */
+void snes_debug_chip_sync(snes_t *s);                                 /* catch the cartridge's chip up to the CPU's clock */
+uint64_t snes_debug_chip_entries(const snes_t *s);                    /* times the chip code was entered (debug build) */
 
 #ifdef __cplusplus
 }

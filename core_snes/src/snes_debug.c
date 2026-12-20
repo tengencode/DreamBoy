@@ -68,3 +68,11 @@ const spc700_regs_t *snes_debug_smp(const snes_t *s) {
 unsigned snes_debug_bg_map(const snes_t *s, int bg) {
     return (unsigned)(s->ppu.bgsc[bg & 3] & 0xFC) << 8;
 }
+
+void snes_debug_chip_sync(snes_t *s) {
+    if (s->coproc) snes_coproc_run(s, s->clock);
+}
+
+uint64_t snes_debug_chip_entries(const snes_t *s) {
+    return s->chip_entries;
+}

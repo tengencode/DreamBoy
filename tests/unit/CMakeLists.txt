@@ -11,6 +11,8 @@ add_test(NAME unit_tests COMMAND unit_tests)
 target_compile_definitions(unit_tests PRIVATE GBA_TEST_BIOS="${PROJECT_SOURCE_DIR}/tests/bios/gba_bios.bin")
 # SingleStepTests for the SNES's processors, from tools/fetch_test_roms.py (gitignored; those tests skip without them).
 target_compile_definitions(unit_tests PRIVATE SNES_SST_DIR="${PROJECT_SOURCE_DIR}/tests/roms/snes/sst")
+# Our own test ROMs (committed), for the tests that run them whole.
+target_compile_definitions(unit_tests PRIVATE OWN_ROMS_DIR="${PROJECT_SOURCE_DIR}/tests/own_roms")
 
 # The PC tools' button scripts (the key bits the machine layer is given).
 target_sources(unit_tests PRIVATE ${PROJECT_SOURCE_DIR}/tools/common/key_script.c)

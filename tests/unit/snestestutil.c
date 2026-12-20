@@ -3,6 +3,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The checksum pair of the header at h: the pair's bytes add up to $1FE before and after. */
+static void fix_sum(uint8_t *rom, size_t size, uint8_t *h) {
+    h[0x1C] = h[0x1D] = 0xFF;
+    h[0x1E] = h[0x1F] = 0x00;
+    unsigned sum = 0;
+    for (size_t i = 0; i < size; i++) sum += rom[i];
+    h[0x1E] = (uint8_t)sum, h[0x1F] = (uint8_t)(sum >> 8);
+    h[0x1C] = (uint8_t)~sum, h[0x1D] = (uint8_t)(~sum >> 8);
+}
+
 uint8_t *snestu_rom(snes_map_t map, size_t kib, uint8_t chip, uint8_t ram_byte, size_t *size) {
     static const uint32_t places[] = {[SNES_MAP_LOROM] = 0x7FC0, [SNES_MAP_HIROM] = 0xFFC0,
                                       [SNES_MAP_EXLOROM] = 0x407FC0, [SNES_MAP_EXHIROM] = 0x40FFC0};
@@ -24,11 +34,21 @@ uint8_t *snestu_rom(snes_map_t map, size_t kib, uint8_t chip, uint8_t ram_byte, 
     h[0x19] = 0x01;
     h[0x3C] = 0x10, h[0x3D] = 0x80;          /* reset vector $8010 */
     rom[(at & ~0x7FFFu) + 0x10] = 0xDB;      /* STP */
-    h[0x1C] = h[0x1D] = 0xFF;                /* the pair's bytes add up to $1FE before and after */
-    unsigned sum = 0;
-    for (size_t i = 0; i < *size; i++) sum += rom[i];
-    h[0x1E] = (uint8_t)sum, h[0x1F] = (uint8_t)(sum >> 8);
-    h[0x1C] = (uint8_t)~sum, h[0x1D] = (uint8_t)(~sum >> 8);
+    fix_sum(rom, *size, h);
+    return rom;
+}
+
+uint8_t *snestu_fx_rom(size_t kib, uint8_t chip, int exp_ram, size_t *size) {
+    uint8_t *rom = snestu_rom(SNES_MAP_LOROM, kib, chip, 0x00, size);
+    if (exp_ram >= 0) rom[0x7FDA] = 0x33, rom[0x7FBD] = (uint8_t)exp_ram; /* the extended header's RAM byte */
+    fix_sum(rom, *size, rom + 0x7FC0);
+    return rom;
+}
+
+uint8_t *snestu_sa1_rom(size_t kib, uint8_t chip, uint8_t ram_byte, size_t *size) {
+    uint8_t *rom = snestu_rom(SNES_MAP_LOROM, kib, chip, ram_byte, size);
+    rom[0x7FD5] = 0x23; /* the SA-1's map byte */
+    fix_sum(rom, *size, rom + 0x7FC0);
     return rom;
 }
 

@@ -287,4 +287,45 @@ TEST(snes_ram_size) {
     CHECK(snes_cart_parse(rom, size, &info));
     CHECK_EQ(info.ram_size, 0x8000);
     free(rom);
+    /* 21b: Super FX RAM at most 128 KiB (banks $70-$71), SA-1 BW-RAM at most 256 KiB. */
+    static const int fx_bytes[] = {7, 8};
+    for (int i = 0; i < 2; i++) {
+        rom = snestu_fx_rom(1024, 0x15, fx_bytes[i], &size);
+        CHECK(snes_cart_parse(rom, size, &info));
+        CHECK_EQ(info.chip, SNES_CHIP_SUPERFX);
+        CHECK_EQ(info.ram_size, 0x20000);
+        free(rom);
+    }
+    rom = snestu_fx_rom(1024, 0x15, -1, &size);
+    CHECK(snes_cart_parse(rom, size, &info));
+    CHECK_EQ(info.ram_size, 0x8000);
+    free(rom);
+    static const uint8_t sa1_bytes[] = {8, 9};
+    for (int i = 0; i < 2; i++) {
+        rom = snestu_sa1_rom(1024, 0x35, sa1_bytes[i], &size);
+        CHECK(snes_cart_parse(rom, size, &info));
+        CHECK_EQ(info.chip, SNES_CHIP_SA1);
+        CHECK_EQ(info.ram_size, 0x40000);
+        free(rom);
+    }
+}
+
+/* The Super FX's generation by chip byte (21b plan, Task 1): $13 / $14 / $1A the first (VCR $01), $15 the second. */
+TEST(snes_gsu_generation) {
+    static const uint8_t chips[] = {0x13, 0x14, 0x1A, 0x15};
+    for (int i = 0; i < 4; i++) {
+        size_t size;
+        uint8_t *rom = snestu_fx_rom(1024, chips[i], 5, &size);
+        snes_cart_info_t info;
+        CHECK(snes_cart_parse(rom, size, &info));
+        CHECK_EQ(info.chip, SNES_CHIP_SUPERFX);
+        CHECK_EQ(info.gsu2, chips[i] == 0x15);
+        free(rom);
+    }
+    size_t size;
+    uint8_t *rom = snestu_sa1_rom(1024, 0x35, 5, &size);
+    snes_cart_info_t info;
+    CHECK(snes_cart_parse(rom, size, &info));
+    CHECK(!info.gsu2);
+    free(rom);
 }

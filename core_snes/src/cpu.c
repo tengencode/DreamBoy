@@ -14,7 +14,9 @@ static inline void cpu_poll(snes_t *s) {
     snes_io_t *io = &s->io;
     if (s->clock >= io->next_event) snes_sync(s);
     if (io->nmi_pending && cpu_sees(s, io->nmi_at)) s->cpu.nmi_edge = true, io->nmi_pending = false;
-    s->cpu.irq_line = io->timeup && (io->nmitimen & 0x30) && cpu_sees(s, io->irq_at);
+    uint64_t chip_at;
+    s->cpu.irq_line = (io->timeup && (io->nmitimen & 0x30) && cpu_sees(s, io->irq_at)) ||
+                      (s->coproc && snes_coproc_irq(s, &chip_at) && cpu_sees(s, chip_at));
 }
 
 #define W65_FN(name) cpu65_##name
@@ -46,8 +48,10 @@ void snes_cpu_run(snes_t *s) {
         snes_dma_run(s, s->io.next_event); /* the CPU waits while DMA runs; line events come in between */
     } else if (!snes_cpu_step(s) && (s->cpu.stp || !(s->cpu.nmi_edge || s->cpu.irq_line)) &&
                s->clock < s->io.next_event) {
-        s->clock = s->io.next_event; /* stopped, or waiting for a line: nothing changes before the next event */
+        /* stopped, or waiting for a line: nothing changes before the next event, or the chip's IRQ */
+        s->clock = s->coproc ? snes_coproc_wait(s, s->io.next_event) : s->io.next_event;
         s->io.last_access = s->clock;
     }
+    if (s->coproc) snes_coproc_run(s, s->clock); /* the chip catches up after every step and DMA slice */
     if (s->clock >= s->io.next_event) snes_sync(s);
 }

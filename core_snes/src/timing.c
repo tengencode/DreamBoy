@@ -69,7 +69,8 @@ static void plan(snes_t *s) {
 
 static void new_line(snes_t *s) {
     snes_io_t *io = &s->io;
-    snes_apu_run(s); /* the sound processor catches up at each line's end */
+    snes_apu_run(s); /* the sound processor catches up at each line's end, and the cartridge's chip */
+    if (s->coproc) snes_coproc_run(s, s->clock);
     io->line_start += io->line_len;
     if (++io->v >= lines_in_frame(s)) {
         /* No VBlank line this frame (overscan switched on before line 225, off again after it): the frame ends here. */

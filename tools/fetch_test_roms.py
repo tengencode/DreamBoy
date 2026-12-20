@@ -26,6 +26,9 @@
   test-ROM collection (blargg's, Sour's, Jonas Quinn's and others' ROMs and a few READMEs), each fetched at a pinned
   commit and pinned as a set (the SHA-256 of the sorted "<path> <sha256>" lines). Files whose names carry franchise
   words are never fetched.
+- SNES chip test ROMs (milestone 21b), in tests/roms/snes/: PeterLemon's Super FX (GSU) programs under
+  peterlemon/CHIP/GSU/ (each with its reference .png), at the commit above and pinned as a set; VitorVilela7's SNES
+  Speed Test v5.1 (an SA-1 cartridge) in sa1/, its release file pinned by size and SHA-256.
 Files that are already present with the right size are not downloaded again.
 """
 import hashlib
@@ -686,9 +689,40 @@ def fetch_snes():
                    HIGAN_SHA256, out_dir / "higan")
 
 
+# Milestone 21b: the Super FX and SA-1 test material (OK'd by the user 2026-12-19).
+PETERLEMON_GSU = (
+    [f"GSUTest/{x}/GSU{x}" for x in "ADC ADD AND ASR BIC CACHEINJECT CMP DEC DIV2 FMULT HIB IBT INC IWT LMULT LOB LSR "
+                                      "MERGE MOVE MOVES MULT NOT OR ROL ROR SBC SEX SUB SWAP UMULT XOR".split()]
+    + [f"{d}/{k}/{h}/GSU{d}{h}{k}" for d in ("2BPP", "4BPP", "8BPP") for k in ("FillPoly", "PlotLine", "PlotPixel")
+       for h in ("256x128", "256x160", "256x192")])
+PETERLEMON_GSU_SHA256 = "96c297daba8ae0a0e29597f35332a3f1d80ccc9c626a90626476d5debfa04354"  # 116 files, 2,056,645 bytes
+SA1_SPEED_TEST = ("https://github.com/VitorVilela7/SnesSpeedTest/releases/download/v5.1/speed_test_v51.sfc", 65536,
+                  "21c24e4b0ec2cb32eeba25c5311aa39bd3228fc1327d2719c0b88671884c2541")  # github.com/VitorVilela7/SnesSpeedTest, repository at 475a1b87a35bfcbe1b96ddf5042c73bbd5ed297e
+
+
+def fetch_snes_chips():
+    out_dir = ROOT / "snes"
+    fetch_snes_set("PeterLemon's GSU programs",
+                   f"https://raw.githubusercontent.com/PeterLemon/SNES/{PETERLEMON_COMMIT}/CHIP/GSU/",
+                   [p + e for p in PETERLEMON_GSU for e in (".sfc", ".png")], PETERLEMON_GSU_SHA256,
+                   out_dir / "peterlemon" / "CHIP" / "GSU")
+    url, size, sha256 = SA1_SPEED_TEST
+    out = out_dir / "sa1" / url.rsplit("/", 1)[-1]
+    if out.exists() and out.stat().st_size == size:
+        return
+    data = fetch(url)
+    if len(data) != size:
+        sys.exit(f"{out.name}: expected {size} bytes, got {len(data)}")
+    check_pin(out.name, hashlib.sha256(data).hexdigest(), sha256)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(data)
+    print(f"snes/sa1/{out.name}: {len(data)} bytes")
+
+
 def main():
     fetch_snes_sst()
     fetch_snes()
+    fetch_snes_chips()
     fetch_sms()
     fetch_gb_acid()
     fetch_gb_blargg()

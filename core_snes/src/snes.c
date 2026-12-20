@@ -49,6 +49,7 @@ void snes_reset(snes_t *s) {
     snes_ppu_reset(s);
     snes_apu_reset(s);
     snes_timing_reset(s);
+    if (s->coproc) snes_coproc_reset(s);
     snes_bus_map(s);
     snes_cpu_reset(s);
 }
@@ -59,6 +60,7 @@ void snes_run_frame(snes_t *s) {
     while (!s->io.frame_ready) snes_cpu_run(s); /* each turn runs an instruction or skips to an event */
     snes_cheats_run(s);
     snes_apu_run(s);
+    if (s->coproc) snes_coproc_run(s, s->clock);
     snes_rewind_after_frame(s);
 }
 

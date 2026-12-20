@@ -234,29 +234,29 @@ an extended header; **SA-1** `1 KiB << $FFD8` clamped at **256 KiB**. The GSU ge
 and $1A are the first generation (`VCR` = $01, no `MS0`), $15 the second (`VCR` = $04, `MS0` works). Both chips stay
 `SNES_ERR_UNSUPPORTED_CART` until Tasks 2 and 7.
 
-- [ ] **Step 0:** `git status` (on `milestone-21`, clean). Check the power: `powershell -c "(Get-CimInstance
+- [x] **Step 0:** `git status` (on `milestone-21`, clean). Check the power: `powershell -c "(Get-CimInstance
   Win32_Battery).BatteryStatus"` (2 = mains). On mains, with the phone emulator off: `bash tools/dev.sh bench --runs 3`
   and write every scene's fps in PROGRESS.md as **21b's baseline**. Compare the GBA, Game Boy, NES and Sega scenes
   with 21a Task 1's baseline (PROGRESS.md): this closes 21a's open check (its exit ran on battery). On battery: run
   it anyway, mark the numbers "battery", and leave the comparison open for Task 13.
-- [ ] **Step 1: The downloads** (OK'd by the user 2026-12-19): `fetch_snes_chips()` fetches the
+- [x] **Step 1: The downloads** (OK'd by the user 2026-12-19): `fetch_snes_chips()` fetches the
   PeterLemon GSU set and the speed test as the table says, twice, compares, pins. Run it. Without the OK, skip this
   step and note it; Tasks 3, 5 and 12 then skip their ROM steps with a note.
-- [ ] **Step 2: Failing tests:** in `test_snes_cart.c`, `snes_ram_size` gains Super FX `$FFBD` = 7 → 128 KiB and 8 →
+- [x] **Step 2: Failing tests:** in `test_snes_cart.c`, `snes_ram_size` gains Super FX `$FFBD` = 7 → 128 KiB and 8 →
   128 KiB (clamped), SA-1 RAM byte 8 → 256 KiB and 9 → 256 KiB; `snes_gsu_generation` (chip $13 / $14 / $1A → first,
   $15 → second, through a new `snes_cart_info_t.gsu2` bool). In `test_snes_fx_plain.c`:
   `snes_fx_plain_states_unchanged` (`own_snes_demo`, `snes_hirom` and `snes_dsp1` from `tests/own_roms/`, each run
   100 frames: `snes_state_size` and the CRC-32 of `snes_state_save`'s bytes equal the values this step records from
   the 21a code before any change — run the test once on the untouched code, write the numbers in, then make the
   change), `snes_fx_plain_never_enters` (the same three ROMs, 300 frames: `snes_debug_chip_entries` = 0).
-- [ ] **Step 3:** `bash tools/dev.sh unit snes_` → the new size and generation tests fail; the two plain tests pass on
+- [x] **Step 3:** `bash tools/dev.sh unit snes_` → the new size and generation tests fail; the two plain tests pass on
   the untouched code (they guard what follows).
-- [ ] **Step 4: Implement** the sizes, `gsu2`, `s->coproc`, `coproc.c` with empty bodies, the hooks of "The hooks into
+- [x] **Step 4: Implement** the sizes, `gsu2`, `s->coproc`, `coproc.c` with empty bodies, the hooks of "The hooks into
   21a's code" wired to them, the page kinds. Pages, states and the CPU loop behave exactly as before for every
   cartridge.
-- [ ] **Step 5:** `bash tools/dev.sh unit` → all pass, no `runtime error`; `bash tools/dev.sh test` → 588 + 10 slow
+- [x] **Step 5:** `bash tools/dev.sh unit` → all pass, no `runtime error`; `bash tools/dev.sh test` → 588 + 10 slow
   unchanged; `bash tools/dev.sh bench --runs 3 --check` → ok and the SNES scenes within 97 % of Step 0's numbers.
-- [ ] **Step 6:** Commit `snes: the chips' header rules and empty hooks; the 21b baseline`.
+- [x] **Step 6:** Commit `snes: the chips' header rules and empty hooks; the 21b baseline`.
 
 ### Task 2: The GSU — memory map, registers, start and STOP, bus ownership, the catch-up
 

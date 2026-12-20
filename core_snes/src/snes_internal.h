@@ -10,8 +10,14 @@
 /* One 8 KiB page of the CPU's 24-bit address space (bus.c): memory (p non-NULL: byte = p[addr & mask]), the
  * system area's registers, or nothing (open bus). */
 /* SRAM: the cartridge's (the save); DSP1: the DSP-1's data and status registers; CHEAT: a page holding a cheat's
- * read patch (the page itself is in cheat_page) */
-enum { SNES_PG_OPEN, SNES_PG_IO, SNES_PG_DSP1, SNES_PG_CHEAT, SNES_PG_ROM, SNES_PG_RAM, SNES_PG_SRAM };
+ * read patch (the page itself is in cheat_page); GSU: a Super FX ROM or RAM page the GSU owns now (the CPU reads the
+ * fixed vector bytes or open bus); SA1: BW-RAM seen from the CPU (the SA-1 catches up first). Everything from RAM on
+ * is plain memory; the numbers are internal (pages are built again after every load, never stored). */
+enum { SNES_PG_OPEN, SNES_PG_IO, SNES_PG_DSP1, SNES_PG_CHEAT, SNES_PG_GSU, SNES_PG_SA1, SNES_PG_ROM, SNES_PG_RAM,
+       SNES_PG_SRAM };
+
+/* s->coproc: the cartridge's processor that runs beside the CPU (0: none, or the DSP-1, which runs on access). */
+enum { SNES_COPROC_GSU = 1, SNES_COPROC_SA1 = 2 };
 typedef struct {
     uint8_t *p;
     uint16_t mask;
@@ -184,6 +190,8 @@ struct snes {
     uint32_t sram_mask;
     uint32_t crc32;
     snes_cart_info_t cart;
+    uint8_t coproc;     /* SNES_COPROC_GSU / _SA1, or 0: every chip hook is `if (s->coproc)` */
+    uint64_t chip_entries; /* times the chip code was entered (counted in the debug build; never in a state) */
     snes_tv_t tv;
     uint8_t wram[0x20000];
 
@@ -304,6 +312,13 @@ void snes_cheats_run(snes_t *s);  /* the WRAM writes, as a frame ends */
 
 /* state.c */
 void snes_rewind_after_frame(snes_t *s);
+
+/* coproc.c: the Super FX or SA-1, called only when s->coproc is set */
+void snes_coproc_reset(snes_t *s);
+void snes_coproc_run(snes_t *s, uint64_t until);      /* the chip up to `until` master clocks */
+uint64_t snes_coproc_wait(snes_t *s, uint64_t until); /* the same, stopping at the clock it raises an IRQ for the
+                                                         CPU; returns the clock reached */
+bool snes_coproc_irq(const snes_t *s, uint64_t *at);  /* the chip's IRQ line to the CPU and when it rose */
 
 /* cpu.c: the main CPU, the 65816 template's instance */
 int snes_cpu_step(snes_t *s); /* the template's step: 0 while stopped or waiting */
