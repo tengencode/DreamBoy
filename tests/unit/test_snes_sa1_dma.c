@@ -294,3 +294,48 @@ TEST(snes_sa1_dma_vs_cpu) {
     CHECK((uint8_t)(l1 - f1) >= 20);  /* about one INC every four bytes */
     CHECK((uint8_t)(l1 - f1) <= 128);
 }
+
+TEST(snes_sa1_cpu_dma_iram) {
+    /* The CPU's own DMA reaches I-RAM at $3000-$37FF (it reads conversion type 2's tiles from there, fullsnes):
+     * memory on the A bus, though it sits among the registers. Writing needs SIWP's bit. */
+    snes_t *s = snestu_sa1_machine(1024, 0x35, 5);
+    fill(s->sa1.iram, 0x800, 21);
+    W(0x2181, 0x00), W(0x2182, 0x10), W(0x2183, 0x00);
+    W(0x4300, 0x00), W(0x4301, 0x80);                     /* A -> $2180 */
+    W(0x4302, 0xF0), W(0x4303, 0x35), W(0x4304, 0x80);    /* from $80:35F0 */
+    W(0x4305, 0x40), W(0x4306, 0x00);
+    W(0x420B, 0x01);
+    for (int i = 0; i < 1000 && s->dma.active; i++) snes_debug_step(s);
+    CHECK(memcmp(s->wram + 0x1000, s->sa1.iram + 0x5F0, 0x40) == 0);
+    /* B -> A into I-RAM: only the block SIWP allows. */
+    memset(s->sa1.iram, 0x11, 0x800);
+    W(0x2229, 0x04);                                      /* block 2: $3200-$32FF */
+    W(0x2181, 0x00), W(0x2182, 0x10), W(0x2183, 0x00);
+    W(0x4300, 0x80);
+    W(0x4302, 0xF8), W(0x4303, 0x31), W(0x4304, 0x00);    /* to $00:31F8 on */
+    W(0x4305, 0x10), W(0x4306, 0x00);
+    W(0x420B, 0x01);
+    for (int i = 0; i < 1000 && s->dma.active; i++) snes_debug_step(s);
+    CHECK_EQ(s->sa1.iram[0x1FF], 0x11);
+    CHECK(memcmp(s->sa1.iram + 0x200, s->wram + 0x1008, 8) == 0);
+    /* The registers beside it are still not memory for DMA: the open bus. */
+    W(0x2181, 0x00), W(0x2182, 0x20), W(0x2183, 0x00);
+    W(0x4300, 0x08), W(0x4302, 0x00), W(0x4303, 0x23), W(0x4304, 0x00); /* $00:2300 (SFR), fixed */
+    W(0x4305, 0x04), W(0x4306, 0x00);
+    snes_sa1_bus_write(s, 0x002209, 0x0F);
+    W(0x420B, 0x01);
+    for (int i = 0; i < 1000 && s->dma.active; i++) snes_debug_step(s);
+    CHECK(s->wram[0x2000] != 0x0F);
+    snes_destroy(s);
+    /* A plain cartridge's DMA from $3000 reads the open bus, as before. */
+    s = snestu_machine(SNES_MAP_LOROM, 64, 0x00, 0x00);
+    s->wram[0x1000] = 0x77;
+    W(0x2181, 0x00), W(0x2182, 0x10), W(0x2183, 0x00);
+    W(0x4300, 0x00), W(0x4301, 0x80), W(0x4302, 0x00), W(0x4303, 0x30), W(0x4304, 0x00);
+    W(0x4305, 0x01), W(0x4306, 0x00);
+    uint8_t bus = s->mdr;
+    W(0x420B, 0x01);
+    for (int i = 0; i < 1000 && s->dma.active; i++) snes_debug_step(s);
+    CHECK(s->wram[0x1000] != 0x77 || bus == 0x77);
+    snes_destroy(s);
+}

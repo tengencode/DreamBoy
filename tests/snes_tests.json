@@ -159,5 +159,7 @@
   {"name": "peterlemon_gsu_8bpp_plotline_256x192", "rom": "peterlemon/CHIP/GSU/8BPP/PlotLine/256x192/GSU8BPP256x192PlotLine.sfc", "mode": "hash", "hash": "558b8bfba9f2fd1b", "frames": 300},
   {"name": "peterlemon_gsu_8bpp_plotpixel_256x128", "rom": "peterlemon/CHIP/GSU/8BPP/PlotPixel/256x128/GSU8BPP256x128PlotPixel.sfc", "mode": "hash", "hash": "57e1f8fc29ad63b7", "frames": 300},
   {"name": "peterlemon_gsu_8bpp_plotpixel_256x160", "rom": "peterlemon/CHIP/GSU/8BPP/PlotPixel/256x160/GSU8BPP256x160PlotPixel.sfc", "mode": "hash", "hash": "6fc8d93a4c3163b7", "frames": 300},
-  {"name": "peterlemon_gsu_8bpp_plotpixel_256x192", "rom": "peterlemon/CHIP/GSU/8BPP/PlotPixel/256x192/GSU8BPP256x192PlotPixel.sfc", "mode": "hash", "hash": "c625a58bc2293bb7", "frames": 300}
+  {"name": "peterlemon_gsu_8bpp_plotpixel_256x192", "rom": "peterlemon/CHIP/GSU/8BPP/PlotPixel/256x192/GSU8BPP256x192PlotPixel.sfc", "mode": "hash", "hash": "c625a58bc2293bb7", "frames": 300},
+  {"name": "sa1_speed_test", "rom": "sa1/speed_test_v51.sfc", "mode": "hash", "hash": "4b082fe9cef05a37", "frames": 600},
+  {"name": "sa1_speed_test_pages", "rom": "sa1/speed_test_v51.sfc", "mode": "hash", "hash": "13f834b0bd4fa7c3", "frames": 1100, "keys": "620:RIGHT,630:-,780:RIGHT,790:-,940:RIGHT,950:-"}
 ]}

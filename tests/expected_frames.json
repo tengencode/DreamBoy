@@ -183,6 +183,13 @@
       "audio": "396b506ff44c5e45"
     },
     {
+      "name": "own_snes_sa1",
+      "rom": "../own_roms/snes_sa1.sfc",
+      "frames": 215,
+      "hash": "187c6b98f0cdbbcd",
+      "audio": "ac295af6f967d0b5"
+    },
+    {
       "name": "own_snes_superfx",
       "rom": "../own_roms/snes_superfx.sfc",
       "frames": 215,

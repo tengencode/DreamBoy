@@ -1,4 +1,4 @@
-# own_sms_demo_save, own_snes_demo_save and own_snes_superfx_save (CTest): our demo runs twice on one save file. The first run starts with
+# own_sms_demo_save, own_snes_demo_save, own_snes_superfx_save and own_snes_sa1_save (CTest): our demo runs twice on one save file. The first run starts with
 # none and leaves the cartridge RAM's seconds counter in it; the second starts from it, so its picture (the counter's
 # blocks) differs from the first's. Run with -DTR=<testrunner> -DROM=<the demo> -DSAVE=<file> -DFIRST=<hash>
 # -DSECOND=<hash>.

@@ -25,6 +25,15 @@
   from the code cache; the CPU copies it to VRAM and shows it for a second, then the next of four: 4 colours at 128
   lines (mode 0), 16 at 160 (mode 1), 256 at 192 (mode 3), 16 in OBJ mode (mode 1). With A held the GSU draws the
   card over and over and never stops (the bench's busy scene: not a game).
+- snes_sa1.sfc (2 MiB LoROM, map $23, chip $35: an SA-1 with 32 KiB of battery BW-RAM; 21b Task 12): the CPU starts
+  the SA-1 and shows seven checks as sprites in a row, green or red: (1) a message and an IRQ each way, (2) a ROM bank
+  switch seen by both processors, (3) a DMA from ROM to I-RAM and its checksum, (4) the maths unit (a multiply, a
+  divide, a sum of 16 products), (5) the bit reader over a known pattern, (6) the timer's IRQs counted over 60 frames,
+  (7) BW-RAM's write protection refusing a write. Under them the boot counter in the battery BW-RAM as eight sprites
+  (green 1, red 0). Then a moving picture: the SA-1 draws 64 x 64 pixels into BW-RAM through the bitmap view and makes
+  one tile from pixels it writes (character conversion type 2); the CPU's DMA reads the picture as tiles (type 1) and
+  asks for the next one. With A held the SA-1 draws and converts without waiting, every clock of every frame, and the
+  picture stays (the bench's busy scene: not a game).
 
 Each ROM's header at $FFC0 (in bank 0) has its map and chip bytes, sizes, country 01 and the checksum pair. Written as
 65816 and SPC700 machine code with labels (no assembler). Re-run after editing and commit the regenerated files.
@@ -1071,11 +1080,405 @@ def snes_superfx():
     return bytes(rom)
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# The SA-1 test ROM (21b Task 12). Both processors' code is in bank 0: the CPU's from "reset", the SA-1's from
+# "sa1_reset" (CRV) and "sa1_irq" (CIV). Register names are fullsnes's ("SNES Cart SA-1 I/O Map").
+
+CLI, TAY, TYA, JMP, CMP_L, STA_LX, ADC_AX, ADC_D, EOR_D, EOR_I, CMP_D, STX_D = 0x58, 0xA8, 0x98, 0x4C, 0xCF, 0x9F, 0x7D, \
+    0x65, 0x45, 0x49, 0xC5, 0x86
+SA1_OK, SA1_BAD = 0x30, 0x32                      # a check sprite's attribute: palette 0 (green), palette 1 (red)
+SA1_PICTURE = 0x1000                              # the bitmap's place in BW-RAM (64 x 64 pixels of 4 bits)
+
+
+def dma_from(c, bbad, addr, bank, count, mode=0x01):
+    """A DMA on channel 0 from a fixed A-bus address to $21xx (16-bit X assumed)."""
+    set_reg(c, 0x4300, mode)
+    set_reg(c, 0x4301, bbad)
+    c.op(LDX_I, addr & 0xFF, addr >> 8, STX_A, 0x02, 0x43)
+    set_reg(c, 0x4304, bank)
+    c.op(LDX_I, count & 0xFF, count >> 8, STX_A, 0x05, 0x43)
+    set_reg(c, 0x420B, 0x01)
+
+
+def expect(c, addr, value, fail):
+    """LDA addr; CMP #value; to `fail` unless equal (8-bit A)."""
+    c.op(LDA_A, addr & 0xFF, addr >> 8, CMP_I, value)
+    far(c, BEQ, fail)
+
+
+def sa1_program(c, dma_bytes, bit_bytes):
+    """The SA-1's side: its checks at start, its interrupt handler, the picture and the type-2 tile."""
+    # The interrupt handler: the timer counts in $52-$53; a message from the CPU goes to $50.
+    c.label("sa1_irq")
+    c.op(PHA, LDA_A, 0x01, 0x23, AND_I, 0x40)     # CFR
+    c.rel8(BEQ, "sa1_irq_cpu")
+    c.op(INC_D, 0x52)
+    c.rel8(BNE, "sa1_irq_ack")
+    c.op(INC_D, 0x53)
+    c.label("sa1_irq_ack")
+    set_reg(c, 0x220B, 0x40)                      # CIC: the timer
+    c.label("sa1_irq_cpu")
+    c.op(LDA_A, 0x01, 0x23)
+    c.rel8(BPL, "sa1_irq_end")
+    c.op(AND_I, 0x0F, STA_D, 0x50)
+    set_reg(c, 0x220B, 0x80)                      # CIC: the CPU's IRQ
+    c.label("sa1_irq_end")
+    c.op(PLA, RTI)
+
+    c.label("sa1_reset")
+    c.op(CLC, XCE, REP, 0x10, SEP, 0x20)
+    set_reg(c, 0x222A, 0xFF)                      # CIWP: I-RAM is the SA-1's to write (its stack is there)
+    c.op(LDX_I, 0xFF, 0x07, TXS)
+    set_reg(c, 0x2227, 0x80)                      # CBWE
+    stz(c, 0x223F)                                # BBF: 4 bits a pixel
+    for dp in (0x50, 0x52, 0x53, 0x56):
+        c.op(STZ_D, dp)
+    for dp in (0x43, 0x44, 0x45):
+        c.op(LDA_I, SA1_BAD, STA_D, dp)
+    c.op(LDA_L, 0x00, 0x7F, 0xC0, STA_D, 0x48)    # (2) the marker of the block the CPU put at $C0
+    # (3) a DMA from ROM to I-RAM $0100, 64 bytes, and their sum
+    set_reg(c, 0x2230, 0x80)
+    c.abs16(LDX_I, "dma_bytes")
+    c.op(STX_A, 0x32, 0x22)
+    stz(c, 0x2234)
+    c.op(LDX_I, 64, 0, STX_A, 0x38, 0x22)
+    c.op(LDX_I, 0x00, 0x01, STX_A, 0x35, 0x22)    # DDA: its second byte starts the transfer
+    c.op(LDA_A, 0x01, 0x23, AND_I, 0x20)          # CFR: the end flag
+    c.rel8(BEQ, "sa1_dma_done")
+    set_reg(c, 0x220B, 0x20)
+    c.op(LDX_I, 63, 0, LDA_I, 0)
+    c.label("sa1_sum")
+    c.op(CLC, ADC_AX, 0x00, 0x01, DEX)
+    c.rel8(BPL, "sa1_sum")
+    c.op(CMP_I, sum(dma_bytes) & 0xFF)
+    c.rel8(BNE, "sa1_dma_done")
+    c.op(LDA_I, SA1_OK, STA_D, 0x43)
+    c.label("sa1_dma_done")
+    # (4) the maths unit: $1234 x -2; -1000 / 7; the sum of i x (1000 + i) for i = 1-16
+    stz(c, 0x2250)
+    c.op(LDX_I, 0x34, 0x12, STX_A, 0x51, 0x22, LDX_I, 0xFE, 0xFF, STX_A, 0x53, 0x22)
+    for i, b in enumerate((0x1234 * -2 & 0xFFFFFFFF).to_bytes(4, "little")):
+        expect(c, 0x2306 + i, b, "sa1_math_done")
+    set_reg(c, 0x2250, 0x01)
+    c.op(LDX_I, -1000 & 0xFF, (-1000 >> 8) & 0xFF, STX_A, 0x51, 0x22, LDX_I, 7, 0, STX_A, 0x53, 0x22)
+    quotient, remainder = divmod(-1000, 7)        # Python's floor division: the remainder is never negative
+    for i, b in enumerate((quotient & 0xFFFF).to_bytes(2, "little") + remainder.to_bytes(2, "little")):
+        expect(c, 0x2306 + i, b, "sa1_math_done")
+    set_reg(c, 0x2250, 0x02)
+    c.op(LDX_I, 1, 0)
+    c.label("sa1_products")
+    c.op(TXA)
+    sta(c, 0x2251)
+    stz(c, 0x2252)
+    c.op(CLC, ADC_I, 1000 & 0xFF)
+    sta(c, 0x2253)
+    c.op(LDA_I, 1000 >> 8, ADC_I, 0)
+    sta(c, 0x2254)
+    c.op(INX, CPX_I, 17, 0)
+    c.rel8(BNE, "sa1_products")
+    for i, b in enumerate(sum(i * (1000 + i) for i in range(1, 17)).to_bytes(5, "little")):
+        expect(c, 0x2306 + i, b, "sa1_math_done")
+    c.op(LDA_A, 0x0B, 0x23)                       # OF: no overflow
+    c.rel8(BMI, "sa1_math_done")
+    c.op(LDA_I, SA1_OK, STA_D, 0x44)
+    c.label("sa1_math_done")
+    # (5) the bit reader: 5 bits at a time, auto-increment, three values
+    set_reg(c, 0x2258, 0x85)
+    c.abs16(LDX_I, "bit_bytes")
+    c.op(STX_A, 0x59, 0x22)
+    stz(c, 0x225B)
+    stream = int.from_bytes(bit_bytes, "little")
+    for k in range(3):
+        value = stream >> (5 * k) & 0xFFFF
+        expect(c, 0x230C, value & 0xFF, "sa1_bits_done")
+        expect(c, 0x230D, value >> 8, "sa1_bits_done")
+    c.op(LDA_I, SA1_OK, STA_D, 0x45)
+    c.label("sa1_bits_done")
+    # the timer: an IRQ at dot 10 of every line; the CPU's IRQ too
+    c.op(LDX_I, 10, 0, STX_A, 0x12, 0x22)
+    set_reg(c, 0x2210, 0x01)
+    set_reg(c, 0x220A, 0xC0)
+    sta(c, 0x2211)
+    c.op(LDA_I, 0xFF, STA_D, 0x49, CLI)           # the start-up is over
+    # Messages: 5 = answer 6 with an IRQ; 1 = draw the next picture and say when it is ready; 15 = draw for ever.
+    c.label("sa1_wait")
+    c.op(WAI, LDA_D, 0x50)
+    c.rel8(BEQ, "sa1_wait")
+    c.op(STZ_D, 0x50, CMP_I, 5)
+    c.rel8(BNE, "sa1_not5")
+    set_reg(c, 0x2209, 0x86)
+    c.rel8(BRA, "sa1_wait")
+    c.label("sa1_not5")
+    c.op(CMP_I, 15)
+    c.rel8(BEQ, "sa1_busy")
+    stz(c, 0x2209)                                # not ready
+    c.abs16(JSR, "sa1_draw")
+    c.abs16(JSR, "sa1_tile")
+    set_reg(c, 0x2230, 0xB0)                      # DCNT: character conversion type 1, for the CPU's DMA
+    set_reg(c, 0x2209, 0x01)                      # ready
+    c.op(INC_D, 0x56)
+    c.rel8(BRA, "sa1_wait")
+    c.label("sa1_busy")
+    c.abs16(JSR, "sa1_draw")
+    c.abs16(JSR, "sa1_tile")
+    c.op(INC_D, 0x56)
+    c.rel8(BRA, "sa1_busy")
+
+    # The picture through the bitmap view: pixel (x, y) = ((x + t) ^ y) / 4, t the picture's number.
+    c.label("sa1_draw")
+    c.op(LDX_I, 0, 0, STZ_D, 0x54)
+    c.label("sa1_row")
+    c.op(LDY_I, 64, 0)
+    c.label("sa1_pixel")
+    c.op(TXA, AND_I, 0x3F, CLC, ADC_D, 0x56, EOR_D, 0x54, LSR, LSR)
+    view = 0x600000 + SA1_PICTURE * 2             # the view's address of the bitmap's first pixel
+    c.op(STA_LX, view & 0xFF, view >> 8 & 0xFF, view >> 16, INX, DEY)
+    c.rel8(BNE, "sa1_pixel")
+    c.op(INC_D, 0x54, LDA_D, 0x54, CMP_I, 64)
+    c.rel8(BNE, "sa1_row")
+    c.op(RTS)
+
+    # One tile from 64 pixels written to BRF (type 2), into I-RAM $0600: pixel (x, y) = x + y + t.
+    c.label("sa1_tile")
+    set_reg(c, 0x2230, 0xA0)
+    set_reg(c, 0x2231, 0x01)                      # CDMA: 4 bits
+    c.op(LDX_I, 0x00, 0x06, STX_A, 0x35, 0x22)
+    c.op(STZ_D, 0x58)
+    c.label("sa1_tile_row")
+    c.op(LDX_I, 0, 0)
+    c.label("sa1_tile_pixel")
+    c.op(LDA_D, 0x58, LSR, TXA, ADC_D, 0x58, CLC, ADC_D, 0x56, AND_I, 0x0F, PHA, LDA_D, 0x58, LSR, PLA)
+    c.rel8(BCS, "sa1_tile_odd")                   # the rows go to BRF's two halves in turn
+    c.op(STA_AX, 0x40, 0x22)
+    c.rel8(BRA, "sa1_tile_next")
+    c.label("sa1_tile_odd")
+    c.op(STA_AX, 0x48, 0x22)
+    c.label("sa1_tile_next")
+    c.op(INX, CPX_I, 8, 0)
+    c.rel8(BNE, "sa1_tile_pixel")
+    c.op(INC_D, 0x58, LDA_D, 0x58, CMP_I, 8)
+    c.rel8(BNE, "sa1_tile_row")
+    c.op(RTS)
+
+
+def snes_sa1():
+    dma_bytes = bytes((i * 37 + 11) & 0xFF for i in range(64))
+    bit_bytes = bytes((0xB5, 0x2E, 0x97, 0x4C, 0xD3, 0x68))
+    c = Code(0x8000)
+    c.label("reset")
+    boot(c)
+    for dp in range(0x30, 0x37):                  # the seven checks' sprites: red until each has passed
+        c.op(LDA_I, SA1_BAD, STA_D, dp)
+    c.op(STZ_D, 0x50, STZ_D, 0x60, STZ_D, 0x62)
+    # (7) BW-RAM's write protection: with SBWE clear a write changes nothing, with it set it lands
+    stz(c, 0x2226)
+    c.op(LDA_L, 0x10, 0x00, 0x40, EOR_I, 0xFF, STA_D, 0x12, STA_L, 0x10, 0x00, 0x40, CMP_L, 0x10, 0x00, 0x40)
+    c.rel8(BEQ, "prot_done")
+    set_reg(c, 0x2226, 0x80)
+    c.op(LDA_D, 0x12, STA_L, 0x10, 0x00, 0x40, CMP_L, 0x10, 0x00, 0x40)
+    c.rel8(BNE, "prot_done")
+    c.op(LDA_I, SA1_OK, STA_D, 0x36)
+    c.label("prot_done")
+    set_reg(c, 0x2226, 0x80)
+    # the boot counter in the battery BW-RAM, and its eight sprites' colours
+    c.op(LDA_L, 0x00, 0x00, 0x40, INC, STA_L, 0x00, 0x00, 0x40, STA_D, 0x10)
+    for i in range(8):
+        c.op(LDA_D, 0x10, AND_I, 0x80 >> i, BEQ, 4, LDA_I, SA1_OK, BRA, 2, LDA_I, SA1_BAD, STA_D, 0x38 + i)
+    # the SA-1: its vectors, block 1 at $C0-$CF for check 2, then let go of its reset
+    c.abs16(LDX_I, "sa1_reset")
+    c.op(STX_A, 0x03, 0x22)
+    c.abs16(LDX_I, "sa1_irq")
+    c.op(STX_A, 0x07, 0x22)
+    set_reg(c, 0x2220, 0x01)
+    stz(c, 0x2200)
+    c.op(LDX_I, 0, 0)
+    c.label("init_wait")                          # until its start-up is over (I-RAM $49), or a long time
+    c.op(LDA_A, 0x49, 0x30, CMP_I, 0xFF)
+    c.rel8(BEQ, "init_done")
+    c.op(DEX)
+    c.rel8(BNE, "init_wait")
+    c.label("init_done")
+    # (2) the bank switch: both processors read block 1's marker at $C0:7F00; block 0's again afterwards
+    c.op(LDA_L, 0x00, 0x7F, 0xC0, CMP_I, 0xB1)
+    c.rel8(BNE, "bank_done")
+    expect(c, 0x3048, 0xB1, "bank_done")
+    stz(c, 0x2220)
+    c.op(LDA_L, 0x00, 0x7F, 0xC0, CMP_I, 0xB0)
+    c.rel8(BNE, "bank_done")
+    c.op(LDA_I, SA1_OK, STA_D, 0x31)
+    c.label("bank_done")
+    stz(c, 0x2220)
+    # (3)-(5) the SA-1's own verdicts
+    for k in (3, 4, 5):
+        c.op(LDA_A, 0x40 + k, 0x30, CMP_I, SA1_OK, BNE, 2, STA_D, 0x2F + k)
+    # (1) a message with an IRQ to the SA-1, its answer with an IRQ back
+    set_reg(c, 0x2201, 0x80)
+    c.op(CLI)
+    set_reg(c, 0x2200, 0x85)
+    c.op(LDX_I, 0, 0)
+    c.label("irq_wait")
+    c.op(LDA_D, 0x50)
+    c.rel8(BNE, "irq_got")
+    c.op(DEX)
+    c.rel8(BNE, "irq_wait")
+    c.label("irq_got")
+    c.op(SEI)
+    stz(c, 0x2201)
+    c.op(LDA_D, 0x50, CMP_I, 0x86, BNE, 4, LDA_I, SA1_OK, STA_D, 0x30)
+    # (6) the timer: what 60 frames of line IRQs should count, less 2 (262 lines a frame, 312 on a PAL console)
+    c.op(LDX_I, (60 * 262 - 2) & 0xFF, (60 * 262 - 2) >> 8)
+    c.op(LDA_A, 0x3F, 0x21, AND_I, 0x10, BEQ, 3, LDX_I, (60 * 312 - 2) & 0xFF, (60 * 312 - 2) >> 8)
+    c.op(STX_D, 0x26)
+    # the picture: mode 1, BG1's 64 picture tiles and the type-2 tile; the sprites' tile
+    stz(c, 0x2121)
+    dma(c, 0, 0x00, 0x22, "palette", 32)
+    for index, colour in ((129, bgr(4, 28, 6)), (145, bgr(30, 4, 4))):
+        set_reg(c, 0x2121, index)
+        set_reg(c, 0x2122, colour[0])
+        set_reg(c, 0x2122, colour[1])
+    set_reg(c, 0x2115, 0x80)
+    c.op(LDX_I, 0x00, 0x70, STX_A, 0x16, 0x21)
+    dma(c, 0, 0x01, 0x18, "map", 2048)
+    c.op(LDX_I, 0x00, 0x40, STX_A, 0x16, 0x21)    # the sprites' tile at word $4000: colour 1
+    c.op(LDY_I, 8, 0)
+    c.label("obj_tile")
+    set_reg(c, 0x2118, 0xFF)
+    stz(c, 0x2119)
+    c.op(DEY)
+    c.rel8(BNE, "obj_tile")
+    c.op(LDY_I, 8, 0)
+    c.label("obj_tile2")
+    stz(c, 0x2118)
+    stz(c, 0x2119)
+    c.op(DEY)
+    c.rel8(BNE, "obj_tile2")
+    set_reg(c, 0x2101, 0x02)
+    set_reg(c, 0x2105, 0x01)
+    set_reg(c, 0x2107, 0x70)
+    stz(c, 0x210B)
+    set_reg(c, 0x212C, 0x11)
+    stz(c, 0x2102)
+    stz(c, 0x2103)
+    c.op(LDY_I, 128, 0)                           # every sprite below the picture
+    c.label("oam_all")
+    stz(c, 0x2104)
+    set_reg(c, 0x2104, 240)
+    stz(c, 0x2104)
+    stz(c, 0x2104)
+    c.op(DEY)
+    c.rel8(BNE, "oam_all")
+    c.op(LDY_I, 32, 0)
+    c.label("oam_high")
+    stz(c, 0x2104)
+    c.op(DEY)
+    c.rel8(BNE, "oam_high")
+    set_reg(c, 0x4200, 0x01)                      # the joypad is read every frame
+    set_reg(c, 0x2100, 0x0F)
+    set_reg(c, 0x2200, 0x81)                      # the first picture, please
+
+    c.label("frame")
+    c.label("vblank")
+    c.op(LDA_A, 0x12, 0x42)
+    c.rel8(BPL, "vblank")
+    stz(c, 0x2102)                                # the 15 sprites: seven checks, eight bits of the counter
+    stz(c, 0x2103)
+    for i in range(15):
+        set_reg(c, 0x2104, 16 + 16 * (i if i < 7 else i - 7))
+        set_reg(c, 0x2104, 16 if i < 7 else 40)
+        stz(c, 0x2104)
+        c.op(LDA_D, 0x30 + i if i < 7 else 0x31 + i)
+        sta(c, 0x2104)
+    c.op(LDA_D, 0x60)                             # the busy scene: the picture stays
+    c.op(BEQ, 3)
+    c.rel16(BRL, "frame_end")
+    expect(c, 0x2300, 0x01, "no_picture")         # SFR: the SA-1's message "ready"
+    c.op(LDX_I, 0x00, 0x04, STX_A, 0x16, 0x21)    # tile 64: the type-2 tile, from I-RAM $0600
+    dma_from(c, 0x18, 0x3600, 0x00, 32)
+    set_reg(c, 0x2231, 0x0D)                      # CDMA: 4 bits, 8 characters a line
+    c.op(LDX_I, SA1_PICTURE & 0xFF, SA1_PICTURE >> 8, STX_A, 0x32, 0x22)
+    stz(c, 0x2234)
+    c.op(LDX_I, 0x00, 0x07, STX_A, 0x35, 0x22)    # DDA: the buffer in I-RAM; the SA-1 answers "ready" (SFR bit 5)
+    c.op(LDY_I, 0x00, 0x02)
+    c.label("conv_wait")
+    c.op(LDA_A, 0x00, 0x23, AND_I, 0x20)
+    c.rel8(BNE, "conv_go")
+    c.op(DEY)
+    c.rel8(BNE, "conv_wait")
+    c.rel8(BRA, "conv_end")
+    c.label("conv_go")
+    set_reg(c, 0x2202, 0x20)                      # SIC
+    c.op(LDX_I, 0, 0, STX_A, 0x16, 0x21)
+    dma_from(c, 0x18, SA1_PICTURE, 0x40, 2048)    # BW-RAM read as tiles
+    c.label("conv_end")
+    set_reg(c, 0x2231, 0x80)                      # CDMA: the conversion is over
+    set_reg(c, 0x2200, 0x81)                      # the next picture, please
+    c.label("no_picture")
+    # (6) the timer's count now, at frame 0 and at frame 60
+    c.op(LDA_D, 0x62, CMP_I, 61)
+    c.rel8(BCS, "timer_done")
+    c.label("timer_read")                         # the SA-1 may count between the two bytes: read until steady
+    c.op(LDA_A, 0x53, 0x30, STA_D, 0x25, LDA_A, 0x52, 0x30, STA_D, 0x24, LDA_A, 0x53, 0x30, CMP_D, 0x25)
+    c.rel8(BNE, "timer_read")
+    c.op(LDA_D, 0x62)
+    c.rel8(BNE, "timer_later")
+    c.op(0xA6, 0x24, STX_D, 0x22)                 # LDX $24; STX $22: frame 0, the count to start from
+    c.label("timer_later")
+    c.op(LDA_D, 0x62, CMP_I, 60)
+    c.rel8(BNE, "timer_count")
+    c.op(REP, 0x20, LDA_D, 0x24, SEC, 0xE5, 0x22, SEC, 0xE5, 0x26, CMP_I, 5, 0, SEP, 0x20)  # SBC $22; SBC $26
+    c.rel8(BCS, "timer_count")
+    c.op(LDA_I, SA1_OK, STA_D, 0x35)
+    c.label("timer_count")
+    c.op(INC_D, 0x62)
+    c.label("timer_done")
+    c.op(LDA_A, 0x18, 0x42)                       # A held: tell the SA-1 to draw for ever
+    c.rel8(BPL, "frame_end")
+    set_reg(c, 0x2200, 0x8F)
+    c.op(LDA_I, 1, STA_D, 0x60)
+    c.label("frame_end")
+    c.op(LDA_A, 0x12, 0x42)
+    c.rel8(BMI, "frame_end")
+    c.rel16(BRL, "frame")
+
+    c.label("cpu_irq")                            # the SA-1's IRQ: SFR into $50
+    c.op(PHA, LDA_A, 0x00, 0x23, STA_D, 0x50)
+    set_reg(c, 0x2202, 0x80)
+    c.op(PLA, RTI)
+
+    sa1_program(c, dma_bytes, bit_bytes)
+    c.label("dma_bytes")
+    c.data += dma_bytes
+    c.label("bit_bytes")
+    c.data += bit_bytes
+    c.label("palette")
+    c.data += bgr(2, 2, 8)
+    for i in range(1, 16):
+        c.data += bgr(i * 2, 31 - i * 2, 8 + i)
+    c.label("map")                                # the picture's 8 x 8 tiles in the middle, the type-2 tile beside it
+    for row in range(32):
+        for col in range(32):
+            tile = 65                             # an empty tile
+            if 8 <= row < 16 and 4 <= col < 12:
+                tile = (row - 8) * 8 + col - 4
+            elif 8 <= row < 10 and 14 <= col < 16:
+                tile = 64
+            c.data += tile.to_bytes(2, "little")
+    code = c.done()
+    assert len(code) < 0x7F00, len(code)
+    rom = bytearray(0x200000)
+    rom[0:len(code)] = code
+    rom[0x7F00] = 0xB0                            # each 1 MiB block's marker, read at $Cx:7F00
+    rom[0x107F00] = 0xB1
+    header(rom, 0x7FC0, "DREAMBOY SNES SA1", 0x23, 0x35, 0x05,
+           {RESET_EMU: c.labels["reset"], 0x0E: c.labels["cpu_irq"]})
+    return bytes(rom)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name, data in (("snes_demo.sfc", snes_demo()), ("snes_hirom.sfc", snes_hirom()),
                        ("snes_hires.sfc", snes_hires()), ("snes_dsp1.sfc", snes_dsp1()),
-                       ("snes_superfx.sfc", snes_superfx())):
+                       ("snes_superfx.sfc", snes_superfx()), ("snes_sa1.sfc", snes_sa1())):
         (OUT / name).write_bytes(data)
         print(f"wrote {OUT / name} ({len(data)} bytes)")
 

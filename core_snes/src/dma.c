@@ -7,10 +7,20 @@ static const uint8_t pattern[8][4] = {{0, 0, 0, 0}, {0, 1, 0, 1}, {0, 0, 0, 0}, 
                                       {0, 1, 2, 3}, {0, 1, 0, 1}, {0, 0, 0, 0}, {0, 0, 1, 1}};
 static const uint8_t unit_len[8] = {1, 2, 2, 4, 4, 4, 2, 4};
 
-/* The A bus as DMA sees it: memory only (with the cheats' read patches; an SA-1 cartridge's BW-RAM through the
- * chip); registers and nothing read the open bus. */
+/* An SA-1 cartridge's I-RAM at $3000-$37FF: memory for DMA, though it lies among the registers (the CPU's DMA takes
+ * character conversion type 2's tiles from there: fullsnes, "SA-1 Character Conversion"). */
+static inline bool sa1_iram(const snes_t *s, const snes_page_t *pg, uint32_t a) {
+    return pg->kind == SNES_PG_IO && s->coproc == SNES_COPROC_SA1 && (a & 0xF800) == 0x3000;
+}
+
+/* The A bus as DMA sees it: memory only (with the cheats' read patches; an SA-1 cartridge's BW-RAM and I-RAM through
+ * the chip); registers and nothing read the open bus. */
 static uint8_t abus_mem(snes_t *s, const snes_page_t *pg, uint32_t a) {
     if (pg->kind == SNES_PG_SA1) return snes_sa1_cpu_read(s, a);
+    if (sa1_iram(s, pg, a)) {
+        snes_coproc_run(s, s->clock);
+        return snes_sa1_reg_read(s, a & 0xFFFF);
+    }
     return pg->p ? pg->p[a & pg->mask] : s->mdr;
 }
 
@@ -28,6 +38,9 @@ static void abus_write(snes_t *s, uint32_t a, uint8_t v) {
         if (pg->kind == SNES_PG_SRAM) s->save_dirty = true;
     } else if (pg->kind == SNES_PG_SA1) {
         snes_sa1_cpu_write(s, a, v);
+    } else if (sa1_iram(s, pg, a)) {
+        snes_coproc_run(s, s->clock);
+        snes_sa1_reg_write(s, a & 0xFFFF, v);
     }
 }
 

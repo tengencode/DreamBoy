@@ -648,7 +648,7 @@ console 3), `0x020000–` BW-RAM as the cartridge RAM.
 **Files:** modify `tools/build_snes_test_roms.py` (+ `tests/own_roms/snes_sa1.sfc`), `tests/expected_frames.json`
 (`own_snes_sa1`), `tests/snes_tests.json` (the speed test), `tests/bench/scenes.txt` (`snes_sa1`, `snes_sa1_busy`).
 
-- [ ] **Step 1: Our own ROM** `snes_sa1.sfc`: 1 MiB LoROM, map $23, chip $35, RAM byte 5 (32 KiB BW-RAM, battery). The
+- [x] **Step 1: Our own ROM** `snes_sa1.sfc`: 1 MiB LoROM, map $23, chip $35, RAM byte 5 (32 KiB BW-RAM, battery). The
   CPU starts the SA-1 and shows a row of checks as sprites, green or red, as `snes_dsp1.sfc` does: (1) a message and
   an IRQ each way; (2) a bank switch (`CXB` = 4, a marker read by both CPUs); (3) a normal DMA ROM → I-RAM and a
   checksum of it; (4) the maths unit — a multiply, a divide, a 16-product sum — against values the builder works out;
@@ -657,17 +657,17 @@ console 3), `0x020000–` BW-RAM as the cartridge RAM.
   DMA reads through character conversion type 1 (a rotating pattern), and one tile made by type 2. The battery
   BW-RAM keeps a boot counter. **The busy scene** (`snes_sa1_busy`: `A` held, decided here) has the SA-1 render and
   convert without waiting, every clock of every frame; the bench report says it is not a game.
-- [ ] **Step 2:** Run it and look: every check green, the picture turning smoothly, the tile right, the counter carried
+- [x] **Step 2:** Run it and look: every check green, the picture turning smoothly, the tile right, the counter carried
   over a save and reload. Anything red is a bug in the chip (test-first) or in our ROM (fix the builder). Lock
   `own_snes_sa1` (picture and sound; its `state_` / `rewind_` CTests prove exact replay with both CPUs running).
-- [ ] **Step 3: The speed test** (skip with a note when Task 1 Step 1 had no OK): add `speed_test_v51.sfc` to
+- [x] **Step 3: The speed test** (skip with a note when Task 1 Step 1 had no OK): add `speed_test_v51.sfc` to
   `tests/snes_tests.json`, run it through its test pages with a `keys` script worked out from its screens, and read
   each row against its README's table. Rows within 8 % of the table count as right; the README's note 1 row (WRAM /
   ROM, our 10.74 MHz against its 10.06) and the HDMA-from-ROM row (not modelled) are recorded with the reason. Lock it
   as `hash` once read.
-- [ ] **Step 4:** Add both bench scenes with their hashes; `bash tools/dev.sh bench --runs 3` → record their fps
+- [x] **Step 4:** Add both bench scenes with their hashes; `bash tools/dev.sh bench --runs 3` → record their fps
   against §5.10 (floor ≈ 700, aim ≈ 1,080).
-- [ ] **Step 5:** Commit `snes: our own SA-1 test ROM; the SA-1 speed test`.
+- [x] **Step 5:** Commit `snes: our own SA-1 test ROM; the SA-1 speed test`.
 
 ### Task 13: The user's games, the bench on mains, the exit checks, the whole-branch review
 
