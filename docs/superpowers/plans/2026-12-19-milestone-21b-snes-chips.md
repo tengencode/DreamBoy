@@ -550,7 +550,7 @@ From fullsnes "SNES Cart SA-1 Memory Map" and VitorVilela7's doc:
   per byte, pixel N at byte N / 2 (low nibble first) or N / 4 (low pair first) of BW-RAM; a write changes only that
   pixel's bits; `BMAP` bit 7 puts a block of this view at `$6000–$7FFF`.
 
-- [ ] **Step 1: Failing tests** (`test_snes_sa1_irq.c`): `snes_sa1_messages` (each way, all 16 values),
+- [x] **Step 1: Failing tests** (`test_snes_sa1_irq.c`): `snes_sa1_messages` (each way, all 16 values),
   `snes_sa1_irqs` (each source raises, is enabled, masked and cleared as above, both directions; the CPU's IRQ enters
   at the SA-1's raise clock ± one CPU instruction), `snes_sa1_nmi_to_sa1`, `snes_sa1_timer_hv` (an IRQ at H = 100 of
   every line, at V = 50, at both; `HCR` / `VCR` latched by reading `$2302`), `snes_sa1_timer_linear`,
@@ -560,8 +560,8 @@ From fullsnes "SNES Cart SA-1 Memory Map" and VitorVilela7's doc:
   `snes_sa1_pingpong` (Review Focus 4: the two CPUs pass a counter through messages and IRQs 10,000 times; the count
   and two runs' hashes agree), `snes_sa1_irq_while_masked` (Review Focus 4: the SA-1's IRQ with the CPU's I set: held
   until `CLI`, entered once).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `snes: SA-1 messages, interrupts, timer, write protection and the bitmap view`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `snes: SA-1 messages, interrupts, timer, write protection and the bitmap view`.
 
 ### Task 9: The SA-1 — the maths unit and the variable-length bit reader
 

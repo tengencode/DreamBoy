@@ -9,6 +9,14 @@
  * $40-$4F BW-RAM, mirrored by its size. The SA-1 also has I-RAM at $0000-$07FF and the bitmap view of BW-RAM in
  * $60-$6F (the 21b plan's choice of banks), and no WRAM.
  *
+ * Write protection (fullsnes, "SA-1 Memory Control"): a BW-RAM write needs its side's enable (SBWE / CBWE bit 7)
+ * unless it lies past the protected area, the first 256 << BWPA bytes (decided in the plan: the area counts for both
+ * sides); an I-RAM write needs its side's bit for that 256-byte block (SIWP / CIWP). A refused write changes nothing.
+ *
+ * The bitmap view (fullsnes): each address of $60-$6F is one pixel of BW-RAM, 4 or 2 bits by BBF, the first pixel in
+ * a byte's low bits; a read gives the pixel (the high bits 0, decided here: fullsnes does not know), a write changes
+ * only its bits. BMAP bit 7 puts 8 KiB of that view at the SA-1's $6000.
+ *
  * The waiting model (the 21b plan, from the Speed Test's table): an SA-1 cycle inside the chip or in I-RAM is 2
  * master clocks, a ROM byte 2, a BW-RAM byte 4; while the CPU is on the same memory a ROM byte is 4, a BW-RAM byte 8
  * and an I-RAM byte 6. The CPU is "on" the memory its program counter is in, or its running DMA's A-bus address,
@@ -55,14 +63,35 @@ void snes_sa1_map(snes_t *s) {
         for (unsigned off = 0; off < 0x10000; off += 0x2000) s->sa1_page[b << 3 | off >> 13] = snes_sa1_page(s, b, off, true);
 }
 
+/* BW-RAM writes: the offset from its start (before its size folds it) against the protected area. */
+static inline bool bw_writable(const snes_t *s, uint32_t lin, uint8_t enable) {
+    return (enable & 0x80) || (lin & 0x3FFFF) >= 256u << (s->sa1.bwpa & 0x0F);
+}
+
+/* The SA-1's address in banks $40-$6F, or in its $6000 window, as a BW-RAM offset or a pixel number. */
+static inline uint32_t own_lin(const snes_t *s, uint32_t a) {
+    return a & 0x400000 ? a & 0xFFFFF : (s->sa1.bmap & 0x7Fu) << 13 | (a & 0x1FFF);
+}
+
+/* A pixel of the bitmap view: its byte in BW-RAM, its shift and mask. */
+static inline uint32_t pixel(const snes_t *s, uint32_t n, unsigned *shift, unsigned *mask) {
+    bool two = s->sa1.bbf & 0x80;
+    *shift = two ? (n & 3) * 2 : (n & 1) * 4;
+    *mask = two ? 3 : 15;
+    return n >> (two ? 2 : 1);
+}
+
 uint8_t snes_sa1_bus_read(snes_t *s, uint32_t a) {
     snes_sa1_t *c = &s->sa1;
     const snes_page_t *pg = &s->sa1_page[a >> 13];
-    unsigned off = a & 0xFFFF;
+    unsigned off = a & 0xFFFF, shift, mask;
     if (pg->p) return c->mdr = pg->p[a & pg->mask];
     if (pg->kind == SNES_PG_IO) {
         if (is_iram(off)) return c->mdr = c->iram[off & 0x7FF];
         if (off >= 0x2200 && off < 0x2400) return c->mdr = snes_sa1_io_read(s, (uint16_t)off);
+    } else if (pg->kind == SNES_PG_SA1) {
+        uint32_t byte = pixel(s, own_lin(s, a), &shift, &mask);
+        return c->mdr = s->sram[byte & s->sram_mask] >> shift & mask;
     }
     return c->mdr;
 }
@@ -70,14 +99,24 @@ uint8_t snes_sa1_bus_read(snes_t *s, uint32_t a) {
 void snes_sa1_bus_write(snes_t *s, uint32_t a, uint8_t v) {
     snes_sa1_t *c = &s->sa1;
     const snes_page_t *pg = &s->sa1_page[a >> 13];
-    unsigned off = a & 0xFFFF;
+    unsigned off = a & 0xFFFF, shift, mask;
     c->mdr = v;
     if (pg->kind == SNES_PG_SRAM) {
+        if (!bw_writable(s, own_lin(s, a), c->cbwe)) return;
         pg->p[a & pg->mask] = v;
         s->save_dirty = true;
+    } else if (pg->kind == SNES_PG_SA1) {
+        uint32_t byte = pixel(s, own_lin(s, a), &shift, &mask);
+        if (!bw_writable(s, byte, c->cbwe)) return;
+        uint8_t *p = &s->sram[byte & s->sram_mask];
+        *p = (uint8_t)((*p & ~(mask << shift)) | (v & mask) << shift);
+        s->save_dirty = true;
     } else if (pg->kind == SNES_PG_IO) {
-        if (is_iram(off)) c->iram[off & 0x7FF] = v;
-        else if (off >= 0x2200 && off < 0x2400) snes_sa1_io_write(s, (uint16_t)off, v);
+        if (is_iram(off)) {
+            if (c->ciwp >> (off >> 8 & 7) & 1) c->iram[off & 0x7FF] = v;
+        } else if (off >= 0x2200 && off < 0x2400) {
+            snes_sa1_io_write(s, (uint16_t)off, v);
+        }
     }
 }
 
@@ -149,6 +188,8 @@ void snes_sa1_reset(snes_t *s) {
     snes_sa1_t *c = &s->sa1;
     memset(c, 0, sizeof *c);
     c->ccnt = 0x20; /* fullsnes: held in reset until the CPU clears the bit */
+    c->bwpa = 0xFF; /* fullsnes: all of BW-RAM protected */
+    c->tm_next = UINT64_MAX;
     for (uint8_t i = 0; i < 4; i++) c->mmc[i] = i;
     c->cpu.s = 0x01FF;
 }
@@ -168,32 +209,48 @@ void snes_sa1_irq_update(snes_t *s) {
     poll(s);
 }
 
+bool snes_sa1_irq(const snes_t *s, uint64_t *at) {
+    *at = s->sa1.irq_at;
+    return s->sa1.cpu_line != 0;
+}
+
+/* The timer reached its target: the flag (whatever CIE says), and the next time. */
+static void timer_due(snes_t *s) {
+    s->sa1.cfr |= 0x40;
+    s->sa1.tm_next += s->sa1.tm_period;
+    snes_sa1_irq_update(s);
+}
+
 void snes_sa1_run(snes_t *s, uint64_t until) {
     snes_sa1_t *c = &s->sa1;
     if (c->clock >= until) return;
-    if (c->ccnt & 0x60) { /* held in reset, or waiting: its clock follows the CPU's */
+    if (c->ccnt & 0x60) { /* held in reset, or waiting: its clock follows the CPU's (the timer counts on: decided
+                             here, fullsnes does not know) */
         c->clock = until;
+        while (c->tm_next <= until) timer_due(s);
         return;
     }
     look(s);
-    while (c->clock < until)
-        if (!sa1_step(s)) c->clock = until; /* WAI with no line raised, or STP */
+    while (c->clock < until) {
+        if (!sa1_step(s)) c->clock = c->tm_next < until ? c->tm_next : until; /* WAI with no line raised, or STP */
+        while (c->clock >= c->tm_next) timer_due(s);
+    }
 }
 
 /* BW-RAM from the CPU's side: banks $40-$4F, and BMAPS's block at $6000-$7FFF. */
-static uint8_t *cpu_bw(snes_t *s, uint32_t a) {
-    unsigned b = a >> 16, off = a & 0xFFFF;
-    uint32_t lin = b & 0x40 ? (b & 0xFu) << 16 | off : (s->sa1.bmaps & 0x1Fu) << 13 | (off & 0x1FFF);
-    return &s->sram[lin & s->sram_mask];
+static inline uint32_t cpu_lin(const snes_t *s, uint32_t a) {
+    return a & 0x400000 ? a & 0xFFFFF : (s->sa1.bmaps & 0x1Fu) << 13 | (a & 0x1FFF);
 }
 
 uint8_t snes_sa1_cpu_read(snes_t *s, uint32_t a) {
     snes_sa1_run(s, s->clock);
-    return *cpu_bw(s, a);
+    return s->sram[cpu_lin(s, a) & s->sram_mask];
 }
 
 void snes_sa1_cpu_write(snes_t *s, uint32_t a, uint8_t v) {
     snes_sa1_run(s, s->clock);
-    *cpu_bw(s, a) = v;
+    uint32_t lin = cpu_lin(s, a);
+    if (!bw_writable(s, lin, s->sa1.sbwe)) return;
+    s->sram[lin & s->sram_mask] = v;
     s->save_dirty = true;
 }

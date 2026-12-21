@@ -30,5 +30,5 @@ uint64_t snes_coproc_wait(snes_t *s, uint64_t until) {
 }
 
 bool snes_coproc_irq(const snes_t *s, uint64_t *at) {
-    return s->coproc == SNES_COPROC_GSU && snes_gsu_irq(s, at);
+    return s->coproc == SNES_COPROC_GSU ? snes_gsu_irq(s, at) : snes_sa1_irq(s, at);
 }

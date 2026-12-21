@@ -198,9 +198,21 @@ typedef struct {
     uint8_t nmi_line;    /* cfr AND cie bit 4 as it last was: an NMI is its rise */
     uint8_t mmc[4];      /* $2220-$2223 CXB DXB EXB FXB */
     uint8_t bmaps, bmap; /* $2224, $2225: the 8 KiB BW-RAM block at $6000 for the CPU and for the SA-1 */
+    uint8_t sie, sfr;    /* $2201: the CPU's enables; $2300 bits 5 and 7: its flags (character conversion, IRQ) */
+    uint8_t cpu_line;    /* sfr AND sie as it last was: the IRQ line to the CPU */
+    uint8_t tmc;         /* $2210: bit 0 H, bit 1 V, bit 7 linear */
+    uint8_t sbwe, cbwe, bwpa; /* $2226-$2228: BW-RAM write enables by side, and the protected area's size */
+    uint8_t siwp, ciwp;  /* $2229, $222A: I-RAM write enables by side, a bit a 256-byte block */
+    uint8_t bbf;         /* $223F: bit 7 the bitmap view's depth (0: 4 bits, 1: 2 bits a pixel) */
     uint16_t crv, cnv, civ; /* $2203-$2208: the SA-1's reset, NMI and IRQ vectors */
     uint16_t snv, siv;   /* $220C-$220F: the CPU's NMI and IRQ vectors when SCNT says so */
+    uint16_t hcnt, vcnt; /* $2212-$2215: the timer's targets, 9 bits */
+    uint16_t lat_h, lat_v; /* HCR / VCR as a read of $2302 latched them */
+    uint32_t tm_period;  /* master clocks between two timer IRQs */
     uint64_t clock;      /* the master clock it has run to */
+    uint64_t irq_at;     /* the clock its IRQ line to the CPU rose */
+    uint64_t tm_base;    /* the clock the timer counted 0 at (CTR) */
+    uint64_t tm_next;    /* the clock of the timer's next IRQ, always after `clock` (UINT64_MAX: none) */
     uint8_t iram[0x800]; /* I-RAM */
 } snes_sa1_t;
 
@@ -380,6 +392,7 @@ void snes_sa1_reset(snes_t *s);
 void snes_sa1_run(snes_t *s, uint64_t until);          /* whole instructions up to `until` master clocks */
 void snes_sa1_start(snes_t *s);                        /* CCNT's reset bit let go: a 65816 reset, to CRV */
 void snes_sa1_irq_update(snes_t *s);                   /* its interrupt flags or enables changed */
+bool snes_sa1_irq(const snes_t *s, uint64_t *at);      /* its IRQ line to the CPU and when it rose */
 void snes_sa1_map(snes_t *s);                          /* the SA-1's page table */
 snes_page_t snes_sa1_page(snes_t *s, unsigned b, unsigned off, bool own); /* a cartridge page, by side */
 uint8_t snes_sa1_cpu_read(snes_t *s, uint32_t a);      /* the CPU (or its DMA) on a SNES_PG_SA1 page: BW-RAM */
@@ -393,6 +406,7 @@ uint8_t snes_sa1_reg_read(snes_t *s, uint16_t off);    /* $2200-$23FF and I-RAM 
 void snes_sa1_reg_write(snes_t *s, uint16_t off, uint8_t v);
 uint8_t snes_sa1_io_read(snes_t *s, uint16_t off);     /* $2200-$23FF from the SA-1 */
 void snes_sa1_io_write(snes_t *s, uint16_t off, uint8_t v);
+void snes_sa1_timer_plan(snes_t *s);                   /* the timer's next IRQ, from its registers */
 
 /* gsu_plot.c: each returns the RAM bytes it moved (gsu.c charges their time) */
 unsigned snes_gsu_plot(snes_t *s);                     /* PLOT: COLR at (R1, R2) into the pixel cache, R1 + 1 */
