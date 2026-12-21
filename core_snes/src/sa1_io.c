@@ -9,7 +9,21 @@
  * The timer: a counter of dots (4 master clocks each) from the last write of CTR, on the SA-1's own clock. H/V mode
  * counts 341 dots a line and the TV system's lines; linear mode is one 18-bit count, H its low 9 bits and V its high
  * 9 (the plan's choice: fullsnes does not know its clock). Its IRQ comes when the enabled counters are at HCNT / VCNT
- * (V alone: at the line's first dot), so it is periodic: every line, every frame, or every 512 / 262,144 dots. */
+ * (V alone: at the line's first dot), so it is periodic: every line, every frame, or every 512 / 262,144 dots.
+ *
+ * The maths unit (fullsnes, "SA-1 Arithmetic Maths"): a write of MB's high byte starts the operation MCNT names and
+ * the result is in MR at once (decided in the plan: the 5 or 6 cycles it takes are not modelled). Multiply: signed
+ * 16 x 16, 32 bits. Divide: a signed dividend by an unsigned divisor, a signed quotient and a remainder that is
+ * never negative; by 0 both are 0. Sum: each product added to a signed 40-bit total, OF set once it leaves 40 bits.
+ * A write of MCNT with bit 1 set clears the total (and OF: decided here, fullsnes does not know when it clears).
+ * Decided here where fullsnes says only "destroyed": MB reads as 0 to the next operation, MA too after a division;
+ * the reserved mode 3 adds like mode 2; a product's fifth byte is 0.
+ *
+ * The bit reader (fullsnes, "SA-1 Variable-Length Bit Processing", which marks it unverified): the write of VDA's
+ * last byte puts it at that address's first bit; VDP is the 16 bits from there, the lowest bit of the lowest byte
+ * first; it moves on by VBD's length (0 = 16) at each write of VBD in fixed mode, or after each read of VDP's high
+ * byte in auto-increment mode. The address is one of the SA-1's own map (the plan's choice; fullsnes guesses a ROM
+ * offset); only memory is read there, anything else gives 0. */
 #include "snes_internal.h"
 
 #define SA1_VERSION 0x01 /* $230E: fullsnes knows one chip version and not its number; decided here */
@@ -43,6 +57,42 @@ void snes_sa1_timer_plan(snes_t *s) {
     uint64_t at = c->tm_base + (uint64_t)first * 4;
     if (at <= c->clock) at += ((c->clock - at) / c->tm_period + 1) * c->tm_period;
     c->tm_next = at;
+}
+
+static void maths_run(snes_sa1_t *c) {
+    int32_t a = (int16_t)c->ma;
+    if (c->mcnt & 2) {
+        int64_t sum = (int64_t)(c->mr << 24) >> 24; /* the 40-bit total, sign-extended */
+        sum += (int64_t)a * (int16_t)c->mb;
+        if (sum >= (int64_t)1 << 39 || sum < -((int64_t)1 << 39)) c->of = 0x80;
+        c->mr = (uint64_t)sum & 0xFFFFFFFFFFull;
+    } else if (c->mcnt & 1) {
+        int32_t b = c->mb, q = 0, r = 0;
+        if (b) {
+            q = a / b, r = a % b;
+            if (r < 0) r += b, q--;
+        }
+        c->mr = (uint16_t)q | (uint32_t)(uint16_t)r << 16;
+        c->ma = 0;
+    } else {
+        c->mr = (uint32_t)(a * (int16_t)c->mb);
+    }
+    c->mb = 0;
+}
+
+/* A byte of the SA-1's map for the bit reader: memory only, no register is touched. */
+static inline uint32_t peek(const snes_t *s, uint32_t a) {
+    const snes_page_t *pg = &s->sa1_page[(a & 0xFFFFFF) >> 13];
+    return pg->p ? pg->p[a & pg->mask] : 0;
+}
+
+static uint16_t vdp(const snes_t *s) {
+    uint32_t a = s->sa1.vpos >> 3;
+    return (uint16_t)((peek(s, a) | peek(s, a + 1) << 8 | peek(s, a + 2) << 16) >> (s->sa1.vpos & 7));
+}
+
+static inline void bits_advance(snes_sa1_t *c) {
+    c->vpos = (c->vpos + ((c->vbd - 1u) & 15) + 1) & 0x7FFFFFF;
 }
 
 uint8_t snes_sa1_reg_read(snes_t *s, uint16_t off) {
@@ -107,6 +157,14 @@ uint8_t snes_sa1_io_read(snes_t *s, uint16_t off) {
     case 0x2303: return c->lat_h >> 8;
     case 0x2304: return (uint8_t)c->lat_v;
     case 0x2305: return c->lat_v >> 8;
+    case 0x2306: case 0x2307: case 0x2308: case 0x2309: case 0x230A: return (uint8_t)(c->mr >> (off - 0x2306) * 8);
+    case 0x230B: return c->of;
+    case 0x230C: return (uint8_t)vdp(s);
+    case 0x230D: {
+        uint8_t v = vdp(s) >> 8;
+        if (c->vbd & 0x80) bits_advance(c);
+        return v;
+    }
     case 0x230E: return SA1_VERSION;
     default: return c->mdr;
     }
@@ -146,6 +204,24 @@ void snes_sa1_io_write(snes_t *s, uint16_t off, uint8_t v) {
     case 0x2227: c->cbwe = v; break;
     case 0x222A: c->ciwp = v; break;
     case 0x223F: c->bbf = v; break;
+    case 0x2250: /* MCNT */
+        c->mcnt = v & 3;
+        if (v & 2) c->mr = 0, c->of = 0;
+        break;
+    case 0x2251: lo(&c->ma, v); break;
+    case 0x2252: hi(&c->ma, v); break;
+    case 0x2253: lo(&c->mb, v); break;
+    case 0x2254: hi(&c->mb, v), maths_run(c); break;
+    case 0x2258: /* VBD */
+        c->vbd = v;
+        if (!(v & 0x80)) bits_advance(c);
+        break;
+    case 0x2259: c->vda = (c->vda & 0xFFFF00) | v; break;
+    case 0x225A: c->vda = (c->vda & 0xFF00FF) | (uint32_t)v << 8; break;
+    case 0x225B:
+        c->vda = (c->vda & 0x00FFFF) | (uint32_t)v << 16;
+        c->vpos = c->vda << 3;
+        break;
     default: break;
     }
 }

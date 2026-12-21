@@ -204,11 +204,17 @@ typedef struct {
     uint8_t sbwe, cbwe, bwpa; /* $2226-$2228: BW-RAM write enables by side, and the protected area's size */
     uint8_t siwp, ciwp;  /* $2229, $222A: I-RAM write enables by side, a bit a 256-byte block */
     uint8_t bbf;         /* $223F: bit 7 the bitmap view's depth (0: 4 bits, 1: 2 bits a pixel) */
+    uint8_t mcnt, of;    /* $2250: the maths mode (0 multiply, 1 divide, 2 and 3 sum); $230B bit 7: the sum overflowed */
+    uint8_t vbd;         /* $2258: the bit reader's length (bits 0-3, 0 = 16) and bit 7, auto-increment */
     uint16_t crv, cnv, civ; /* $2203-$2208: the SA-1's reset, NMI and IRQ vectors */
     uint16_t snv, siv;   /* $220C-$220F: the CPU's NMI and IRQ vectors when SCNT says so */
     uint16_t hcnt, vcnt; /* $2212-$2215: the timer's targets, 9 bits */
     uint16_t lat_h, lat_v; /* HCR / VCR as a read of $2302 latched them */
+    uint16_t ma, mb;     /* $2251-$2254: the maths unit's operands */
     uint32_t tm_period;  /* master clocks between two timer IRQs */
+    uint32_t vda;        /* $2259-$225B as written */
+    uint32_t vpos;       /* the bit reader's place: a bit number of the SA-1's address space (27 bits) */
+    uint64_t mr;         /* $2306-$230A: the maths result, 40 bits */
     uint64_t clock;      /* the master clock it has run to */
     uint64_t irq_at;     /* the clock its IRQ line to the CPU rose */
     uint64_t tm_base;    /* the clock the timer counted 0 at (CTR) */

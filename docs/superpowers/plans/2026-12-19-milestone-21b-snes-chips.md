@@ -578,14 +578,14 @@ bit 7 auto-increment; `VDA` `$2259–$225B` the ROM address (the SA-1's view; wr
 `$230C–$230D` 16 bits from the current bit; fixed mode advances by the length when `VBD` is written, auto mode when
 `$230D` is read (fullsnes; it marks this unverified).
 
-- [ ] **Step 1: Failing tests** (`test_snes_sa1_math.c`): `snes_sa1_multiply` (signed edges: $8000 × $8000, $7FFF ×
+- [x] **Step 1: Failing tests** (`test_snes_sa1_math.c`): `snes_sa1_multiply` (signed edges: $8000 × $8000, $7FFF ×
   $8000, −1 × −1), `snes_sa1_divide` (signed dividend, unsigned divisor, by 0), `snes_sa1_sum` (1,000 products against
   a 64-bit reference truncated to 40 bits; `OF` set exactly when the reference leaves 40 bits), `snes_sa1_math_modes`
   (a mode change clears or keeps the sum as fullsnes says), `snes_sa1_bits_fixed` (a 96-bit pattern in ROM read in
   lengths 1–16), `snes_sa1_bits_auto`, `snes_sa1_bits_edges` (Review Focus 2: `VDA` = `$FFFFFF` with a 1 MiB ROM:
   reads by the SA-1's map, no sanitizer report).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `snes: the SA-1's maths unit and variable-length bit reader`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `snes: the SA-1's maths unit and variable-length bit reader`.
 
 ### Task 10: The SA-1 — DMA and both character conversions
 
