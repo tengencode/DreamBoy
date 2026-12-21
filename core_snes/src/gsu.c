@@ -158,7 +158,7 @@ static unsigned step(snes_t *s) {
     /* The fast multiplier: CFGR's MS0 on the second generation, and only at 10.74 MHz. */
     bool fast = (g->r.cfgr & 0x20) && s->cart.gsu2 && !g->r.clsr;
     uint16_t sv = r[g->sreg];
-    bool jump = false, prefix = false, r14 = false;
+    bool jump = false, prefix = false, r14 = false, far = false;
 #define OPERAND() fetch(s, pbr, r[15]++, mem, &cycles)
 #define NOW (g->clock + (uint64_t)cycles * mc)
 /* A RAM read waits for the store buffer, then takes its bytes' time; a store waits, then fills the buffer. */
@@ -299,7 +299,7 @@ static unsigned step(snes_t *s) {
             set_sz(g, v);
         } else if (n <= 13) { /* JMP Rn; ALT1: LJMP Rn, the bank from Rn and the address from the source */
             jump = true, target = r[n];
-            if (alt & 1) g->r.pbr = (uint8_t)r[n], target = sv, g->r.cbr = sv & 0xFFF0, cache_flush(g);
+            if (alt & 1) g->r.pbr = (uint8_t)r[n], target = sv, g->r.cbr = sv & 0xFFF0, cache_flush(g), far = true;
         } else { /* FMULT; ALT1: LMULT, the low word into R4 (16 x 16 bits signed, R6 the multiplier) */
             uint32_t p = (uint32_t)((int16_t)sv * (int16_t)r[6]);
             cycles += fast ? 3 : 7;
@@ -379,7 +379,8 @@ static unsigned step(snes_t *s) {
 #undef RAM_LOAD
 #undef RAM_STORE
     if (!prefix) g->r.sfr &= ~F_PREFIX, g->sreg = g->dreg = 0; /* every opcode but a prefix or a branch */
-    g->pipe = OPERAND();
+    /* The byte behind an LJMP is the old bank's: it must not go into the new bank's cache. */
+    g->pipe = far ? (cycles += mem, gsu_read(s, pbr, r[15]++)) : OPERAND();
     r[15] = jump ? target : r[15];
     if (r14) { /* a new R14: the ROM buffer reads ahead */
         g->rom_buf = gsu_read(s, g->r.rombr, r[14]);

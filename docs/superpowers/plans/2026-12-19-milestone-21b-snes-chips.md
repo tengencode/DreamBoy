@@ -674,33 +674,33 @@ console 3), `0x020000–` BW-RAM as the cartridge RAM.
 **Files:** the gitignored `tests/games/games.local.txt` and `tests/bench/scenes.local.txt`; docs; any fix the checks
 need (test-first).
 
-- [ ] **Step 1: The user's games** (spec §2, §10.2): `ls "$GBA_GAMES"` (default `~/Downloads`) for `.sfc` / `.smc` /
+- [x] **Step 1: The user's games** (spec §2, §10.2): `ls "$GBA_GAMES"` (default `~/Downloads`) for `.sfc` / `.smc` /
   zips; use only games there (the folder the user agreed to; nothing found elsewhere on the PC). For each Super FX and
   SA-1 game (and any plain, DSP-1 or European one that has come since 21a): an entry in `games.local.txt` (names
   "game H", "game I" … in PROGRESS.md; real names only in that file), a button script past its title screen into play,
   one battery game through a save and a reload, a scene in `scenes.local.txt`. Contact sheets and sound by eye and
   `tools/wav_probe.py`; fixed test-first where wrong; locked with `games --lock`. **A missing game blocks nothing**
   (spec §2): PROGRESS.md names each cartridge type no real game has proven, for the user's decision before the release.
-- [ ] **Step 2: The bench:** on mains power (Task 1 Step 0's check), with the phone emulator off,
+- [x] **Step 2: The bench:** on mains power (Task 1 Step 0's check), with the phone emulator off,
   `bash tools/dev.sh bench --runs 3 --check` → ok. Record every scene against Task 1's baseline (every core within
   97 %; 21a's open comparison closed if Task 1 ran on battery) and the four chip scenes and any user game against
   §5.10's table.
-- [ ] **Step 3: Exit checks:** `bash tools/dev.sh test` (all, the slow ones included), `bash tools/dev.sh unit` (no
+- [x] **Step 3: Exit checks:** `bash tools/dev.sh test` (all, the slow ones included), `bash tools/dev.sh unit` (no
   `runtime error`), `games --check`, `bash tools/dev.sh apk`, `python tools/public_scan.py --history` clean.
-- [ ] **Step 4: The whole-branch review:** a fresh reviewer (an `Agent` with no context of this work) runs
+- [x] **Step 4: The whole-branch review:** a fresh reviewer (an `Agent` with no context of this work) runs
   `ponytail-review` on the whole 21b diff (`git diff <Task 1's parent>..HEAD -- core_snes tools tests`) against this
   plan's Review Focus and the spec's §5.8, §5.9, §10.2. Every Critical or Important finding is fixed test-first in this
   task; minors are fixed or recorded with a reason.
-- [ ] **Step 5: §10.2, point by point** in PROGRESS.md: unit tests for every opcode and unit of both chips;
+- [x] **Step 5: §10.2, point by point** in PROGRESS.md: unit tests for every opcode and unit of both chips;
   PeterLemon's GSU programs; our own ROMs (Super FX plotting in each depth; SA-1 messages, DMA conversions,
   arithmetic, bit reader, timer) locked; the user's Super FX and SA-1 games as far as they came; states and rewind
   exact with both chips running; bench scenes for both against §5.10; 21a's results unchanged.
-- [ ] **Step 6: Documents:** PROGRESS.md (21b done; the test-ROM results by group; the speed numbers; the cartridge
+- [x] **Step 6: Documents:** PROGRESS.md (21b done; the test-ROM results by group; the speed numbers; the cartridge
   types proven by a real game; Next = 21c's plan if phone B is connected (`adb devices`), else 21d's plan — spec §3),
   this plan's boxes, the spec's status line and §10.2's result, `CLAUDE.md`'s key files, the parent spec's §10 row 21,
   `docs/BUILDING.md` if the layout lines name `core_snes/`'s files. README unchanged (the app cannot play these games
   until 21d).
-- [ ] **Step 7:** Commit `milestone 21b done: Super FX and SA-1 in the SNES core on the PC`. Stay on `milestone-21`.
+- [x] **Step 7:** Commit `milestone 21b done: Super FX and SA-1 in the SNES core on the PC`. Stay on `milestone-21`.
 
 ## Self-review notes
 

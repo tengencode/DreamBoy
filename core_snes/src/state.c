@@ -196,7 +196,9 @@ static bool values_ok(const snes_t *s, const uint8_t *const data[]) {
     misc_t misc;
     memcpy(&misc, data[C_MISC], sizeof misc);
     uint64_t smp_cycles = field_at(data[C_SMP], offsetof(snes_apu_t, cycles) - SMP_REGS, 8);
-    return cpu_ok(data[C_CPU]) && time_ok(s, data[C_TIME], misc.clock) && dma_ok(data[C_DMA]) && ppu_ok(data[C_PPU]) &&
+    /* Every other clock is checked against the machine's; the machine's own must leave room above it (the clocks
+     * add line and frame lengths, and the largest value means "never" to the SA-1's timer). */
+    return misc.clock < (uint64_t)1 << 62 && cpu_ok(data[C_CPU]) && time_ok(s, data[C_TIME], misc.clock) && dma_ok(data[C_DMA]) && ppu_ok(data[C_PPU]) &&
            smp_ok(s, data[C_SMP], misc.clock) && dsp_ok(data[C_DSP], smp_cycles) &&
            FIELD(data[C_SND], snes_audio_t, head) < SNES_AUDIO_BUF &&
            FIELD(data[C_SND], snes_audio_t, count) <= SNES_AUDIO_BUF && misc.wmadd <= 0x1FFFF && misc.memsel <= 1 &&

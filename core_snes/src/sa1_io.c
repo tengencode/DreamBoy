@@ -152,6 +152,7 @@ void snes_sa1_reg_write(snes_t *s, uint16_t off, uint8_t v) {
     case 0x2207: lo(&c->civ, v); break;
     case 0x2208: hi(&c->civ, v); break;
     case 0x2220: case 0x2221: case 0x2222: case 0x2223: /* CXB-FXB: both processors' ROM changes at once */
+        if (c->mmc[off & 3] == v) break;
         c->mmc[off & 3] = v;
         snes_bus_map(s);
         break;
@@ -222,8 +223,12 @@ void snes_sa1_io_write(snes_t *s, uint16_t off, uint8_t v) {
     case 0x2214: lo(&c->vcnt, v), snes_sa1_timer_plan(s); break;
     case 0x2215: hi(&c->vcnt, v & 1), snes_sa1_timer_plan(s); break;
     case 0x2225: /* BMAP: the SA-1's block at $6000 */
+        /* Only its 128 window pages change. None carries a cheat's mark (the SA-1's table is marked by ROM bytes),
+         * so both of its tables take the new page. */
+        if (c->bmap == v) break;
         c->bmap = v;
-        snes_bus_map(s); /* (the whole map: the cheats' marks are made again with it) */
+        for (unsigned b = 0; b < 0xC0; b += b == 0x3F ? 0x41 : 1)
+            s->sa1_page[b << 3 | 3] = s->sa1_cheat_page[b << 3 | 3] = snes_sa1_page(s, b, 0x6000, true);
         break;
     case 0x2227: c->cbwe = v; break;
     case 0x222A: c->ciwp = v; break;

@@ -399,3 +399,31 @@ TEST(snes_sa1_cheats) {
     CHECK_EQ(snes_debug_read(p, 0x700010), 0x5A);
     snes_destroy(p);
 }
+
+TEST(snes_sa1_state_far_clock) {
+    /* A state whose clocks all sit near the end of 64 bits passes every relative check, and the timer's "no IRQ"
+     * mark (the largest clock) then never lies ahead: refused (found by the 21b review). */
+    snes_t *s = snestu_sa1_machine(1024, 0x35, 5);
+    snes_run_frame(s);
+    size_t n;
+    uint8_t *st = state(s, &n);
+    uint32_t len = 0;
+    static const struct {
+        const char *tag;
+        size_t off;
+    } clocks[] = {{"MISC", 0}, {"TIME", offsetof(snes_io_t, line_start)}, {"TIME", offsetof(snes_io_t, next_event)},
+                  {"SMP ", offsetof(snes_apu_t, last) - offsetof(snes_apu_t, r)}, {"SA1 ", offsetof(snes_sa1_t, clock)}};
+    for (int far = 0; far < 2; far++) {
+        for (size_t i = 0; i < sizeof clocks / sizeof clocks[0]; i++) {
+            uint8_t *p = chunk(st, n, clocks[i].tag, &len) + clocks[i].off;
+            uint64_t v;
+            memcpy(&v, p, 8);
+            v += far ? ((uint64_t)1 << 63) - 1000000 : 1000000; /* first a small shift: still a state the core takes */
+            memcpy(p, &v, 8);
+        }
+        CHECK_EQ(snes_state_load(s, st, n), far ? SNES_ERR_STATE : SNES_OK);
+    }
+    for (int f = 0; f < 3; f++) snes_run_frame(s);
+    free(st);
+    snes_destroy(s);
+}

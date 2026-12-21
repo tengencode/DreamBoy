@@ -62,7 +62,9 @@ void snes_sa1_dda_written(snes_t *s, bool high, uint64_t now) {
             snes_sa1_cpu_line(s, now);
         }
     } else if ((c->dcnt & 0x80) && high == ((c->dcnt & 4) != 0)) {
-        normal(s);
+        /* The CPU can write DDA too: a start while the last transfer's time still runs is ignored (decided here), or
+         * a loop of them would copy megabytes a frame and run the chip's clock away. */
+        if (c->clock <= now + 4096) normal(s);
     }
 }
 

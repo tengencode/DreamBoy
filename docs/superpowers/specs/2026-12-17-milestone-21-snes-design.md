@@ -3,7 +3,7 @@
 **Date:** 2026-12-17
 **Status:** **Approved by the user 2026-12-17** ("Approve, downloads OK"), after brainstorming with them the same day.
 With the approval the user also gave **the OK for the test-ROM and homebrew downloads** (§13 step 2); publishing 1.7.0
-still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); building on branch `milestone-21` (**21a done 2026-12-19**, all 18 tasks). **21b's plan:** `docs/superpowers/plans/2026-12-19-milestone-21b-snes-chips.md` (written 2026-12-19, 13 tasks; **approved by the user 2026-12-19 with the OK for §10.2's downloads**; building on the same branch, Tasks 1–12 done 2026-12-20 (both chips are complete on the PC with their own test ROMs; Task 13 is 21b's exit)). Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
+still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); building on branch `milestone-21` (**21a done 2026-12-19**, all 18 tasks). **21b's plan:** `docs/superpowers/plans/2026-12-19-milestone-21b-snes-chips.md` (written 2026-12-19, 13 tasks; **approved by the user 2026-12-19 with the OK for §10.2's downloads**; built on the same branch, **21b done 2026-12-21**, all 13 tasks: both chips are complete on the PC with their own test ROMs; §10.2's result is below it and in `docs/PROGRESS.md`, 21b Task 13). Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
 happens when a test game is missing, what DSP-1 may be built from, IPS patches and copier headers, the Super FX RAM
 size, the width of the key path).
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones, row 21).
@@ -416,6 +416,7 @@ fingerprints, states and rewind).
   chips running.
 - Bench scenes for both, recorded against §5.10's table; 21a's results unchanged. A chip without a real game gets a scene
   of our own that keeps the chip busy all the time, which is harder than most games; the report says it is not a game.
+- **Result (2026-12-21): met**, except that none of the user's Super FX or SA-1 games has come (none was in the Downloads folder), so no real game has proven either chip: `docs/PROGRESS.md`, 21b Task 13, goes through each point. PC speed on mains power: `snes_superfx` 1,079 fps, `snes_superfx_busy` 390, `snes_sa1` 828, `snes_sa1_busy` 1,046.
 
 ### 10.3 Part 21c — speed
 - Every core's scenes measured on phone B's small core, and the PC-to-phone ratio for plain C recorded.

@@ -526,3 +526,17 @@ TEST(snes_sa1_irq_while_masked) {
     CHECK_EQ(s->wram[0x12], 1);
     snes_destroy(s);
 }
+
+TEST(snes_sa1_timer_after_restart) {
+    /* A reset of the SA-1 puts its clock back to the CPU's (it may have been far ahead, inside a DMA): the timer's
+     * next IRQ is planned from there again (found by the 21b review). */
+    snes_t *s = timer_machine(0x01, 100, 0, false);
+    SW(0x002230, 0x80), SW(0x002238, 0xFF), SW(0x002239, 0xFF), SW(0x002235, 0x00), SW(0x002236, 0x00);
+    CHECK(s->sa1.clock > s->clock + 100000);
+    W(0x2200, 0x20);
+    W(0x2200, 0x00);
+    CHECK(s->sa1.clock <= s->clock + 64);
+    CHECK(s->sa1.tm_next > s->sa1.clock);
+    CHECK(s->sa1.tm_next <= s->sa1.clock + 1364);
+    snes_destroy(s);
+}

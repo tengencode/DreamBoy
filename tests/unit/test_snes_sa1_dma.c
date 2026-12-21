@@ -339,3 +339,30 @@ TEST(snes_sa1_cpu_dma_iram) {
     CHECK(s->wram[0x1000] != 0x77 || bus == 0x77);
     snes_destroy(s);
 }
+
+TEST(snes_sa1_dma_restarted) {
+    /* A start while the last transfer's time still runs is ignored (found by the 21b review): the CPU can write DDA
+     * too, and a loop of such writes would run the chip's clock away and copy megabytes a frame. */
+    snes_t *s = snestu_sa1_machine(1024, 0x35, 5);
+    SW(0x002230, 0x80);
+    fill(s->rom, 0x10, 31), fill(s->rom + 0xF000, 0x1000, 32);
+    SW(0x002232, 0x00), SW(0x002233, 0x00), SW(0x002234, 0xC0); /* from $C0:0000: the ROM's first 64 KiB */
+    SW(0x002238, 0xFF), SW(0x002239, 0xFF);
+    W(0x2235, 0x00);
+    for (int i = 0; i < 100; i++) W(0x2236, 0x00);
+    CHECK(s->sa1.clock > s->clock + 100000);          /* one transfer is under way */
+    CHECK(s->sa1.clock <= s->clock + 65535 * 2);      /* and only one */
+    size_t n = snes_state_size(s);
+    uint8_t *st = malloc(n);
+    CHECK_EQ(snes_state_save(s, st, n), n);
+    CHECK_EQ(snes_state_load(s, st, n), SNES_OK);     /* the core loads what it saved */
+    free(st);
+    /* When its time is over the next start counts again. */
+    s->clock += 65535 * 2 + 100;
+    snes_debug_chip_sync(s);
+    memset(s->sa1.iram, 0x11, 0x800);
+    W(0x2236, 0x00);
+    CHECK_EQ(s->sa1.iram[0x7FF], s->rom[0xF7FF]); /* 65,535 bytes into 2 KiB: the last ones stay */
+    CHECK_EQ(s->sa1.iram[0x000], s->rom[0xF800]);
+    snes_destroy(s);
+}

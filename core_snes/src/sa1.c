@@ -201,7 +201,8 @@ void snes_sa1_reset(snes_t *s) {
 }
 
 void snes_sa1_start(snes_t *s) {
-    s->sa1.clock = s->clock;
+    s->sa1.clock = s->clock; /* (back from a DMA's end, perhaps: the timer's next IRQ is planned from here) */
+    snes_sa1_timer_plan(s);
     look(s);
     sa1_reset(s);
 }

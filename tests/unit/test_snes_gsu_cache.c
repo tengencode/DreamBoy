@@ -278,3 +278,18 @@ TEST(snes_gsu_generations) {
         snes_destroy(s);
     }
 }
+
+TEST(snes_gsu_ljmp_delay_slot) {
+    /* The byte behind an LJMP runs from the old bank and must not land in the new bank's (just emptied) cache: here
+     * bank 0's INC R1 sits at $8107, and bank 1 later runs its own $8107 (INC R2; STOP). Found by the 21b review. */
+    snes_t *s = snestu_fx_machine(1024, 0x15, 7);
+    static const uint8_t b0[] = {0xA8, 0x01, 0xF0, 0x0A, 0x81, 0x3D, 0x98, 0xD1}; /* IBT R8,#1; IWT R0,#$810A; LJMP R8; INC R1 */
+    static const uint8_t b1[] = {0xD2, 0x00, 0x01, 0xFF, 0x07, 0x81, 0x01};       /* $8107: INC R2; STOP; NOP; $810A: IWT R15,#$8107; NOP */
+    snestu_gsu_code(s, 0x8100, b0, sizeof b0);
+    memcpy(s->rom + 0x8000 + 0x107, b1, sizeof b1);
+    snestu_gsu_exec(s, 0x00, 0x8100, 5);
+    CHECK_EQ(snes_debug_gsu(s)->pbr, 0x01);
+    CHECK_EQ(snes_debug_gsu(s)->r[1], 1);
+    CHECK_EQ(snes_debug_gsu(s)->r[2], 1);
+    snes_destroy(s);
+}
