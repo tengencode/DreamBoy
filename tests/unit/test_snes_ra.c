@@ -29,6 +29,24 @@ TEST(snes_ra_peek_map) {
     snes_destroy(s);
 }
 
+TEST(snes_ra_peek_sa1) {
+    /* An SA-1 cartridge: BW-RAM as the cartridge RAM (256 KiB here), and I-RAM at 0x0A0000-0x0A07FF. */
+    snes_t *s = snestu_sa1_machine(1024, 0x35, 8);
+    for (int i = 0; i < 0x40000; i++) s->sram[i] = (uint8_t)(i * 5 + 2);
+    for (int i = 0; i < 0x800; i++) s->sa1.iram[i] = (uint8_t)(i * 11 + 3);
+    uint8_t buf[64];
+    CHECK_EQ(snes_ra_peek(s, 0x05FFF0, buf, 32), 16); /* the RAM's end */
+    CHECK(memcmp(buf, s->sram + 0x3FFF0, 16) == 0);
+    CHECK_EQ(snes_ra_peek(s, 0x060000, buf, 1), 0);
+    CHECK_EQ(snes_ra_peek(s, 0x09FFFF, buf, 4), 0);
+    CHECK_EQ(snes_ra_peek(s, 0x0A0000, buf, 16), 16);
+    CHECK(memcmp(buf, s->sa1.iram, 16) == 0);
+    CHECK_EQ(snes_ra_peek(s, 0x0A07F8, buf, 16), 8); /* I-RAM's end */
+    CHECK(memcmp(buf, s->sa1.iram + 0x7F8, 8) == 0);
+    CHECK_EQ(snes_ra_peek(s, 0x0A0800, buf, 1), 0);
+    snes_destroy(s);
+}
+
 TEST(snes_ra_peek_no_side_effects) {
     snes_t *s = snestu_machine(SNES_MAP_HIROM, 512, 0x02, 0x05);
     const char *text = "C9F7-8FDD 7E0010FF";

@@ -633,15 +633,15 @@ or I-RAM (`$00–$3F:$3000–$37FF`) is written every frame, so both CPUs read i
 CPUs (the SA-1's page table is marked as the CPU's is). **The memory view:** `0x0A0000–0x0A07FF` I-RAM (rcheevos'
 console 3), `0x020000–` BW-RAM as the cartridge RAM.
 
-- [ ] **Step 1: Failing tests** (`test_snes_sa1_state.c`): `snes_sa1_state_round_trip` (saved with both CPUs running,
+- [x] **Step 1: Failing tests** (`test_snes_sa1_state.c`): `snes_sa1_state_round_trip` (saved with both CPUs running,
   the SA-1 mid-DMA and mid-conversion, the timer counting: load, save again: the same bytes; 30 frames: the same
   hashes), `snes_sa1_state_refuses` (Review Focus 3), `snes_sa1_state_bad_values_safe` (Review Focus 3: each field at
   its largest), `snes_sa1_rewind`, `snes_sa1_save_file` (chips $32 / $35 with RAM bytes 5 and 8 → 32 KiB / 256 KiB;
   $34 → 0; save files of 0, 1, 255 KiB, 256 KiB + 1 bytes forgiving), `snes_sa1_cheats` (a raw code at `$40:0100` seen
   by the SA-1; one at `$00:3010` by both; a Game Genie code on ROM changes both CPUs' reads); in `test_snes_ra.c`,
   `snes_ra_peek_map` gains I-RAM at `0x0A0000` on an SA-1 cartridge and still nothing there on a plain one.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `snes: SA-1 states, rewind, save, cheats and its memory view`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `snes: SA-1 states, rewind, save, cheats and its memory view`.
 
 ### Task 12: Our own SA-1 ROM; the speed test
 

@@ -82,7 +82,7 @@ static void maths_run(snes_sa1_t *c) {
 
 /* A byte of the SA-1's map for the bit reader and the DMA: memory only, no register is touched. */
 uint8_t snes_sa1_peek(const snes_t *s, uint32_t a) {
-    const snes_page_t *pg = &s->sa1_page[(a & 0xFFFFFF) >> 13];
+    const snes_page_t *pg = &s->sa1_cheat_page[(a & 0xFFFFFF) >> 13]; /* (without the cheats' patches) */
     return pg->p ? pg->p[a & pg->mask] : 0;
 }
 
@@ -223,8 +223,7 @@ void snes_sa1_io_write(snes_t *s, uint16_t off, uint8_t v) {
     case 0x2215: hi(&c->vcnt, v & 1), snes_sa1_timer_plan(s); break;
     case 0x2225: /* BMAP: the SA-1's block at $6000 */
         c->bmap = v;
-        for (unsigned b = 0; b < 0x100; b += b == 0x3F ? 0x41 : 1)
-            s->sa1_page[b << 3 | 3] = snes_sa1_page(s, b, 0x6000, true);
+        snes_bus_map(s); /* (the whole map: the cheats' marks are made again with it) */
         break;
     case 0x2227: c->cbwe = v; break;
     case 0x222A: c->ciwp = v; break;

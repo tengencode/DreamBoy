@@ -32,14 +32,22 @@ static size_t hexes(const char *s, size_t len, size_t max, unsigned *v) {
     return i;
 }
 
-/* The Super FX's RAM for a bus address ($70-$71 / $F0-$F1, the $6000-$7FFF window), or NULL: a code there is a
- * write each frame, as in WRAM, so the GSU reads it too (the CPU's page may be the GSU's at that moment). */
-static uint8_t *gsu_ram_at(snes_t *s, uint32_t a) {
-    unsigned b = a >> 16 & 0x7F, off = a & 0xFFFF;
+/* The cartridge chip's RAM for a bus address, or NULL: a code there is a write each frame, as in WRAM, so the chip's
+ * processor reads it too. Super FX: its RAM at $70-$71 / $F0-$F1 and the $6000-$7FFF window (the CPU's page may be the
+ * GSU's at that moment). SA-1: BW-RAM at $40-$4F and the $6000-$7FFF window (the block BMAPS names when the frame
+ * ends), I-RAM at $3000-$37FF of the system banks; the write protection is not asked. */
+static uint8_t *chip_ram_at(snes_t *s, uint32_t a) {
+    unsigned b = a >> 16, off = a & 0xFFFF;
+    bool window = !(b & 0x40) && off >= 0x6000 && off < 0x8000;
+    if (s->coproc == SNES_COPROC_SA1) {
+        if (!(b & 0x40) && off >= 0x3000 && off < 0x3800) return &s->sa1.iram[off & 0x7FF];
+        if (!s->sram) return NULL;
+        if (b >= 0x40 && b < 0x50) return &s->sram[((b & 0xFu) << 16 | off) & s->sram_mask];
+        return window ? &s->sram[((s->sa1.bmaps & 0x1Fu) << 13 | (off & 0x1FFF)) & s->sram_mask] : NULL;
+    }
     if (s->coproc != SNES_COPROC_GSU || !s->sram) return NULL;
-    if (b == 0x70 || b == 0x71) return &s->sram[((b & 1u) << 16 | off) & s->sram_mask];
-    if (b < 0x40 && off >= 0x6000 && off < 0x8000) return &s->sram[(off & 0x1FFF) & s->sram_mask];
-    return NULL;
+    if ((b & 0x7F) == 0x70 || (b & 0x7F) == 0x71) return &s->sram[((b & 1u) << 16 | off) & s->sram_mask];
+    return window ? &s->sram[(off & 0x1FFF) & s->sram_mask] : NULL;
 }
 
 /* WRAM's place for a bus address, or -1 when it is not WRAM. */
@@ -152,31 +160,42 @@ snes_err_t snes_cheats_set(snes_t *s, const char *const *texts, const snes_cheat
         if (!texts[i] || read_text(texts[i], types[i], s->cheats, &got, SNES_MAX_CHEATS, &used) != 0) err = SNES_ERR_CHEAT;
     }
     s->ncheats = err == SNES_OK ? (uint16_t)got : 0;
-    for (size_t i = 0; i < s->ncheats; i++) /* the cartridge decides: the Super FX's RAM is written, not patched */
-        if (!s->cheats[i].genie && gsu_ram_at(s, s->cheats[i].addr)) s->cheats[i].write = true;
+    for (size_t i = 0; i < s->ncheats; i++) /* the cartridge decides: a chip's RAM is written, not patched */
+        if (!s->cheats[i].genie && chip_ram_at(s, s->cheats[i].addr)) s->cheats[i].write = true;
     if (s->rom) snes_bus_map(s); /* the read patches' pages */
     return err;
 }
 
-/* After the memory map is built: each read patch's byte, and every page that reads it, marked. */
-void snes_cheats_map(snes_t *s) {
-    memcpy(s->cheat_page, s->page, sizeof s->page);
+/* Marks every page of a table that reads a patched byte (by the byte's place in memory; a patch on something that is
+ * not memory, by its address, in the CPU's table only). */
+static void mark(snes_t *s, snes_page_t *page, const snes_page_t *plain, bool by_address) {
     for (size_t i = 0; i < s->ncheats; i++) {
-        snes_code_t *c = &s->cheats[i];
+        const snes_code_t *c = &s->cheats[i];
         if (c->write) continue;
-        const snes_page_t *own = &s->cheat_page[c->addr >> 13];
-        c->ptr = own->p ? own->p + (c->addr & own->mask) : NULL;
         for (unsigned n = 0; n < 2048; n++) {
-            const snes_page_t *pg = &s->cheat_page[n];
-            bool here = c->ptr ? pg->p && c->ptr >= pg->p && c->ptr <= pg->p + pg->mask : n == c->addr >> 13;
-            if (here) s->page[n] = (snes_page_t){NULL, 0, SNES_PG_CHEAT};
+            const snes_page_t *pg = &plain[n];
+            bool here = c->ptr ? pg->p && c->ptr >= pg->p && c->ptr <= pg->p + pg->mask : by_address && n == c->addr >> 13;
+            if (here) page[n] = (snes_page_t){NULL, 0, SNES_PG_CHEAT};
         }
     }
 }
 
-uint8_t snes_cheat_read(const snes_t *s, uint32_t a, uint8_t v) {
-    const snes_page_t *pg = &s->cheat_page[a >> 13];
-    const uint8_t *at = pg->p ? pg->p + (a & pg->mask) : NULL;
+/* After the memory map is built: each read patch's byte, and every page that reads it, marked - in the CPU's map
+ * and, on an SA-1 cartridge, in the SA-1's (so a ROM code changes what both processors read). */
+void snes_cheats_map(snes_t *s) {
+    memcpy(s->cheat_page, s->page, sizeof s->page);
+    for (size_t i = 0; i < s->ncheats; i++) {
+        snes_code_t *c = &s->cheats[i];
+        const snes_page_t *own = &s->cheat_page[c->addr >> 13];
+        if (!c->write) c->ptr = own->p ? own->p + (c->addr & own->mask) : NULL;
+    }
+    mark(s, s->page, s->cheat_page, true);
+    if (s->coproc != SNES_COPROC_SA1) return;
+    memcpy(s->sa1_cheat_page, s->sa1_page, sizeof s->sa1_page);
+    mark(s, s->sa1_page, s->sa1_cheat_page, false);
+}
+
+uint8_t snes_cheat_patch(const snes_t *s, const uint8_t *at, uint32_t a, uint8_t v) {
     for (size_t i = 0; i < s->ncheats; i++) {
         const snes_code_t *c = &s->cheats[i];
         if (c->write || (c->ptr ? c->ptr != at : c->addr != a)) continue;
@@ -185,12 +204,17 @@ uint8_t snes_cheat_read(const snes_t *s, uint32_t a, uint8_t v) {
     return v;
 }
 
+uint8_t snes_cheat_read(const snes_t *s, uint32_t a, uint8_t v) {
+    const snes_page_t *pg = &s->cheat_page[a >> 13];
+    return snes_cheat_patch(s, pg->p ? pg->p + (a & pg->mask) : NULL, a, v);
+}
+
 void snes_cheats_run(snes_t *s) {
     for (size_t i = 0; i < s->ncheats; i++) {
         const snes_code_t *c = &s->cheats[i];
         if (!c->write) continue;
         long at = wram_at(c->addr);
-        uint8_t *p = at >= 0 ? &s->wram[at] : gsu_ram_at(s, c->addr);
+        uint8_t *p = at >= 0 ? &s->wram[at] : chip_ram_at(s, c->addr);
         if (!c->has_compare || *p == c->compare) *p = c->value;
     }
 }

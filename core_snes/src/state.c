@@ -4,8 +4,8 @@
  * a 4-letter tag, a version and a length, followed by the bytes. A state loads only into this core running the same ROM
  * on the same TV system, and only when every chunk's tag, version and length match this build: everything is checked
  * first, so a refused state leaves the machine untouched. Bump a chunk's version by hand when the meaning of its struct
- * changes without its size changing. Chunks for the cartridge are present only when it has them (SRAM, DSP1; GSU / SA1
- * in 21b), so adding a chip never changes a plain game's states.
+ * changes without its size changing. Chunks for the cartridge are present only when it has them (SRAM, DSP1, GSU, SA1),
+ * so adding a chip never changes a plain game's states.
  *
  * A state may come from a file someone else made, so the values that pick a place in memory, index a table or keep a
  * loop going are checked (values_ok), and the memory map is built again (snes_bus_map). The ROM, the held keys, cheats
@@ -36,7 +36,7 @@ typedef struct {
 } chunk_t;
 
 enum { C_CPU, C_TIME, C_DMA, C_PPU, C_VRAM, C_CGRM, C_OAM, C_WRAM, C_SMP, C_ARAM, C_DSP, C_PICT, C_SND, C_MISC,
-       C_SRAM, C_DSP1, C_GSU, CHUNK_MAX };
+       C_SRAM, C_DSP1, C_GSU, C_SA1, CHUNK_MAX };
 
 #define PPU_REGS offsetof(snes_ppu_t, inidisp) /* the registers after VRAM, CGRAM and OAM */
 #define SMP_REGS offsetof(snes_apu_t, r)       /* the SMP's fields after its RAM */
@@ -59,6 +59,7 @@ static const chunk_t chunks[CHUNK_MAX] = {
     [C_SRAM] = {{'S', 'R', 'A', 'M'}, 1, 0, 0}, /* the cartridge RAM's size */
     [C_DSP1] = {{'D', 'S', 'P', '1'}, 1, offsetof(struct snes, dsp1), sizeof(snes_dsp1_t)},
     [C_GSU] = {{'G', 'S', 'U', ' '}, 1, offsetof(struct snes, gsu), sizeof(snes_gsu_t)},
+    [C_SA1] = {{'S', 'A', '1', ' '}, 1, offsetof(struct snes, sa1), sizeof(snes_sa1_t)},
 };
 
 _Static_assert(sizeof(bool) == 1, "the bool checks read one byte");
@@ -74,6 +75,7 @@ static bool present(const snes_t *s, int i) {
     return i == C_SRAM   ? s->sram != NULL
            : i == C_DSP1 ? s->cart.chip == SNES_CHIP_DSP1
            : i == C_GSU  ? s->coproc == SNES_COPROC_GSU
+           : i == C_SA1  ? s->coproc == SNES_COPROC_SA1
                          : true;
 }
 
@@ -199,7 +201,9 @@ static bool values_ok(const snes_t *s, const uint8_t *const data[]) {
            FIELD(data[C_SND], snes_audio_t, head) < SNES_AUDIO_BUF &&
            FIELD(data[C_SND], snes_audio_t, count) <= SNES_AUDIO_BUF && misc.wmadd <= 0x1FFFF && misc.memsel <= 1 &&
            misc.save_dirty <= 1 && (!present(s, C_DSP1) || snes_dsp1_state_ok(data[C_DSP1])) &&
-           (!present(s, C_GSU) || snes_gsu_state_ok(s, data[C_GSU], misc.clock));
+           (!present(s, C_GSU) || snes_gsu_state_ok(s, data[C_GSU], misc.clock)) &&
+           /* the SA-1's 65816 is the chunk's first member */
+           (!present(s, C_SA1) || (cpu_ok(data[C_SA1]) && snes_sa1_state_ok(s, data[C_SA1], misc.clock)));
 }
 
 size_t snes_state_size(const snes_t *s) {
@@ -266,8 +270,7 @@ static snes_err_t state_load(snes_t *s, const void *buf, size_t len) {
             memcpy(chunk_ptr(s, i), data[i], chunk_size(s, i));
         }
     }
-    /* Until the SA1 chunk (the 21b plan's Task 11) a state leaves the SA-1 as it was: only its clock follows. */
-    if (s->coproc == SNES_COPROC_SA1) s->sa1.clock = s->clock;
+    if (s->coproc == SNES_COPROC_SA1) snes_sa1_state_loaded(s);
     snes_bus_map(s); /* the memory map is built from the cartridge, never taken from the file */
     return SNES_OK;
 }

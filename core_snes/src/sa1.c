@@ -86,6 +86,10 @@ uint8_t snes_sa1_bus_read(snes_t *s, uint32_t a) {
     const snes_page_t *pg = &s->sa1_page[a >> 13];
     unsigned off = a & 0xFFFF, shift, mask;
     if (pg->p) return c->mdr = pg->p[a & pg->mask];
+    if (pg->kind == SNES_PG_CHEAT) { /* a page with a cheat's read patch: always memory underneath */
+        const uint8_t *at = s->sa1_cheat_page[a >> 13].p + (a & s->sa1_cheat_page[a >> 13].mask);
+        return c->mdr = snes_cheat_patch(s, at, a, *at);
+    }
     if (pg->kind == SNES_PG_IO) {
         if (is_iram(off)) return c->mdr = c->iram[off & 0x7FF];
         if (off >= 0x2200 && off < 0x2400) return c->mdr = snes_sa1_io_read(s, (uint16_t)off);
@@ -101,6 +105,7 @@ void snes_sa1_bus_write(snes_t *s, uint32_t a, uint8_t v) {
     const snes_page_t *pg = &s->sa1_page[a >> 13];
     unsigned off = a & 0xFFFF, shift, mask;
     c->mdr = v;
+    if (pg->kind == SNES_PG_CHEAT) pg = &s->sa1_cheat_page[a >> 13]; /* writes reach the memory underneath */
     if (pg->kind == SNES_PG_SRAM) {
         if (!bw_writable(s, own_lin(s, a), c->cbwe)) return;
         pg->p[a & pg->mask] = v;
@@ -123,6 +128,7 @@ void snes_sa1_bus_write(snes_t *s, uint32_t a, uint8_t v) {
 /* One access of the SA-1's processor: its time first, by what the address is. */
 static inline void access_time(snes_t *s, uint32_t a) {
     const snes_page_t *pg = &s->sa1_page[a >> 13];
+    if (pg->kind == SNES_PG_CHEAT) pg = &s->sa1_cheat_page[a >> 13];
     s->sa1.clock += pg->kind != SNES_PG_IO || is_iram(a & 0xFFFF) ? s->sa1_cost[pg->kind] : 2;
 }
 
@@ -223,6 +229,7 @@ static void timer_due(snes_t *s) {
 
 void snes_sa1_run(snes_t *s, uint64_t until) {
     snes_sa1_t *c = &s->sa1;
+    while (c->clock >= c->tm_next) timer_due(s); /* (a DMA started from the CPU's side moved the clock on) */
     if (c->clock >= until) return;
     if (c->ccnt & 0x60) { /* held in reset, or waiting: its clock follows the CPU's (the timer counts on: decided
                              here, fullsnes does not know) */
@@ -254,4 +261,22 @@ void snes_sa1_cpu_write(snes_t *s, uint32_t a, uint8_t v) {
     if (!bw_writable(s, lin, s->sa1.sbwe)) return;
     s->sram[lin & s->sram_mask] = v;
     s->save_dirty = true;
+}
+
+/* A chunk from a file someone else made. Refused: the lines that follow from the flags when they do not, a
+ * conversion state the chip cannot be in, and clocks out of step - the chip's at most a DMA's length (65,535 bytes of
+ * 4 clocks) and a few instructions ahead of the machine's and at most a frame behind, the IRQ's and the timer's start
+ * not after it. Everything else is masked where it is used (addresses, counts, modes), and the timer's next IRQ is
+ * worked out again after the load. */
+bool snes_sa1_state_ok(const snes_t *s, const uint8_t *chunk, uint64_t clock) {
+    (void)s;
+    snes_sa1_t c;
+    memcpy(&c, chunk, sizeof c);
+    return c.cpu_line == (c.sfr & c.sie & 0xA0) && c.nmi_line == (c.cfr & c.cie & 0x10) && c.cc1 <= 1 &&
+           c.cc2_row <= 15 && c.clock <= clock + 65535 * 4 + 4096 && clock <= c.clock + 500000 && c.irq_at <= c.clock &&
+           c.tm_base <= c.clock;
+}
+
+void snes_sa1_state_loaded(snes_t *s) {
+    snes_sa1_timer_plan(s);
 }

@@ -276,6 +276,7 @@ struct snes {
     snes_gsu_t gsu;
     snes_sa1_t sa1;
     snes_page_t sa1_page[2048]; /* the SA-1's own view of the cartridge (built by snes_sa1_map; never in a state) */
+    snes_page_t sa1_cheat_page[2048]; /* that view without the cheats' marks */
     uint8_t sa1_cost[SNES_PG_SRAM + 1]; /* master clocks an SA-1 access takes now, by page kind (IO: I-RAM) */
     uint16_t fb[SNES_WIDTH * SNES_HEIGHT];
     snes_page_t page[2048];
@@ -375,6 +376,7 @@ bool snes_dsp1_state_ok(const uint8_t *chunk); /* a state's DSP1 chunk is one th
 /* cheats.c */
 void snes_cheats_map(snes_t *s);  /* after page[] is built: marks the read patches' pages */
 uint8_t snes_cheat_read(const snes_t *s, uint32_t a, uint8_t v); /* a read on a marked page: v, or a patch's value */
+uint8_t snes_cheat_patch(const snes_t *s, const uint8_t *at, uint32_t a, uint8_t v); /* the same, by the byte read */
 void snes_cheats_run(snes_t *s);  /* the RAM writes, as a frame ends */
 
 /* state.c */
@@ -406,6 +408,9 @@ void snes_sa1_start(snes_t *s);                        /* CCNT's reset bit let g
 void snes_sa1_irq_update(snes_t *s);                   /* its interrupt flags or enables changed */
 bool snes_sa1_irq(const snes_t *s, uint64_t *at);      /* its IRQ line to the CPU and when it rose */
 void snes_sa1_map(snes_t *s);                          /* the SA-1's page table */
+/* A state's SA1 chunk is one the chip can be in, beside a machine at `clock` (its 65816 is checked by state.c). */
+bool snes_sa1_state_ok(const snes_t *s, const uint8_t *chunk, uint64_t clock);
+void snes_sa1_state_loaded(snes_t *s);                 /* after a state load: what follows from the registers */
 snes_page_t snes_sa1_page(snes_t *s, unsigned b, unsigned off, bool own); /* a cartridge page, by side */
 uint8_t snes_sa1_cpu_read(snes_t *s, uint32_t a);      /* the CPU (or its DMA) on a SNES_PG_SA1 page: BW-RAM */
 void snes_sa1_cpu_write(snes_t *s, uint32_t a, uint8_t v);
