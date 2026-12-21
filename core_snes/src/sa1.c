@@ -244,6 +244,7 @@ static inline uint32_t cpu_lin(const snes_t *s, uint32_t a) {
 
 uint8_t snes_sa1_cpu_read(snes_t *s, uint32_t a) {
     snes_sa1_run(s, s->clock);
+    if (s->sa1.cc1) return snes_sa1_conv1(s, cpu_lin(s, a)); /* character conversion type 1: tiles, not the bitmap */
     return s->sram[cpu_lin(s, a) & s->sram_mask];
 }
 

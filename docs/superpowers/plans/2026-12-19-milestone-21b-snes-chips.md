@@ -608,14 +608,14 @@ BW-RAM, I-RAM; bit 2 destination: I-RAM, BW-RAM; bit 4 conversion type; bit 5 co
   tile row at `DDA` in I-RAM in the depth `CDMA` gives, rows advancing through the tile and the tiles one after
   another (fullsnes).
 
-- [ ] **Step 1: Failing tests** (`test_snes_sa1_dma.c`): `snes_sa1_dma_normal` (each source and destination, the
+- [x] **Step 1: Failing tests** (`test_snes_sa1_dma.c`): `snes_sa1_dma_normal` (each source and destination, the
   clocks, the end IRQ), `snes_sa1_conv_type1` (bitmaps of 2 / 4 / 8 bpp and widths 1, 8 and 32 characters: the CPU's
   DMA to VRAM gives tiles equal to the planar reference), `snes_sa1_conv_type2` (each depth, two tiles), `snes_sa1_dma_edges`
   (Review Focus 2: `DTC` = 0 and 65,535, a destination crossing I-RAM's end, width 32 in 8 bpp: no sanitizer report),
   `snes_sa1_dma_vs_cpu` (Review Focus 4: the CPU's DMA reads BW-RAM while the SA-1 writes it: two runs, the same
   bytes).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `snes: the SA-1's DMA and both character conversions`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `snes: the SA-1's DMA and both character conversions`.
 
 ### Task 11: The SA-1 — states, rewind, the save file, cheats and the memory view
 

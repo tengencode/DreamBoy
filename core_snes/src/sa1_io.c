@@ -37,7 +37,7 @@ static inline void hi(uint16_t *r, uint8_t v) {
 }
 
 /* The IRQ line to the CPU: its flags AND its enables; it rose at `now`. */
-static void cpu_line(snes_t *s, uint64_t now) {
+void snes_sa1_cpu_line(snes_t *s, uint64_t now) {
     snes_sa1_t *c = &s->sa1;
     uint8_t line = c->sfr & c->sie & 0xA0;
     if (line && !c->cpu_line) c->irq_at = now;
@@ -80,15 +80,16 @@ static void maths_run(snes_sa1_t *c) {
     c->mb = 0;
 }
 
-/* A byte of the SA-1's map for the bit reader: memory only, no register is touched. */
-static inline uint32_t peek(const snes_t *s, uint32_t a) {
+/* A byte of the SA-1's map for the bit reader and the DMA: memory only, no register is touched. */
+uint8_t snes_sa1_peek(const snes_t *s, uint32_t a) {
     const snes_page_t *pg = &s->sa1_page[(a & 0xFFFFFF) >> 13];
     return pg->p ? pg->p[a & pg->mask] : 0;
 }
 
 static uint16_t vdp(const snes_t *s) {
     uint32_t a = s->sa1.vpos >> 3;
-    return (uint16_t)((peek(s, a) | peek(s, a + 1) << 8 | peek(s, a + 2) << 16) >> (s->sa1.vpos & 7));
+    uint32_t v = snes_sa1_peek(s, a) | snes_sa1_peek(s, a + 1) << 8 | (uint32_t)snes_sa1_peek(s, a + 2) << 16;
+    return (uint16_t)(v >> (s->sa1.vpos & 7));
 }
 
 static inline void bits_advance(snes_sa1_t *c) {
@@ -103,12 +104,31 @@ uint8_t snes_sa1_reg_read(snes_t *s, uint16_t off) {
     return s->mdr;
 }
 
+/* CDMA, SDA and DDA are written from both sides (fullsnes); true when off was one of them. */
+static bool shared_write(snes_t *s, uint16_t off, uint8_t v, uint64_t now) {
+    snes_sa1_t *c = &s->sa1;
+    unsigned shift = (off - 0x2232u) % 3 * 8;
+    if (off == 0x2231) {
+        c->cdma = v;
+        if (v & 0x80) c->cc1 = 0; /* type 1 ends */
+    } else if (off >= 0x2232 && off <= 0x2234) {
+        c->sda = (c->sda & ~(0xFFu << shift)) | (uint32_t)v << shift;
+    } else if (off >= 0x2235 && off <= 0x2237) {
+        c->dda = (c->dda & ~(0xFFu << shift)) | (uint32_t)v << shift;
+        if (off != 0x2235) snes_sa1_dda_written(s, off == 0x2237, now);
+    } else {
+        return false;
+    }
+    return true;
+}
+
 void snes_sa1_reg_write(snes_t *s, uint16_t off, uint8_t v) {
     snes_sa1_t *c = &s->sa1;
     if (off >= 0x3000) {
         if (c->siwp >> (off >> 8 & 7) & 1) c->iram[off & 0x7FF] = v;
         return;
     }
+    if (shared_write(s, off, v, s->clock)) return;
     switch (off) {
     case 0x2200: { /* CCNT: the message, NMI, reset, wait, IRQ */
         uint8_t old = c->ccnt;
@@ -119,11 +139,11 @@ void snes_sa1_reg_write(snes_t *s, uint16_t off, uint8_t v) {
     } break;
     case 0x2201: /* SIE */
         c->sie = v;
-        cpu_line(s, s->clock);
+        snes_sa1_cpu_line(s, s->clock);
         break;
     case 0x2202: /* SIC */
         c->sfr &= (uint8_t)~(v & 0xA0);
-        cpu_line(s, s->clock);
+        snes_sa1_cpu_line(s, s->clock);
         break;
     case 0x2203: lo(&c->crv, v); break;
     case 0x2204: hi(&c->crv, v); break;
@@ -172,11 +192,16 @@ uint8_t snes_sa1_io_read(snes_t *s, uint16_t off) {
 
 void snes_sa1_io_write(snes_t *s, uint16_t off, uint8_t v) {
     snes_sa1_t *c = &s->sa1;
+    if (shared_write(s, off, v, c->clock)) return;
+    if (off >= 0x2240 && off < 0x2250) {
+        snes_sa1_brf_write(s, off & 15, v);
+        return;
+    }
     switch (off) {
     case 0x2209: /* SCNT: the message, the CPU's vector choice (cpu.c), its IRQ */
         c->scnt = v;
         c->sfr |= v & 0x80;
-        cpu_line(s, c->clock);
+        snes_sa1_cpu_line(s, c->clock);
         break;
     case 0x220A: /* CIE */
         c->cie = v;
@@ -203,6 +228,13 @@ void snes_sa1_io_write(snes_t *s, uint16_t off, uint8_t v) {
         break;
     case 0x2227: c->cbwe = v; break;
     case 0x222A: c->ciwp = v; break;
+    case 0x2230: /* DCNT: a new set-up; only type 1 stays on through it */
+        c->dcnt = v;
+        if ((v & 0x30) != 0x30) c->cc1 = 0;
+        c->cc2_row = 0;
+        break;
+    case 0x2238: lo(&c->dtc, v); break;
+    case 0x2239: hi(&c->dtc, v); break;
     case 0x223F: c->bbf = v; break;
     case 0x2250: /* MCNT */
         c->mcnt = v & 3;

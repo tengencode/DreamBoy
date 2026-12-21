@@ -206,11 +206,17 @@ typedef struct {
     uint8_t bbf;         /* $223F: bit 7 the bitmap view's depth (0: 4 bits, 1: 2 bits a pixel) */
     uint8_t mcnt, of;    /* $2250: the maths mode (0 multiply, 1 divide, 2 and 3 sum); $230B bit 7: the sum overflowed */
     uint8_t vbd;         /* $2258: the bit reader's length (bits 0-3, 0 = 16) and bit 7, auto-increment */
+    uint8_t dcnt, cdma;  /* $2230, $2231: the DMA's and the character conversion's control */
+    uint8_t cc1;         /* 1 while conversion type 1 is on: the CPU reads BW-RAM as tiles */
+    uint8_t cc2_row;     /* conversion type 2: the next row of the two-character buffer, 0-15 */
+    uint8_t brf[16];     /* $2240-$224F: two rows of 8 pixels for conversion type 2 */
     uint16_t crv, cnv, civ; /* $2203-$2208: the SA-1's reset, NMI and IRQ vectors */
     uint16_t snv, siv;   /* $220C-$220F: the CPU's NMI and IRQ vectors when SCNT says so */
     uint16_t hcnt, vcnt; /* $2212-$2215: the timer's targets, 9 bits */
     uint16_t lat_h, lat_v; /* HCR / VCR as a read of $2302 latched them */
     uint16_t ma, mb;     /* $2251-$2254: the maths unit's operands */
+    uint16_t dtc;        /* $2238-$2239: the DMA's byte count */
+    uint32_t sda, dda;   /* $2232-$2237: the DMA's source and destination, 24 bits */
     uint32_t tm_period;  /* master clocks between two timer IRQs */
     uint32_t vda;        /* $2259-$225B as written */
     uint32_t vpos;       /* the bit reader's place: a bit number of the SA-1's address space (27 bits) */
@@ -413,6 +419,13 @@ void snes_sa1_reg_write(snes_t *s, uint16_t off, uint8_t v);
 uint8_t snes_sa1_io_read(snes_t *s, uint16_t off);     /* $2200-$23FF from the SA-1 */
 void snes_sa1_io_write(snes_t *s, uint16_t off, uint8_t v);
 void snes_sa1_timer_plan(snes_t *s);                   /* the timer's next IRQ, from its registers */
+void snes_sa1_cpu_line(snes_t *s, uint64_t now);       /* the CPU's flags or enables changed at `now` */
+uint8_t snes_sa1_peek(const snes_t *s, uint32_t a);    /* a byte of the SA-1's map: memory only, else 0 */
+
+/* sa1_dma.c: the SA-1's DMA and character conversions */
+void snes_sa1_dda_written(snes_t *s, bool high, uint64_t now); /* DDA's second (or third: high) byte: a start */
+void snes_sa1_brf_write(snes_t *s, unsigned i, uint8_t v);     /* a pixel into BRF: conversion type 2 */
+uint8_t snes_sa1_conv1(snes_t *s, uint32_t lin);       /* the CPU's read of BW-RAM offset lin during type 1 */
 
 /* gsu_plot.c: each returns the RAM bytes it moved (gsu.c charges their time) */
 unsigned snes_gsu_plot(snes_t *s);                     /* PLOT: COLR at (R1, R2) into the pixel cache, R1 + 1 */
