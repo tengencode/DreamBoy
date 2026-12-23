@@ -121,8 +121,8 @@ class DeltaSkinTest {
 
     @Test
     fun problems() {
-        assertEquals(SkinProblem.OTHER_CONSOLE, problem(minimal(type = "com.rileytestut.delta.game.snes")))
-        assertEquals("This skin is for another console. Only NES, Game Boy, Game Boy Color and GBA skins work.",
+        assertEquals(SkinProblem.OTHER_CONSOLE, problem(minimal(type = "com.rileytestut.delta.game.n64")))
+        assertEquals("This skin is for another console. Only SNES, NES, Game Boy, Game Boy Color and GBA skins work.",
             SkinProblem.OTHER_CONSOLE.message)
         assertEquals(SkinProblem.NO_PHONE_LAYOUT, problem(minimal(phone = """"ipad": {"standard": {}}""")))
         assertEquals(SkinProblem.NOT_A_SKIN, problem("{"))
@@ -180,5 +180,33 @@ class DeltaSkinTest {
         val nes = DeltaSkin.parse(minimal(DeltaSkin.NES, phone)).upright!!.items
         assertEquals(listOf(KeyMap.B, 0), nes.map { it.bits }) // the item with only L is gone
         assertEquals(listOf(DeltaSkin.Action.QUICK_SAVE), nes[1].actions)
+    }
+
+    /** 21d: Delta's SNES skins are the SNES family's. */
+    @Test
+    fun anSnesSkinIsTheSnesFamilys() {
+        assertEquals("snes", DeltaSkin.parse(minimal(DeltaSkin.SNES)).family)
+        assertEquals("snes", DeltaSkin.parse(minimal("Com.RileyTestut.Delta.Game.SNES")).family)
+    }
+
+    /** One item for each of [inputs], in a skin of [type]: the bits each presses. */
+    private fun bitsOf(type: String, vararg inputs: String): List<Int> {
+        fun item(input: String) = """{"inputs": [$input], "frame": {"x": 1, "y": 2, "width": 3, "height": 4}}"""
+        val phone = portrait.replace(item("\"a\""), inputs.joinToString(",", transform = ::item))
+        assertTrue(phone != portrait)
+        return DeltaSkin.parse(minimal(type, phone)).upright!!.items.map { it.bits }
+    }
+
+    @Test
+    fun xAndYPressTheirButtonsInAnSnesSkin() {
+        assertEquals(listOf(KeyMap.X, KeyMap.Y, KeyMap.L, KeyMap.R, KeyMap.X or KeyMap.Y),
+            bitsOf(DeltaSkin.SNES, "\"x\"", "\"y\"", "\"l\"", "\"r\"", "\"x\", \"y\""))
+    }
+
+    @Test
+    fun xAndYPressNothingInAGbaSkin() {
+        for (type in listOf(DeltaSkin.GBA, DeltaSkin.GBC, DeltaSkin.NES)) {
+            assertEquals(type, listOf(KeyMap.A), bitsOf(type, "\"x\"", "\"y\"", "\"a\", \"x\"")) // the first two are gone
+        }
     }
 }

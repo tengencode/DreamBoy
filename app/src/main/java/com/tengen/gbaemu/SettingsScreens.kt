@@ -170,9 +170,12 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
     val chosenGba = chosen(Console.GBA.family)
     val chosenGb = chosen(Console.GB.family)
     val chosenNes = chosen(Console.NES.family)
+    val chosenSnes = chosen(Console.SNES.family)
+    val chosenSkins = listOfNotNull(chosenGba, chosenGb, chosenNes, chosenSnes)
     val builtIn = Skins.at(s.skin).name
-    val skinName = if (chosenGba == null && chosenGb == null && chosenNes == null) builtIn
-        else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn} · NES: ${chosenNes?.name ?: builtIn} · Sega: $builtIn"
+    val skinName = if (chosenSkins.isEmpty()) builtIn
+        else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn} · NES: ${chosenNes?.name ?: builtIn} · " +
+            "SNES: ${chosenSnes?.name ?: builtIn} · Sega: $builtIn"
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) { // the sign-in fields stay above the keyboard
             ScreenHeader(page.title, onBack = onBack, subtitle = if (page == SettingsPage.LICENCE) Licences.SHIPPED[licence].part else null)
@@ -275,19 +278,21 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         val gg = "For Game Gear games"
                         NavRow(Icons.Filled.StayCurrentPortrait, "Edit Game Gear upright layout", gg) { onEditLayout(false, "gg") }
                         NavRow(Icons.Filled.StayCurrentLandscape, "Edit Game Gear sideways layout", gg) { onEditLayout(true, "gg") }
-                        // SNES games (21d): the NES's picture with L, R, X and Y. (Imported skins for them: Task 8.)
+                        // SNES games (21d): the NES's picture with L, R, X and Y.
                         val snes = "For SNES games"
-                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit SNES upright layout", snes) { onEditLayout(false, "snes") }
-                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit SNES sideways layout", snes, last = true) { onEditLayout(true, "snes") }
+                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit SNES upright layout", if (chosenSnes?.upright == true) own else snes,
+                            enabled = chosenSnes?.upright != true) { onEditLayout(false, "snes") }
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit SNES sideways layout", if (chosenSnes?.sideways == true) own else snes,
+                            enabled = chosenSnes?.sideways != true, last = true) { onEditLayout(true, "snes") }
                         }
                     }
                     SettingsPage.SKIN -> {
                         // The built-in skin is always in use: Sega games have no imported ones (20b).
                         SkinGrid(s.skin, importedSkins,
-                            setOfNotNull(chosenGba?.number, chosenGb?.number, chosenNes?.number), onPick = { onChange(s.withBuiltIn(it)) },
+                            chosenSkins.map { it.number }.toSet(), onPick = { onChange(s.withBuiltIn(it)) },
                             onPickImported = { n, family -> onChange(s.withImported(family, n)) }, onImport = onImportSkin,
                             onRemove = onRemoveSkin)
-                        Help("Import skins made for the Delta emulator (.deltaskin files) for NES, Game Boy, Game Boy Color or GBA. " +
+                        Help("Import skins made for the Delta emulator (.deltaskin files) for SNES, NES, Game Boy, Game Boy Color or GBA. " +
                             "Each console keeps its own imported skin; a built-in skin is for every console. " +
                             "Master System, Game Gear and SG-1000 games use the built-in skin. " +
                             "Press and hold an imported skin to remove it.")

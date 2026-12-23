@@ -306,7 +306,7 @@ class ScreensTest {
         assertEquals(1, changed.skin) // a built-in skin: the imported one is no longer chosen
         assertEquals(0, changed.skinImport)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: Bumble · Game Boy: ${Skins.at(5).name} · NES: ${Skins.at(5).name} · Sega: ${Skins.at(5).name}").assertIsDisplayed() // the Skin row names each family's skin
+        compose.onNodeWithText("GBA: Bumble · Game Boy: ${Skins.at(5).name} · NES: ${Skins.at(5).name} · SNES: ${Skins.at(5).name} · Sega: ${Skins.at(5).name}").assertIsDisplayed() // the Skin row names each family's skin
         compose.onNodeWithText("This skin sets its own layout").assertIsDisplayed() // upright: the skin covers it
         compose.onNodeWithText("Edit GBA upright layout").performClick()
         compose.onNodeWithText("Edit GBA sideways layout").performClick()
@@ -314,11 +314,12 @@ class ScreensTest {
         assertEquals(listOf(true), edited) // only sideways opens
     }
 
-    /** One imported skin per family that can have one, each with both layouts, all three chosen. */
-    private val threeSkins = listOf(ImportedSkin(2, "Bumble", null, upright = true, sideways = true),
+    /** One imported skin per family that can have one, each with both layouts, all four chosen. */
+    private val everySkin = listOf(ImportedSkin(2, "Bumble", null, upright = true, sideways = true),
         ImportedSkin(3, "Pocket", null, upright = true, sideways = true, family = "gb"),
-        ImportedSkin(4, "Brick", null, upright = true, sideways = true, family = "nes"))
-    private val allImported = Settings(skin = 1, skinImport = 2, skinImportGb = 3, skinImportNes = 4)
+        ImportedSkin(4, "Brick", null, upright = true, sideways = true, family = "nes"),
+        ImportedSkin(5, "Super", null, upright = true, sideways = true, family = "snes"))
+    private val allImported = Settings(skin = 1, skinImport = 2, skinImportGb = 3, skinImportNes = 4, skinImportSnes = 5)
 
     /** 20b: Sega games have no imported skins, so the built-in one is in use whatever the other consoles chose. */
     @Test
@@ -327,12 +328,12 @@ class ScreensTest {
             AppTheme {
                 SettingsScreen(SettingsPage.SKIN, allImported, KeyBindings(MemoryStore()), 0, "Built-in",
                     onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {},
-                    onChooseBios = {}, onBuiltInBios = {}, importedSkins = threeSkins)
+                    onChooseBios = {}, onBuiltInBios = {}, importedSkins = everySkin)
             }
         }
         compose.onNodeWithText("Ice").performScrollTo().assertIsSelected()
         compose.onNodeWithText("Plain").performScrollTo().assertIsNotSelected()
-        for (s in threeSkins) compose.onNodeWithText(s.name).performScrollTo().assertIsSelected()
+        for (s in everySkin) compose.onNodeWithText(s.name).performScrollTo().assertIsSelected()
         compose.onNodeWithText("Master System, Game Gear and SG-1000 games use the built-in skin", substring = true)
             .performScrollTo().assertIsDisplayed()
     }
@@ -344,10 +345,10 @@ class ScreensTest {
             AppTheme {
                 SettingsScreen(SettingsPage.TOUCH, allImported, KeyBindings(MemoryStore()), 0, "Built-in",
                     onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {},
-                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, family -> edited += side to family }, importedSkins = threeSkins)
+                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, family -> edited += side to family }, importedSkins = everySkin)
             }
         }
-        compose.onAllNodesWithText("This skin sets its own layout").assertCountEquals(6) // the GBA, Game Boy and NES rows
+        compose.onAllNodesWithText("This skin sets its own layout").assertCountEquals(8) // the GBA, Game Boy, NES and SNES rows
         compose.onAllNodesWithText("For Master System and SG-1000 games").assertCountEquals(2)
         compose.onAllNodesWithText("For Game Gear games").assertCountEquals(2)
         compose.onNodeWithText("Edit Master System upright layout").performScrollTo().performClick()
@@ -378,7 +379,7 @@ class ScreensTest {
         compose.onNodeWithText("Ice").performScrollTo().performClick() // a built-in skin: back from both
         assertEquals(Settings(skin = 1), changed)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: Plain · Game Boy: Pocket · NES: Plain · Sega: Plain").assertIsDisplayed()
+        compose.onNodeWithText("GBA: Plain · Game Boy: Pocket · NES: Plain · SNES: Plain · Sega: Plain").assertIsDisplayed()
         for (row in listOf("Edit GBA upright layout", "Edit GBA sideways layout", "Edit Game Boy upright layout", "Edit Game Boy sideways layout")) {
             compose.onNodeWithText(row).performScrollTo().performClick()
         }
@@ -404,10 +405,37 @@ class ScreensTest {
         compose.onNodeWithText("Bumble").performScrollTo().performClick() // a GBA skin: the NES choice stays
         assertEquals(Settings(skin = 3, skinImport = 2, skinImportNes = 4), changed)
         page.value = SettingsPage.TOUCH
-        compose.onNodeWithText("GBA: ${Skins.at(3).name} · Game Boy: ${Skins.at(3).name} · NES: Famous · Sega: ${Skins.at(3).name}").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("GBA: ${Skins.at(3).name} · Game Boy: ${Skins.at(3).name} · NES: Famous · SNES: ${Skins.at(3).name} · Sega: ${Skins.at(3).name}").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Edit NES upright layout").performScrollTo().performClick() // the skin sets its own: off
         compose.onNodeWithText("Edit NES sideways layout").performScrollTo().performClick()
         assertEquals(listOf(true to "nes"), edited)
+    }
+
+    /** 21d: the same for an SNES skin. */
+    @Test
+    fun theSkinPageShowsTheChosenSnesSkin() {
+        var changed = Settings()
+        val edited = ArrayList<Pair<Boolean, String>>()
+        val page = mutableStateOf(SettingsPage.SKIN)
+        val skins = listOf(ImportedSkin(4, "Famous", null, upright = true, sideways = true, family = "nes"),
+            ImportedSkin(5, "Super", null, upright = true, sideways = false, family = "snes"))
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(page.value, Settings(skin = 3, skinImportSnes = 5), KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = { changed = it }, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, family -> edited += side to family }, importedSkins = skins)
+            }
+        }
+        compose.onNodeWithText("SNES").performScrollTo().assertIsDisplayed() // the SNES skin's console mark
+        compose.onNodeWithText("Super").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Famous").performScrollTo().assertIsNotSelected().performClick() // the SNES choice stays
+        assertEquals(Settings(skin = 3, skinImportNes = 4, skinImportSnes = 5), changed)
+        page.value = SettingsPage.TOUCH
+        val builtIn = Skins.at(3).name
+        compose.onNodeWithText("GBA: $builtIn · Game Boy: $builtIn · NES: $builtIn · SNES: Super · Sega: $builtIn").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Edit SNES upright layout").performScrollTo().performClick() // the skin sets its own: off
+        compose.onNodeWithText("Edit SNES sideways layout").performScrollTo().performClick()
+        assertEquals(listOf(true to "snes"), edited)
     }
 
     /** 19b: NES games have their own layout rows, which open the NES family's editor. */

@@ -501,20 +501,20 @@ imported skin), `MainActivity.kt` only if the missing-skin pass over `Console.FA
 `DeltaSkinTest`, `SettingsTest`, `SkinFilesTest`, `ScreensTest`, `UiTextTest`. **Through impeccable:** the Skin page
 with a fourth imported family, its summary line and help.
 
-- [ ] **Step 1: Failing tests.** `DeltaSkinTest`: `anSnesSkinIsTheSnesFamilys` (the type in any case),
+- [x] **Step 1: Failing tests.** `DeltaSkinTest`: `anSnesSkinIsTheSnesFamilys` (the type in any case),
   `xAndYPressTheirButtonsInAnSnesSkin` (items with inputs `x`, `y`, `l`, `r` → `KeyMap.X`, `Y`, `L`, `R`),
   `xAndYPressNothingInAGbaSkin`, `problems()` with the n64 type as the other console and the new message.
   `SettingsTest`: `aSettingsFileFrom16xReadsAsBefore` (no SNES key → 0; the GBA, Game Boy and NES choices unchanged —
   Review Focus 1), `eachFamilyKeepsItsOwnSkin` gains SNES, `aMissingSnesSkinClearsOnlyItsOwnFamily`,
   `segaFamiliesStillNeverGetAnImportedSkin`. `SkinFilesTest.anSnesSkinIsOnlyTheSnesFamilys`. On-device
   `ScreensTest.theSkinPageShowsTheChosenSnesSkin` (its "SNES" mark).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `jvmtest`, `androidtest` pass. On the emulator: each of three built-in skins colours `Super
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** `jvmtest`, `androidtest` pass. On the emulator: each of three built-in skins colours `Super
   Demo.sfc`; `Demo SNES.deltaskin` imports, is chosen, and a homebrew SNES game plays in it (its X and Y areas act
   in the game; Menu, fast-forward, quick save and load work); a GBA game keeps its own skin; screenshots
   `.impeccable/review/21d-t8-*`.
-- [ ] **Step 5:** Commit `app: Delta skins for SNES games`.
+- [x] **Step 5:** Commit `app: Delta skins for SNES games`.
 
 ### Task 9: UPS and BPS patches for SNES files with and without a copier header
 

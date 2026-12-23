@@ -98,7 +98,7 @@ class SkinFilesTest {
         assertEquals(SkinProblem.NOT_A_SKIN, problem(f, ByteArrayInputStream("not a zip at all".toByteArray())))
         assertEquals(SkinProblem.NOT_A_SKIN, problem(f, zip("readme.txt" to "hi")))
         assertEquals(SkinProblem.NOT_A_SKIN, problem(f, zip("info.json" to "{ broken")))
-        assertEquals(SkinProblem.OTHER_CONSOLE, problem(f, zip("info.json" to info(type = "com.rileytestut.delta.game.snes"), "p.png" to "a")))
+        assertEquals(SkinProblem.OTHER_CONSOLE, problem(f, zip("info.json" to info(type = "com.rileytestut.delta.game.n64"), "p.png" to "a")))
         assertEquals(SkinProblem.PICTURE_MISSING, problem(f, zip("info.json" to info())))
         assertEquals(SkinProblem.NOT_A_SKIN, problem(f, zip("info.json" to info(image = "../p.png"), "p.png" to "a")))
         assertEquals(SkinProblem.NOT_A_SKIN, problem(f, zip("info.json" to info(), "p.png" to "a", "../evil.txt" to "x")))
@@ -149,5 +149,16 @@ class SkinFilesTest {
         assertNull(chosenSkin(Settings(skinImportGb = nes.number), "gb", f.list()))
         assertEquals(nes.number, chosenSkin(Settings(skinImportNes = nes.number), "nes", f.list())?.number)
         assertNull(chosenSkin(Settings(skinImportNes = 9), "nes", f.list())) // 9: its folder is gone
+    }
+
+    /** 21d: the same for an SNES skin. */
+    @Test
+    fun anSnesSkinIsOnlyTheSnesFamilys() {
+        val f = files()
+        val snes = f.import(zip("info.json" to info(type = DeltaSkin.SNES), "p.png" to "a"))
+        assertEquals("snes", snes.skin.family)
+        val everywhere = Settings(skinImport = snes.number, skinImportGb = snes.number, skinImportNes = snes.number, skinImportSnes = snes.number)
+        assertEquals(listOf("snes"), Console.FAMILIES.filter { chosenSkin(everywhere, it, f.list()) != null })
+        assertNull(chosenSkin(Settings(skinImportSnes = 9), "snes", f.list())) // 9: its folder is gone
     }
 }
