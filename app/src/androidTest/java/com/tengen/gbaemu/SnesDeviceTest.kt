@@ -258,6 +258,28 @@ class SnesDeviceTest {
         runFrames(10)
     }
 
+    /** Review focus 4. */
+    @Test
+    fun aStateFromTheOtherTvSystemIsRefused() {
+        load(demo())
+        val state = File(dir, "ntsc.state")
+        assertTrue(NativeBridge.saveState(state.path))
+        NativeBridge.setGameOverrides(-1, -1, 1)
+        load(demo())
+        assertEquals(1, NativeBridge.tvSystem())
+        assertEquals(NativeBridge.ERR_STATE, NativeBridge.loadState(state.path))
+        assertEquals(NativeBridge.CONSOLE_SNES, NativeBridge.console())
+        runFrames(10)
+    }
+
+    @Test
+    fun autoIsRemembered() {
+        val settings = GameSettings(MemoryStore())
+        load(europeanDemo())
+        settings.rememberTv("dddd0007", NativeBridge.tvSystem()) // as MainActivity.openRead does
+        assertEquals(1, settings.detectedTv("dddd0007"))
+    }
+
     @Test
     fun theChipCartridgesRun() {
         for (name in listOf("snes_dsp1.sfc", "snes_superfx.sfc", "snes_sa1.sfc")) {

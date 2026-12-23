@@ -718,6 +718,23 @@ class ScreensTest {
         assertEquals(GameSettings.TV_NTSC, changed?.tv)
     }
 
+    /** 21d: an SNES game's too. */
+    @Test
+    fun anSnesGamesSettingsShowTheTvSystem() {
+        var changed: GameSettings.Game? = null
+        compose.setContent {
+            AppTheme {
+                GameSettingsDialog("Super Demo", GameSettings.Game(), null, onChange = { changed = it }, onDone = {},
+                    console = Console.SNES, detectedTv = GameSettings.TV_NTSC)
+            }
+        }
+        for (text in listOf("TV system", "Auto", "60 Hz", "50 Hz")) compose.onNodeWithText(text).assertIsDisplayed()
+        compose.onNodeWithText("Auto chose 60 Hz the last time", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Save type").assertDoesNotExist()
+        compose.onNodeWithText("50 Hz").performClick()
+        assertEquals(GameSettings.TV_PAL, changed?.tv)
+    }
+
     @Test
     fun aGbaGamesSettingsAreAsBefore() {
         compose.setContent {

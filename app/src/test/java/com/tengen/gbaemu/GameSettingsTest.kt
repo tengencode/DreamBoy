@@ -98,6 +98,25 @@ class GameSettingsTest {
         assertEquals(GameSettings.TV_PAL, again.detectedTv("cccc0005"))
     }
 
+    /** 21d: the same for an SNES game beside a 1.6.x store's NES, Master System and Game Boy ones. */
+    @Test
+    fun aStoreFrom16xReadsAsBefore() {
+        val store = MemoryStore()
+        store.put("aaaa0003.tv", GameSettings.TV_PAL) // an NES game's
+        store.put("cccc0005.detected_tv", GameSettings.TV_NTSC) // a Master System game's
+        store.put("bbbb0002.look", 3) // a grey Game Boy game's
+        val gs = GameSettings(store)
+        assertEquals(GameSettings.AUTO, gs.of("dddd0007").tv) // an SNES game, new here
+        gs.set("dddd0007", GameSettings.Game(tv = GameSettings.TV_PAL))
+        gs.rememberTv("dddd0007", GameSettings.TV_NTSC)
+        val again = GameSettings(store)
+        assertEquals(GameSettings.TV_PAL, again.of("aaaa0003").tv)
+        assertEquals(GameSettings.TV_NTSC, again.detectedTv("cccc0005"))
+        assertEquals(3, again.of("bbbb0002").look)
+        assertEquals(GameSettings.TV_PAL, again.of("dddd0007").tv)
+        assertEquals(GameSettings.TV_NTSC, again.detectedTv("dddd0007"))
+    }
+
     @Test
     fun detectedTvIsRemembered() {
         val store = MemoryStore()

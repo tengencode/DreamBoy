@@ -358,15 +358,15 @@ on-device `ScreensTest`, `LibraryDeviceTest`. The first-start text through impec
 `GameSettingsTest`, `ScreensTest`, on-device `SnesDeviceTest`. Through impeccable (the existing row, no new
 component; its help line must still be true for SNES games).
 
-- [ ] **Step 1: Failing tests.** On-device `ScreensTest.anSnesGamesSettingsShowTheTvSystem` (the dialog with
+- [x] **Step 1: Failing tests.** On-device `ScreensTest.anSnesGamesSettingsShowTheTvSystem` (the dialog with
   `Console.SNES` shows "TV system" with "Auto", "60 Hz", "50 Hz" and no "Save type"; picking "50 Hz" calls
   `onChange` with `tv = 1`). `GameSettingsTest.aStoreFrom16xReadsAsBefore` (may pass at once — record it).
-- [ ] **Step 2:** `bash tools/dev.sh androidtest` — it fails.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** On-device `SnesDeviceTest.aStateFromTheOtherTvSystemIsRefused` (a state saved at NTSC, the demo
+- [x] **Step 2:** `bash tools/dev.sh androidtest` — it fails.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** On-device `SnesDeviceTest.aStateFromTheOtherTvSystemIsRefused` (a state saved at NTSC, the demo
   reloaded with the PAL override: `loadState` refused, `console()` still 7, frames still advance — Review Focus 4),
   `autoIsRemembered` (the PAL-header demo on Auto: `GameSettings.detectedTv(id) == 1`). `jvmtest`, `androidtest` pass.
-- [ ] **Step 5:** Commit `app: the TV system setting for SNES games`.
+- [x] **Step 5:** Commit `app: the TV system setting for SNES games`.
 
 ### Task 4: The SNES touch buttons, the `snes` layout, the console mark
 

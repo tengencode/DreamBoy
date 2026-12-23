@@ -689,13 +689,13 @@ fun LookDialog(look: Int, strips: List<IntArray>, first: String?, onPick: (Int) 
 
 /**
  * Game settings (a game's sheet → Game settings). A GBA game: save type and clock, Auto showing what was detected.
- * A grey Game Boy game: its colours. An NES or Master System game: its TV system.
+ * A grey Game Boy game: its colours. An NES, Master System or SNES game: its TV system.
  */
 @Composable
 fun GameSettingsDialog(name: String, game: GameSettings.Game, detected: Pair<Int, Boolean>?, onChange: (GameSettings.Game) -> Unit,
                        onDone: () -> Unit, console: Console = Console.GBA, lookStrips: List<IntArray> = emptyList(),
                        detectedTv: Int? = null) {
-    if (console == Console.NES || console == Console.SMS) { // 19b, 20b: an NES or Master System game's one setting, its TV system
+    if (console == Console.NES || console == Console.SMS || console == Console.SNES) { // 19b, 20b, 21d: the one setting of these consoles' games, the TV system
         val tvs = listOf(GameSettings.AUTO, GameSettings.TV_NTSC, GameSettings.TV_PAL)
         AlertDialog(
             onDismissRequest = onDone,
