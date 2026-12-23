@@ -22,6 +22,7 @@
 #include "save_file.h"
 #include "save_timer.h"
 #include "sms.h"
+#include "snes.h"
 #include "turbo.h"
 
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "gbaemu", __VA_ARGS__)
@@ -254,6 +255,11 @@ static uint32_t sms_memory(void *ctx, uint32_t address, uint8_t *buffer, uint32_
     return sms_ra_peek(ctx, address, buffer, count);
 }
 
+static uint32_t no_memory(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
+    (void)ctx, (void)address, (void)buffer, (void)count;
+    return 0;
+}
+
 static ra_memory_t memory_of(emu_t *e) {
     if (machine_nes(e->m)) { /* an NES game: rcheevos' NES layout (19) */
         ra_memory_t nes = {.peek = nes_memory, .ctx = machine_nes(e->m)};
@@ -262,6 +268,10 @@ static ra_memory_t memory_of(emu_t *e) {
     if (machine_sms(e->m)) { /* a Master System, Game Gear or SG-1000 game: each console's layout (20b) */
         ra_memory_t sms = {.peek = sms_memory, .ctx = machine_sms(e->m)};
         return sms;
+    }
+    if (machine_snes(e->m)) { /* shortcut: an SNES game serves no memory, until RetroAchievements knows it (21d Task 7) */
+        ra_memory_t none = {.peek = no_memory};
+        return none;
     }
     if (!e->g) { /* a Game Boy game: its own layout (17c) */
         ra_memory_t gb = {.peek = gb_memory, .ctx = machine_gb(e->m)};
@@ -291,10 +301,10 @@ static void check_achievements(emu_t *e) {
 static void play_frame(emu_t *e, int speed) {
     int turbo_frames = atomic_load(&e->turbo_frames);
     if (turbo_frames != e->turbo.frames) turbo_init(&e->turbo, turbo_frames);
-    uint16_t keys = turbo_apply(&e->turbo, key_latch_take(&e->keys)); /* per game frame, so also at fast-forward */
-    if (!e->g) keys &= 0xFF; /* only a GBA has L and R */
+    uint32_t keys = turbo_apply(&e->turbo, key_latch_take(&e->keys)); /* per game frame, so also at fast-forward */
+    if (!machine_snes(e->m)) keys &= e->g ? 0x3FF : 0xFF; /* only the SNES has X and Y, only it and the GBA L and R */
     atomic_fetch_or(&e->keys_seen, keys);
-    machine_set_keys(e->m, keys);
+    machine_set_keys(e->m, (uint16_t)keys);
     apply_sensors(e);
     int look = atomic_load(&e->look);
     if (look != e->look_set) machine_set_look(e->m, e->look_set = look);
@@ -442,8 +452,8 @@ emu_t *emu_create(const uint8_t *rom, size_t size, const char *save_path, const 
     emu_t *e = calloc(1, sizeof *e);
     /* Which console: as the caller says, else by the ROM's header; a ROM with no header to go by is taken for a
      * Game Boy Advance one (as before there were two consoles). */
-    machine_kind_t kind = o.console >= EMU_CONSOLE_GBA && o.console <= EMU_CONSOLE_SG ? (machine_kind_t)(o.console + 1)
-                                                                                     : machine_detect(rom, size, NULL);
+    machine_kind_t kind = o.console >= EMU_CONSOLE_GBA && o.console <= EMU_CONSOLE_SNES ? (machine_kind_t)(o.console + 1)
+                                                                                       : machine_detect(rom, size, NULL);
     if (kind == MACHINE_NONE) kind = MACHINE_GBA;
     if (!e || !(e->m = machine_create(kind))) {
         free(e);
@@ -459,6 +469,8 @@ emu_t *emu_create(const uint8_t *rom, size_t size, const char *save_path, const 
             sms_set_tv(machine_sms(e->m), o.tv == EMU_AUTO ? sms_tv_auto(o.name) : (sms_tv_t)o.tv);
             sms_set_region(machine_sms(e->m), sms_region_auto(o.name));
         }
+        if (machine_snes(e->m)) /* the TV system, before the load */
+            snes_set_tv(machine_snes(e->m), o.tv == EMU_AUTO ? snes_tv_auto(rom, size, o.name) : (snes_tv_t)o.tv);
         int load = machine_load_rom(e->m, rom, size);
         *err = load == MACHINE_OK            ? GBA_OK
                : load == MACHINE_ERR_UNSUPPORTED ? EMU_ERR_UNSUPPORTED
@@ -563,7 +575,7 @@ void emu_resume(emu_t *e) {
     set_paused(e, false);
 }
 
-void emu_set_keys(emu_t *e, uint16_t pressed) {
+void emu_set_keys(emu_t *e, uint32_t pressed) {
     key_latch_set(&e->keys, pressed);
 }
 
@@ -642,6 +654,7 @@ void emu_frame_size(const emu_t *e, int *width, int *height) {
 int emu_tv(const emu_t *e) {
     struct nes *n = machine_nes(e->m);
     if (n) return (int)nes_timing(n);
+    if (machine_snes(e->m)) return (int)snes_tv(machine_snes(e->m));
     return machine_kind(e->m) == MACHINE_SMS ? (int)sms_tv(machine_sms(e->m)) : -1;
 }
 

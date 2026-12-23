@@ -37,14 +37,14 @@ typedef struct {
     int console; /* EMU_AUTO: told from the ROM's own header (a Game Boy Advance when it has none), or
                     EMU_CONSOLE_* when the caller knows better (from the file's name) */
     int look; /* a grey Game Boy game's colours (gb.h: GB_LOOK_AUTO, 0 = grey, …); other games ignore it */
-    int tv; /* an NES or Master System game's TV system: EMU_AUTO = nes_timing_auto (header, then name) /
-               sms_tv_auto (name), or 0 NTSC / 1 PAL (nes_timing_t = sms_tv_t); other consoles ignore it */
+    int tv; /* an NES, Master System or SNES game's TV system: EMU_AUTO = nes_timing_auto (header, then name) /
+               sms_tv_auto (name) / snes_tv_auto (header, then name), or 0 NTSC / 1 PAL (nes_timing_t = sms_tv_t = snes_tv_t); other consoles ignore it */
     const char *name; /* the game's name for the TV system's name rule and the Sega consoles' region (may be NULL) */
 } emu_options_t;
 #define EMU_AUTO (-1)
 enum { EMU_CONSOLE_GBA = 0, EMU_CONSOLE_GB = 1, EMU_CONSOLE_GBC = 2, EMU_CONSOLE_NES = 3, EMU_CONSOLE_SMS = 4,
-       EMU_CONSOLE_GG = 5, EMU_CONSOLE_SG = 6 }; /* = machine_kind_t - 1 */
-/* emu_create's errors are gba_err_t numbers, plus this one: a Game Boy or NES cartridge chip the core does not have. */
+       EMU_CONSOLE_GG = 5, EMU_CONSOLE_SG = 6, EMU_CONSOLE_SNES = 7 }; /* = machine_kind_t - 1 */
+/* emu_create's errors are gba_err_t numbers, plus this one: a Game Boy, NES or SNES cartridge chip the core does not have. */
 #define EMU_ERR_UNSUPPORTED ((gba_err_t)100)
 #define EMU_REWIND_DEFAULT (64u * 1024 * 1024) /* ~2.5 minutes of snapshots in a large game (design: 5b) */
 emu_options_t emu_options_default(void);
@@ -57,7 +57,7 @@ emu_t *emu_create(const uint8_t *rom, size_t size, const char *save_path, const 
 void emu_start(emu_t *e);
 void emu_pause(emu_t *e); /* returns once the thread has stopped and written the save (at most 1 s) */
 void emu_resume(emu_t *e); /* timing starts afresh: no rush of catch-up frames */
-void emu_set_keys(emu_t *e, uint16_t pressed); /* GBA_KEY_* mask, plus TURBO_A_BIT / TURBO_B_BIT (turbo.h) */
+void emu_set_keys(emu_t *e, uint32_t pressed); /* CONSOLE_BUTTONS and TURBO_BITS (turbo.h) */
 /* Turbo speed (any thread): frames on (= frames off), 1–3; anything else is 2. Hardcore does not limit it. */
 void emu_set_turbo(emu_t *e, int frames);
 
@@ -74,7 +74,7 @@ void emu_set_rewinding(emu_t *e, bool on);
 triple_buffer_t *emu_frames(emu_t *e);
 int emu_console(const emu_t *e); /* EMU_CONSOLE_*: what the loaded game runs as */
 void emu_frame_size(const emu_t *e, int *width, int *height); /* 240x160, 160x144, 256x224 or 256x192 */
-/* The running NES or Master System game's TV system (0 NTSC, 1 PAL); -1 for other consoles (a Game Gear or SG-1000 too) */
+/* The running NES, Master System or SNES game's TV system (0 NTSC, 1 PAL); -1 for other consoles (a Game Gear or SG-1000 too) */
 int emu_tv(const emu_t *e);
 double emu_fps(const emu_t *e);   /* the game's frame rate (machine_fps) */
 uint64_t emu_frame_count(const emu_t *e);

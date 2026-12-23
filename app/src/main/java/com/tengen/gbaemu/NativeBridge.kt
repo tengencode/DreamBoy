@@ -18,16 +18,16 @@ object NativeBridge {
 
     /**
      * As [loadRom], saying which console the game is for (CONSOLE_*, as the app worked out from the file's bytes
-     * and name); any other value: told from the ROM's own header. ERR_UNSUPPORTED: a Game Boy or NES cartridge chip the
-     * emulator does not have.
+     * and name); any other value: told from the ROM's own header. ERR_UNSUPPORTED: a Game Boy, NES or SNES
+     * cartridge chip the emulator does not have.
      */
     external fun loadGame(rom: ByteBuffer, savePath: String?, console: Int): Int
 
     /** The loaded game's console (CONSOLE_*), or -1 without a game. */
     external fun console(): Int
 
-    /** The loaded game's picture: 240 x 160, 160 x 144 for a Game Boy or Game Gear game, 256 x 224 for an NES one, 256 x
-     *  192 for a Master System or SG-1000 one (240 x 160 without a game). */
+    /** The loaded game's picture: 240 x 160, 160 x 144 for a Game Boy or Game Gear game, 256 x 224 for an NES or SNES
+     *  one, 256 x 192 for a Master System or SG-1000 one (240 x 160 without a game). */
     external fun frameWidth(): Int
     external fun frameHeight(): Int
 
@@ -38,16 +38,17 @@ object NativeBridge {
     const val CONSOLE_SMS = 4
     const val CONSOLE_GG = 5
     const val CONSOLE_SG = 6
+    const val CONSOLE_SNES = 7
 
-    /** The loaded game's frame rate (59.7275… for GBA and Game Boy and without a game; NES 60.0988… or 50.0070…; Master
+    /** The loaded game's frame rate (59.7275… for GBA and Game Boy and without a game; NES and SNES 60.0988… or 50.0070…; Master
      *  System 59.9227… or 49.7014…; Game Gear and SG-1000 59.9227…). */
     external fun fps(): Double
 
-    /** The running NES or Master System game's TV system (0 = 60 Hz NTSC, 1 = 50 Hz PAL); -1 for other games (Game
+    /** The running NES, Master System or SNES game's TV system (0 = 60 Hz NTSC, 1 = 50 Hz PAL); -1 for other games (Game
      *  Gear and SG-1000 ones too) or none. */
     external fun tvSystem(): Int
 
-    /** The next loaded game's name (the list entry's), which the NES and Master System TV system's Auto and the Master
+    /** The next loaded game's name (the list entry's), which the NES, Master System and SNES TV system's Auto and the Master
      *  System and Game Gear region (Japan or overseas) read; null: none. */
     external fun setGameName(name: String?)
 
@@ -62,8 +63,8 @@ object NativeBridge {
     external fun setRewindBudget(bytes: Long)
 
     /**
-     * The next loadRom only: a forced save type (a gba_save_type_t), clock (0 none, 1 one) and an NES or Master System
-     * game's TV system (0 = 60 Hz, 1 = 50 Hz); -1 = detect.
+     * The next loadRom only: a forced save type (a gba_save_type_t), clock (0 none, 1 one) and an NES, Master System or
+     * SNES game's TV system (0 = 60 Hz, 1 = 50 Hz); -1 = detect.
      */
     external fun setGameOverrides(saveType: Int, clock: Int, tv: Int)
 
@@ -171,7 +172,8 @@ object NativeBridge {
     /** The game's window appeared/changed (or went away: null). False if OpenGL ES 3 cannot draw into it. */
     external fun setSurface(surface: Surface?): Boolean
 
-    /** Held GBA buttons (KeyMap bits), plus TURBO_A / TURBO_B, which the emulation thread turns into A / B presses. */
+    /** Held buttons (KeyMap bits: the GBA's, and the SNES's X and Y, which only an SNES game gets), plus the four TURBO_*
+     *  bits, which the emulation thread turns into presses. */
     external fun setKeys(pressed: Int)
 
     /** Turbo speed: frames on (= frames off), 1 / 2 / 3 (30 / 15 / 10 presses a second); anything else is 2. */

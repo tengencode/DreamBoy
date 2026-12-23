@@ -22,6 +22,10 @@ object KeyMap {
     const val REWIND = 1 shl 11 // ⟲ rewind: hold
     const val TURBO_A = 1 shl 12 // A pressed and released per game frames (platform/android/turbo.c)
     const val TURBO_B = 1 shl 13
+    const val X = 1 shl 14 // the SNES's (SNES_KEY_X / SNES_KEY_Y); other consoles' games never get them
+    const val Y = 1 shl 15
+    const val TURBO_X = 1 shl 16
+    const val TURBO_Y = 1 shl 17
     const val GBA_BUTTONS = 0x3FF
 
     /** One GBA button and what presses it: keyboard keys and gamepad buttons (key code → name to show); none = unbound. */

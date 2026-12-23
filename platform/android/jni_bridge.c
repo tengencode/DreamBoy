@@ -66,7 +66,7 @@ static jint load_game(JNIEnv *env, jobject rom, jstring save_path, jint console)
     opt.sound_bursts = s_sound_bursts;
     opt.ra = jni_ra();
     opt.look = s_look;
-    opt.console = console >= EMU_CONSOLE_GBA && console <= EMU_CONSOLE_SG ? console : EMU_AUTO;
+    opt.console = console >= EMU_CONSOLE_GBA && console <= EMU_CONSOLE_SNES ? console : EMU_AUTO;
     opt.tv = s_next_tv;
     opt.name = s_next_name;
     s_next_save_type = s_next_clock = s_next_tv = EMU_AUTO;
@@ -418,7 +418,7 @@ JNIEXPORT void JNICALL JNI_FN(resume)(JNIEnv *env, jobject self) {
 JNIEXPORT void JNICALL JNI_FN(setKeys)(JNIEnv *env, jobject self, jint pressed) {
     (void)env;
     (void)self;
-    if (s_emu) emu_set_keys(s_emu, (uint16_t)(pressed & (0x3FF | TURBO_A_BIT | TURBO_B_BIT)));
+    if (s_emu) emu_set_keys(s_emu, (uint32_t)pressed & (CONSOLE_BUTTONS | TURBO_BITS));
 }
 
 JNIEXPORT void JNICALL JNI_FN(setTurbo)(JNIEnv *env, jobject self, jint frames) {

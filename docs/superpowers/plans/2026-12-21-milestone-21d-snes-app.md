@@ -277,16 +277,16 @@ adds the `"snes"` branch answering 0 until Task 8; card text cut at font 1.3× (
 **(Kotlin, `NativeBridge`):** `CONSOLE_SNES = 7`; the doc comments of `fps`, `tvSystem`, `setGameName`,
 `setGameOverrides`, `setKeys` name the SNES and the new bits.
 
-- [ ] **Step 1: Failing PC tests** in `test_platform.c`: `turbo_x_and_y_reach_only_their_buttons` (`TURBO_X_BIT` held
+- [x] **Step 1: Failing PC tests** in `test_platform.c`: `turbo_x_and_y_reach_only_their_buttons` (`TURBO_X_BIT` held
   at speed 2: bit 14 on frames 0–1, off 2–3; `TURBO_Y_BIT` → bit 15; all four held: bits 0, 1, 14, 15 together on
   the same frames), `turbo_keeps_plain_x_and_y` (`turbo_apply(&t, 0xC000) == 0xC000`), `turbo_bits_never_reach_the_game`
   widened (bits 10–13 and 16–17 never in the result), `pacer_snes_rates` (NTSC `21477272.0 / 357366.0` and PAL
   `21281370.0 / 425568.0`: after 600 frames the deadline within 1 ns of `600 × 1e9 / fps`; these are the NES's rates,
   so it may pass at once — record it).
-- [ ] **Step 2:** `bash tools/dev.sh unit turbo` — the two new turbo tests fail.
-- [ ] **Step 3:** Implement the C side and `NativeBridge` as above.
-- [ ] **Step 4:** `bash tools/dev.sh unit` passes (no `runtime error` in the log).
-- [ ] **Step 5: Failing on-device tests** in `SnesDeviceTest` (ROMs from `TestRoms.rom("../own_roms/snes_demo.sfc")`
+- [x] **Step 2:** `bash tools/dev.sh unit turbo` — the two new turbo tests fail.
+- [x] **Step 3:** Implement the C side and `NativeBridge` as above.
+- [x] **Step 4:** `bash tools/dev.sh unit` passes (no `runtime error` in the log).
+- [x] **Step 5: Failing on-device tests** in `SnesDeviceTest` *(2026-12-22: written and run before Step 3's C code, so they were seen to fail; the four new `KeyMap` constants of Task 4 went in here)* (ROMs from `TestRoms.rom("../own_roms/snes_demo.sfc")`
   and the other own ROMs; variants built from the bytes inside the test):
   `anSnesGameLoadsWithItsOwnPicture` (`loadGame(…, CONSOLE_SNES)`: `console() == 7`, 256 × 224,
   `frameBgr555()!!.size == 57344`); `itRunsAtItsOwnSpeedWithSound` (5 s after a warm-up: frames within 3 % of
@@ -309,9 +309,9 @@ adds the `"snes"` branch answering 0 until Task 8; card text cut at font 1.3× (
   (the demo with an unsupported chip byte: `ERR_UNSUPPORTED`); `aSignedInPlayersSnesGameDoesNotCrash` (the pretend
   server signed in, an SNES game loaded and run 60 frames — the `memory_of` guard). `FingerprintTest`, `StateTest`,
   `RewindTest`: 50 entries (the six `own_snes_*` ones replay to their hashes on the phone emulator too).
-- [ ] **Step 6:** `bash tools/dev.sh androidtest` passes, new and old; `bash tools/dev.sh jvmtest` passes;
+- [x] **Step 6:** `bash tools/dev.sh androidtest` passes, new and old; `bash tools/dev.sh jvmtest` passes;
   `bash tools/dev.sh test` in the background: 656 + 10 slow, unchanged.
-- [ ] **Step 7:** Commit `android: the native layer runs SNES games`.
+- [x] **Step 7:** Commit `android: the native layer runs SNES games`.
 
 ### Task 2: SNES games in the list, and opening them
 
