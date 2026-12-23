@@ -615,15 +615,15 @@ needs the user"; §5's post drafts and a new "Release notes and a short post for
 `AboutTextTest`, `UiTextTest`, on-device `ScreensTest.aboutShowsTheNameVersionAndLinks`. **Through impeccable**
 (clarify): the About line and every changed sentence in the app.
 
-- [ ] **Step 1:** Update the tests that pin the About line and the version; `bash tools/dev.sh jvmtest`,
+- [x] **Step 1:** Update the tests that pin the About line and the version; `bash tools/dev.sh jvmtest`,
   `androidtest` — they fail.
-- [ ] **Step 2:** Write the words. The 1.7.0 notes (spec §8): what is new in plain words; **the cartridge chips that
+- [x] **Step 2:** Write the words. The 1.7.0 notes (spec §8): what is new in plain words; **the cartridge chips that
   work** (plain cartridges, DSP-1, Super FX, SA-1) and that the rarer ones are refused with a message; the 50 / 60 Hz
   choice; the buttons and turbo; the copier-header help for patches; what the picture does with the double-width
   modes; and a placeholder paragraph, marked for Task 14, for **each cartridge type proven only by test programs**
   (today: Super FX, SA-1, DSP-1, HiROM, ExLoROM, ExHiROM, battery RAM, European games) and for the measured speed.
-- [ ] **Step 3:** `jvmtest`, `androidtest` pass; `python tools/public_scan.py` clean.
-- [ ] **Step 4:** Commit `1.7.0: the words and the version`.
+- [x] **Step 3:** `jvmtest`, `androidtest` pass; `python tools/public_scan.py` clean.
+- [x] **Step 4:** Commit `1.7.0: the words and the version`.
 
 ### Task 13: Claude's check on the phone emulator, all tests, the reviews
 

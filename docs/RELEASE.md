@@ -59,11 +59,17 @@ sign in to RetroAchievements again (the sign-in is never in backups). Uninstall 
 ## 4. The repo page — once (you, with Claude's commands)
 
 ```bash
-gh repo edit tengencode/DreamBoy --description "DreamBoy: a fast, free GBA, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000 emulator for Android" --homepage "https://github.com/tengencode/DreamBoy/releases/latest"
-gh repo edit tengencode/DreamBoy --add-topic android --add-topic emulator --add-topic gba --add-topic game-boy-advance --add-topic gameboy-advance-emulator --add-topic gba-emulator --add-topic retroachievements --add-topic kotlin --add-topic arm64 --add-topic jetpack-compose --add-topic gameboy --add-topic gameboy-color --add-topic gb-emulator --add-topic gbc-emulator --add-topic nes --add-topic nes-emulator --add-topic famicom --add-topic sega-master-system --add-topic game-gear --add-topic sg-1000
+gh repo edit tengencode/DreamBoy --description "DreamBoy: a fast, free GBA, Game Boy, Game Boy Color, NES, SNES, Master System, Game Gear and SG-1000 emulator for Android" --homepage "https://github.com/tengencode/DreamBoy/releases/latest"
+gh repo edit tengencode/DreamBoy --add-topic android --add-topic emulator --add-topic gba --add-topic game-boy-advance --add-topic gba-emulator --add-topic retroachievements --add-topic kotlin --add-topic arm64 --add-topic jetpack-compose --add-topic gameboy --add-topic gameboy-color --add-topic gb-emulator --add-topic nes --add-topic nes-emulator --add-topic famicom --add-topic snes --add-topic snes-emulator --add-topic sega-master-system --add-topic game-gear --add-topic sg-1000
 ```
 
-That makes 20 topics, the most GitHub allows: a new one means dropping an old one.
+That makes 20 topics, the most GitHub allows: a new one means dropping an old one. For 1.7.0, `snes` and
+`snes-emulator` take the places of `gameboy-advance-emulator` and `gbc-emulator` (proposed; the user decides at the
+release):
+
+```bash
+gh repo edit tengencode/DreamBoy --remove-topic gameboy-advance-emulator --remove-topic gbc-emulator --add-topic snes --add-topic snes-emulator
+```
 
 Then on GitHub: the repo → Settings → General → Social preview → upload `docs/images/social-preview.png` (GitHub has no
 command for this).
@@ -76,10 +82,10 @@ better than being found out.
 
 ### r/EmulationOnAndroid
 
-> **Title:** DreamBoy: a free, open-source GBA, Game Boy, NES, Master System and Game Gear emulator for Android
+> **Title:** DreamBoy: a free, open-source GBA, Game Boy, NES, SNES, Master System and Game Gear emulator for Android
 >
-> I made DreamBoy, an emulator for Game Boy Advance, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000
-> games on Android. It's free and open source (GPL-3.0). No ads, no tracking, no account needed.
+> I made DreamBoy, an emulator for Game Boy Advance, Game Boy, Game Boy Color, NES, SNES, Master System, Game Gear and
+> SG-1000 games on Android. It's free and open source (GPL-3.0). No ads, no tracking, no account needed.
 >
 > What it has:
 >
@@ -89,19 +95,20 @@ better than being found out.
 > - ROM patches (.ips, .ups, .bps): drop one in your games folder and it shows up as its own game, with its own saves.
 >   The original file is never touched.
 > - Colour correction (on by default) for GBA and Game Boy Color games, and LCD grid or scanline filters
-> - Turbo A and Turbo B, on keys, gamepad buttons or touch buttons
+> - Turbo A and Turbo B (X and Y too in SNES games), on keys, gamepad buttons or touch buttons
 > - Screenshots from the pause menu
-> - NES and Master System games at 60 Hz or 50 Hz (European games), chosen by itself or per game
+> - SNES games on plain, DSP-1, Super FX and SA-1 cartridges
+> - NES, SNES and Master System games at 60 Hz or 50 Hz (European games), chosen by itself or per game
 > - Cheats: Game Genie, GameShark, (Pro) Action Replay, CodeBreaker, raw codes, and libretro .cht files
 > - RetroAchievements with your own account. Hardcore and leaderboard scores wait until RetroAchievements approves the app.
-> - Imported Delta skins (one each for your GBA, Game Boy and NES games), 13 built-in skins and a touch layout editor
+> - Imported Delta skins (one each for your GBA, Game Boy, NES and SNES games), 13 built-in skins and a touch layout editor
 > - Controllers and keyboards
 > - Grey Game Boy games in Game Boy Color colours, or a palette you pick
 > - Rumble and tilt cartridges, the cartridge clock, and the GBA gyro and solar sensors
 > - Box art, and a backup of everything in one zip
 >
-> Missing: link cable, Super Game Boy borders, the Famicom Disk System, the Master System's FM sound, and rarer cartridge
-> types. Delta has no skins for the Sega consoles, so those games use the built-in ones. You bring your own games. A
+> Missing: link cable, Super Game Boy borders, the Famicom Disk System, the Master System's FM sound, the SNES mouse, light
+> gun and second player, and rarer cartridge types. Delta has no skins for the Sega consoles, so those games use the built-in ones. You bring your own games. A
 > built-in GBA BIOS means you don't need a BIOS file.
 >
 > I built it with a lot of help from an AI assistant (Claude), and the commits say so. Over 2,000 automated tests
@@ -111,12 +118,12 @@ better than being found out.
 
 ### Hacker News ("Show HN")
 
-> **Title:** Show HN: DreamBoy, a GBA, NES and Game Gear emulator for Android with ARM64 assembly
+> **Title:** Show HN: DreamBoy, a GBA, NES and SNES emulator for Android with ARM64 assembly
 >
 > **URL:** https://github.com/tengencode/DreamBoy
 >
 > **Text:** DreamBoy is a free, open-source (GPL-3.0) emulator for Android. It plays Game Boy Advance, Game Boy, Game
-> Boy Color, NES, Master System, Game Gear and SG-1000 games. It runs its own cores in C. The GBA core's CPU loop is hand-written ARM64 assembly, and it draws and mixes
+> Boy Color, NES, SNES, Master System, Game Gear and SG-1000 games. It runs its own cores in C. The GBA core's CPU loop is hand-written ARM64 assembly, and it draws and mixes
 > sound with NEON. Each fast path has a plain C twin, and the tests check that both give the same pictures and sound.
 > That keeps it at full speed on the small cores of old phones. The app is Kotlin and Jetpack Compose.
 >
@@ -125,7 +132,7 @@ better than being found out.
 
 ### Emulation General wiki
 
-On the wiki's Game Boy Advance emulators page (and the Game Boy / Game Boy Color, NES, Master System, Game Gear and SG-1000 ones), in the Android table: DreamBoy,
+On the wiki's Game Boy Advance emulators page (and the Game Boy / Game Boy Color, NES, SNES, Master System, Game Gear and SG-1000 ones), in the Android table: DreamBoy,
 latest version, active, GPL-3.0, link to `https://github.com/tengencode/DreamBoy`, and a short note ("own cores, the GBA
 one with ARM64 assembly; RetroAchievements; Delta skins; ROM patches").
 Follow the page's existing format.
@@ -133,7 +140,43 @@ Follow the page's existing format.
 ### Awesome lists
 
 A pull request to a list that has an Android-emulator or GBA-emulator section, one line in the list's own format:
-`[DreamBoy](https://github.com/tengencode/DreamBoy) - Free, open-source GBA, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000 emulator for Android with RetroAchievements, Delta skins and ROM patches.`
+`[DreamBoy](https://github.com/tengencode/DreamBoy) - Free, open-source GBA, Game Boy, Game Boy Color, NES, SNES, Master System, Game Gear and SG-1000 emulator for Android with RetroAchievements, Delta skins and ROM patches.`
+
+### Release notes and a short post for 1.7.0 (the SNES)
+
+> **DreamBoy 1.7.0: SNES games**
+>
+> DreamBoy now plays SNES games (`.sfc` or `.smc`, or one in a `.zip`) next to your GBA, Game Boy, Game Boy Color, NES,
+> Master System, Game Gear and SG-1000 games, with its own new emulator core and what the other consoles have:
+>
+> - Save states, rewind, fast-forward, in-game saves (the usual `.sav`) and box art
+> - **Cartridges:** plain ones, and those with the DSP-1, Super FX or SA-1 chip. A game with one of the rarer chips gets a
+>   message saying it isn't supported yet.
+> - **All the buttons:** A, B, X, Y, L, R, Select and Start, with a touch layout of their own you can edit. A gamepad's X
+>   and Y are X and Y, unless you already gave them to something else (Settings → Keyboard and controller). Turbo A, B, X
+>   and Y, on keys, gamepad buttons or touch buttons.
+> - **50 Hz and 60 Hz:** European games run at the European speed (50 frames a second) and the others at 60. The app
+>   chooses from the file by itself; if it guesses wrong, hold the game → Game settings → TV system.
+> - Cheats: Pro Action Replay, Game Genie and raw codes, typed in, from libretro `.cht` files, or with Find cheats online
+> - RetroAchievements with your own account
+> - Imported Delta skins made for the SNES (one for your SNES games, kept apart from your other consoles' skins), and the
+>   13 built-in console skins
+> - **Patches, with or without a header:** some SNES files start with 512 extra bytes, a "copier header", and patches
+>   were made for both kinds. A UPS or BPS patch works on either kind of file by itself. An IPS patch doesn't say which
+>   kind it was made for, so the app looks for signs. If the game looks broken, hold it → Game settings → Patch made for,
+>   and pick the other kind. That choice is not in a backup: set it again after a restore, and the patched game finds its
+>   save.
+> - The screen filters and screenshots
+>
+> A few screens in some games use the console's double-width picture. They are shown at the normal width, 256 pixels, with
+> each pair of pixels blended into one. SNES games have no rumble, tilt, clock or colour correction. Not supported: the
+> mouse, the light guns, a second player, and the rarer cartridge chips.
+>
+> _[Task 14 fills this in: cartridge types proven only by test programs so far, not by a real game (today: Super FX, SA-1,
+> DSP-1, HiROM, ExLoROM, ExHiROM, battery saves, European games), and the speed measured on a real phone.]_
+>
+> Nothing changes for your other games, saves and states. Update by installing the new APK over the old one (or let
+> Obtainium do it): https://github.com/tengencode/DreamBoy/releases/latest
 
 ### Release notes for 1.6.1 (box art after an outage)
 
