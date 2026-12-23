@@ -377,14 +377,15 @@ static bool bench_ra_start(int n) {
     return true;
 }
 
-/* --ra on a Game Boy, NES, Master System, Game Gear or SG-1000 scene: the core's own view (gb_ra_peek / nes_ra_peek /
- * sms_ra_peek), and zeros where that console has nothing at a made-up GBA address — so every made-up achievement stays
- * armed and costs what it costs on a GBA scene. */
+/* --ra on a Game Boy, NES, Master System, Game Gear, SG-1000 or SNES scene: the core's own view (gb_ra_peek /
+ * nes_ra_peek / sms_ra_peek / snes_ra_peek), and zeros where that console has nothing at a made-up GBA address — so
+ * every made-up achievement stays armed and costs what it costs on a GBA scene. */
 static uint32_t bench_peek(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
     machine_t *m = ctx;
-    uint32_t got = machine_nes(m)   ? nes_ra_peek(machine_nes(m), address, buffer, count)
-                   : machine_sms(m) ? sms_ra_peek(machine_sms(m), address, buffer, count)
-                                    : gb_ra_peek(machine_gb(m), address, buffer, count);
+    uint32_t got = machine_nes(m)    ? nes_ra_peek(machine_nes(m), address, buffer, count)
+                   : machine_sms(m)  ? sms_ra_peek(machine_sms(m), address, buffer, count)
+                   : machine_snes(m) ? snes_ra_peek(machine_snes(m), address, buffer, count)
+                                     : gb_ra_peek(machine_gb(m), address, buffer, count);
     memset(buffer + got, 0, count - got);
     return count;
 }

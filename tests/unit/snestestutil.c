@@ -171,3 +171,22 @@ void snestu_map(snes_t *s, int bg, unsigned col, unsigned row, uint16_t entry) {
     if ((row & 32) && (sc & 2)) a += sc & 1 ? 0x800 : 0x400;
     vram_word(s, a, entry);
 }
+
+snes_t *snestu_own_rom(const char *name) {
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s", OWN_ROMS_DIR, name);
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    uint8_t *rom = malloc((size_t)n);
+    snes_t *s = NULL;
+    if (rom && fread(rom, 1, (size_t)n, f) == (size_t)n) {
+        s = snes_create();
+        if (snes_load_rom(s, rom, (size_t)n) != SNES_OK) snes_destroy(s), s = NULL;
+    }
+    free(rom);
+    fclose(f);
+    return s;
+}

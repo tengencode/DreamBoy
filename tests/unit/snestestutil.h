@@ -38,6 +38,9 @@ void snestu_gsu_exec(snes_t *s, uint8_t pbr, uint16_t pc, int max_frames);
 /* A machine with snestu_rom(map, kib, chip, ram_byte) loaded (the ROM freed); NULL on any error. */
 snes_t *snestu_machine(snes_map_t map, size_t kib, uint8_t chip, uint8_t ram_byte);
 
+/* A machine with tests/own_roms/<name> loaded; NULL on any error. */
+snes_t *snestu_own_rom(const char *name);
+
 /* Copies code into WRAM at addr24 (banks $7E-$7F) and points the CPU there (PBR and PC; the mode is left alone). */
 void snestu_code(snes_t *s, uint32_t addr24, const uint8_t *code, size_t n);
 

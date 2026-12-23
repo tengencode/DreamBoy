@@ -255,9 +255,8 @@ static uint32_t sms_memory(void *ctx, uint32_t address, uint8_t *buffer, uint32_
     return sms_ra_peek(ctx, address, buffer, count);
 }
 
-static uint32_t no_memory(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
-    (void)ctx, (void)address, (void)buffer, (void)count;
-    return 0;
+static uint32_t snes_memory(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
+    return snes_ra_peek(ctx, address, buffer, count);
 }
 
 static ra_memory_t memory_of(emu_t *e) {
@@ -269,9 +268,9 @@ static ra_memory_t memory_of(emu_t *e) {
         ra_memory_t sms = {.peek = sms_memory, .ctx = machine_sms(e->m)};
         return sms;
     }
-    if (machine_snes(e->m)) { /* shortcut: an SNES game serves no memory, until RetroAchievements knows it (21d Task 7) */
-        ra_memory_t none = {.peek = no_memory};
-        return none;
+    if (machine_snes(e->m)) { /* an SNES game: rcheevos' SNES layout (21d) */
+        ra_memory_t snes = {.peek = snes_memory, .ctx = machine_snes(e->m)};
+        return snes;
     }
     if (!e->g) { /* a Game Boy game: its own layout (17c) */
         ra_memory_t gb = {.peek = gb_memory, .ctx = machine_gb(e->m)};

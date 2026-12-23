@@ -473,9 +473,9 @@ impeccable (wording only: it comes from `cheatKinds`).
 only if the console number does not reach `ra.loadGame` / `FakeRaServer.console` as for the NES; tests
 `tests/unit/test_ra.c`, `AchievementsTest.kt`, on-device `AchievementsDeviceTest.kt`. No UI changes.
 
-- [ ] **Step 0:** read `rc_hash_snes` in `third_party/rcheevos/src/rhash/hash.c` and write its header rule into
+- [x] **Step 0:** read `rc_hash_snes` in `third_party/rcheevos/src/rhash/hash.c` and write its header rule into
   `ra.h`'s comment word for word in meaning (which sizes count as carrying a 512-byte header).
-- [ ] **Step 1: Failing tests.** `test_ra.c`: `ra_snes_hash_skips_a_copier_header` (console 7: a made-up 64 KiB file
+- [x] **Step 1: Failing tests.** `test_ra.c`: `ra_snes_hash_skips_a_copier_header` (console 7: a made-up 64 KiB file
   → the MD5 of all of it; the same with 512 bytes in front → the same hash; a file of `64 KiB + 100` → the whole
   file; consoles 0–6 with the headered bytes → unchanged from today — Review Focus 2),
   `ra_snes_set_unlocks_from_work_ram` (the pretend server with console 3: a made-up achievement on work RAM byte
@@ -484,12 +484,12 @@ only if the console number does not reach `ra.loadGame` / `FakeRaServer.console`
   there for the plain demo). `AchievementsTest.theSnesConsoleReachesTheNativeSide` (7). On-device
   `AchievementsDeviceTest`: `anSnesGameLoadsASetAndUnlocks` (`ConsoleId` 3), `hardcoreLimitsApplyToSnesGames` (state
   loading, rewind and cheats refused).
-- [ ] **Step 2:** `bash tools/dev.sh unit ra_`, `jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `unit`, `jvmtest`, `androidtest` pass. `bash tools/dev.sh bench --runs 3 --ra 300` in the
+- [x] **Step 2:** `bash tools/dev.sh unit ra_`, `jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `unit`, `jvmtest`, `androidtest` pass. `bash tools/dev.sh bench --runs 3 --ra 300` in the
   background: every hash ok; record the SNES scenes with 300 achievements beside their plain numbers (no gate here;
-  21c judges speed), and the GBA scenes stay above their 97 % floors.
-- [ ] **Step 5:** Commit `RetroAchievements for SNES games`.
+  21c judges speed), and the GBA scenes stay above their 97 % floors. *(2026-12-23: done; `gbabench --ra` first needed the SNES view.)*
+- [x] **Step 5:** Commit `RetroAchievements for SNES games`.
 
 ### Task 8: Skins for SNES games — the built-in ones and imported Delta skins
 

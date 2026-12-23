@@ -258,8 +258,10 @@ void ra_md5_hex(const uint8_t *data, size_t size, char out[33]) {
 }
 
 void ra_game_hash(const uint8_t *data, size_t size, int console, char out[33]) {
-    bool header = console == RA_CONSOLE_NES && size > 16 && memcmp(data, "NES\x1A", 4) == 0;
-    ra_md5_hex(header ? data + 16 : data, header ? size - 16 : size, out);
+    size_t header = 0;
+    if (console == RA_CONSOLE_NES && size > 16 && memcmp(data, "NES\x1A", 4) == 0) header = 16;
+    if (console == RA_CONSOLE_SNES && size % 0x2000 == 512) header = 512;
+    ra_md5_hex(data + header, size - header, out);
 }
 
 uint32_t ra_peek(const ra_memory_t *mem, uint32_t address, uint8_t *buffer, uint32_t count) {
