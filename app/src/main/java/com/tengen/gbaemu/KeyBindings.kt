@@ -3,13 +3,16 @@ package com.tengen.gbaemu
 import android.view.KeyEvent
 
 /**
- * Which keyboard key and which controller button press each GBA button (and ⏩ ⟲): one of each, stored in an
+ * Which keyboard key and which controller button press each button (and ⏩ ⟲): one of each, stored in an
  * [IntStore] (the "keys" preferences) as `kbd.<bit>` / `pad.<bit>` = the Android key code (0 = none). Nothing
  * stored = the defaults ([KeyMap.bindings]). [use] makes them the ones [KeyMap] reads.
  */
 class KeyBindings(private val store: IntStore) {
-    /** The key for [bit] on [device] ([KEYBOARD] or [CONTROLLER]); [NONE] if it has none. */
-    fun key(bit: Int, device: Int): Int = store.get(name(bit, device)) ?: default(bit, device)
+    /** The key for [bit] on [device] ([KEYBOARD] or [CONTROLLER]); [NONE] if it has none. A default key that the player
+     *  gave to another button stays with that one (X and Y came in 1.7.0, after such choices). */
+    fun key(bit: Int, device: Int): Int = store.get(name(bit, device)) ?: default(bit, device).let { key ->
+        if (KeyMap.bindings.any { it.bit != bit && store.get(name(it.bit, device)) == key }) NONE else key
+    }
 
     /** [keyCode] now presses [bit]; if another button had it, that one is left with none. */
     fun assign(bit: Int, device: Int, keyCode: Int) {

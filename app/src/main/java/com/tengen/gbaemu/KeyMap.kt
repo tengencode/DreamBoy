@@ -3,7 +3,7 @@ package com.tengen.gbaemu
 import android.view.KeyEvent
 
 /**
- * Keyboard and gamepad keys → GBA buttons (the same bits as GBA_KEY_* in core/include/gba.h), plus the app's own
+ * Keyboard and gamepad keys → the console's buttons (the same bits as GBA_KEY_* in core/include/gba.h; [X] and [Y] are the SNES's), plus the app's own
  * fast-forward, rewind and turbo buttons above them (never sent to the game: see [CONSOLE_BUTTONS]). [bindings] is the default
  * table; the keys in use are [keyboard] and [gamepad], which KeyBindings.use sets (Settings → Keyboard & controller).
  */
@@ -30,7 +30,7 @@ object KeyMap {
     const val GBA_BUTTONS = 0x3FF
     const val CONSOLE_BUTTONS = GBA_BUTTONS or X or Y // every console's own buttons (a game gets the ones its console has)
 
-    /** One GBA button and what presses it: keyboard keys and gamepad buttons (key code → name to show); none = unbound. */
+    /** One button and what presses it: keyboard keys and gamepad buttons (key code → name to show); none = unbound. */
     class Binding(val bit: Int, val button: String, val keyboard: Map<Int, String>, val gamepad: Map<Int, String>)
 
     /** The default map (and the buttons' names). */
@@ -39,6 +39,10 @@ object KeyMap {
         Binding(B, "B", mapOf(KeyEvent.KEYCODE_Z to "Z"), mapOf(KeyEvent.KEYCODE_BUTTON_B to "B")),
         Binding(TURBO_A, "Turbo A", emptyMap(), emptyMap()), // unbound by default (18): no old binding changes
         Binding(TURBO_B, "Turbo B", emptyMap(), emptyMap()),
+        Binding(X, "X", mapOf(KeyEvent.KEYCODE_D to "D"), mapOf(KeyEvent.KEYCODE_BUTTON_X to "X")), // the SNES's (21d)
+        Binding(Y, "Y", mapOf(KeyEvent.KEYCODE_C to "C"), mapOf(KeyEvent.KEYCODE_BUTTON_Y to "Y")),
+        Binding(TURBO_X, "Turbo X", emptyMap(), emptyMap()),
+        Binding(TURBO_Y, "Turbo Y", emptyMap(), emptyMap()),
         Binding(L, "L", mapOf(KeyEvent.KEYCODE_A to "A"), mapOf(KeyEvent.KEYCODE_BUTTON_L1 to "L1")),
         Binding(R, "R", mapOf(KeyEvent.KEYCODE_S to "S"), mapOf(KeyEvent.KEYCODE_BUTTON_R1 to "R1")),
         Binding(START, "Start", mapOf(KeyEvent.KEYCODE_ENTER to "Enter"), mapOf(KeyEvent.KEYCODE_BUTTON_START to "Start")),
@@ -61,7 +65,7 @@ object KeyMap {
     /** A keyboard key (not a gamepad button) for ⏩ or ⟲: those go through KeyRepeatFilter. */
     fun isKeyboardExtra(keyCode: Int): Boolean = keyboard[keyCode].let { it == FAST || it == REWIND }
 
-    /** The GBA button for an Android key code, or 0 if the key is not mapped. */
+    /** The button for an Android key code, or 0 if the key is not mapped. */
     fun bitFor(keyCode: Int): Int = keyboard[keyCode] ?: gamepad[keyCode] ?: 0
 
     /** The held-buttons mask after a key goes down or up. */

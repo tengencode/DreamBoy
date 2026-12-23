@@ -611,7 +611,7 @@ fun ChoiceDialog(title: String, options: List<String>, selected: Int, onPick: (I
     )
 }
 
-/** Each GBA button (and fast-forward, rewind, Turbo A and B) with its keyboard key and controller button; a tap waits for the new one. */
+/** Each button (and fast-forward, rewind and the turbo buttons) with its keyboard key and controller button; a tap waits for the new one. */
 @Composable
 private fun KeyTable(keys: KeyBindings, keysChanged: Int, onPickKey: (Int, Int) -> Unit, onReset: () -> Unit) {
     val rows = remember(keysChanged) {
@@ -619,10 +619,10 @@ private fun KeyTable(keys: KeyBindings, keysChanged: Int, onPickKey: (Int, Int) 
             Triple(b, KeyBindings.keyName(keys.key(b.bit, KeyBindings.KEYBOARD)), KeyBindings.keyName(keys.key(b.bit, KeyBindings.CONTROLLER)))
         }
     }
-    Help("Tap a key, then press the new one. A key already used moves here; its old button shows \"—\". The phone's touch buttons stay as they are. In Sega games, A is button 2 and B is button 1.")
+    Help("Tap a key, then press the new one. A key already used moves here; its old button shows \"—\". The phone's touch buttons stay as they are. X and Y are for SNES games. In Sega games, A is button 2 and B is button 1.")
     Group(Modifier.padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {
-            for (h in listOf("GBA", "Keyboard", "Controller")) {
+            for (h in listOf("Button", "Keyboard", "Controller")) {
                 Text(h, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -640,7 +640,7 @@ private fun KeyTable(keys: KeyBindings, keysChanged: Int, onPickKey: (Int, Int) 
 }
 
 /**
- * Waiting for the key for one GBA button; Back cancels (Back itself can't be a game key). A layer on the same window,
+ * Waiting for the key for one button; Back cancels (Back itself can't be a game key). A layer on the same window,
  * not a dialog: a dialog's window would get the key instead of MainActivity.dispatchKeyEvent.
  */
 @Composable

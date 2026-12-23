@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -131,9 +132,29 @@ class ScreensTest {
         compose.onNodeWithText("In Sega games, A is button 2 and B is button 1.", substring = true).assertIsDisplayed() // 20b
         compose.onNodeWithText("Turbo A").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Turbo B").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Button Y").performScrollTo().performClick()
+        compose.onNode(hasText("Y") and hasClickAction()).performScrollTo().performClick() // (Y's own row has none left, 21d)
         assertEquals(listOf(KeyMap.TURBO_B to KeyBindings.CONTROLLER), picked)
-        compose.onAllNodesWithText("—").assertCountEquals(3) // Turbo A on both, Turbo B's keyboard key: unbound
+        compose.onAllNodesWithText("—").assertCountEquals(8) // Turbo A, X and Y on both, Turbo B's keyboard key, Y's controller button
+    }
+
+    @Test
+    fun theKeyTableListsXAndYAndTheirTurbos() { // 21d
+        val picked = ArrayList<Pair<Int, Int>>()
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.KEYS, Settings(), KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { bit, device -> picked += bit to device }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {})
+            }
+        }
+        compose.onNodeWithText("X and Y are for SNES games.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Button").assertIsDisplayed() // the first column, for every console
+        compose.onNodeWithText("GBA").assertDoesNotExist()
+        for (name in listOf("Turbo X", "Turbo Y")) compose.onNodeWithText(name).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("D").performScrollTo().performClick()
+        compose.onNodeWithText("C").performScrollTo().performClick()
+        compose.onNode(hasText("Y") and hasClickAction()).performScrollTo().performClick()
+        assertEquals(listOf(KeyMap.X to KeyBindings.KEYBOARD, KeyMap.Y to KeyBindings.KEYBOARD, KeyMap.Y to KeyBindings.CONTROLLER), picked)
     }
 
     /** 20b: with five families, the editor says whose layout it is, in the settings rows' words. */

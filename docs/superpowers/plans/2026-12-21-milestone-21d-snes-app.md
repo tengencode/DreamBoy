@@ -418,7 +418,7 @@ key table's new rows, heading and help line.
 
 **Interfaces — consumes:** `KeyMap.X` / `Y` / `TURBO_X` / `TURBO_Y` (Task 4), the native bits (Task 1).
 
-- [ ] **Step 1: Failing tests.** `KeyMapTest`: `xAndYHaveTheirDefaults` (`KEYCODE_D` → `X`, `KEYCODE_C` → `Y`,
+- [x] **Step 1: Failing tests.** `KeyMapTest`: `xAndYHaveTheirDefaults` (`KEYCODE_D` → `X`, `KEYCODE_C` → `Y`,
   `KEYCODE_BUTTON_X` → `X`, `KEYCODE_BUTTON_Y` → `Y`), `theTurbosOfXAndYAreUnbound`, `everyOldDefaultIsUnchanged`
   (the 14 bindings of 1.6.x, key for key), `theBitsAreTheCoresAndTheAppsOwn` (`X == 0x4000`, `Y == 0x8000`,
   `TURBO_X == 0x10000`, `TURBO_Y == 0x20000`, `CONSOLE_BUTTONS == 0xC3FF`). `KeyBindingsTest`:
@@ -428,13 +428,13 @@ key table's new rows, heading and help line.
   Review Focus 1), `assigningXMovesTheKeyAsForAnyButton`, `resetGivesXAndYTheirDefaults`. On-device `KeyTest`:
   `theDKeyReachesAnSnesGameAsX` (a key event for `KEYCODE_D` with the demo running: `debugKeysSeen()` holds bit 14),
   `xDoesNothingInAGbaGame`. `ScreensTest.theKeyTableListsXAndYAndTheirTurbos`.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `jvmtest`, `androidtest` pass. On the emulator: `adb shell input keyevent --duration 500
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** `jvmtest`, `androidtest` pass. On the emulator: `adb shell input keyevent --duration 500
   KEYCODE_D` in `Super Demo.sfc` (a held key; PROGRESS.md Notes, "Holding a key on the phone emulator"); the key
   table at font 1.0× and 1.3×, light and dark; a controller key through `adb shell input keyevent
   KEYCODE_BUTTON_X`; screenshots `.impeccable/review/21d-t5-*`.
-- [ ] **Step 5:** Commit `app: X, Y and their turbo buttons on the keyboard and controller`.
+- [x] **Step 5:** Commit `app: X, Y and their turbo buttons on the keyboard and controller`.
 
 ### Task 6: Cheats for SNES games
 
