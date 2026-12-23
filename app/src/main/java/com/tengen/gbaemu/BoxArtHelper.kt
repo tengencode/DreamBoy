@@ -66,7 +66,7 @@ class BoxArtHelper(
         for (g in games) {
             if (stopped) return
             val console = g.console ?: Console.GBA
-            if (console == Console.SNES) continue // shortcut: no box art for SNES games, until their game list is known (21d Task 11)
+            if (console == Console.SNES) continue // shortcut: no box art for SNES games, until their box art comes (21d Task 11)
             val own = list(console) ?: continue
             if (g.id.isNotEmpty() && !boxArt.needsLookup(g.id, own.time, now())) continue
             var id = g.id
@@ -169,24 +169,27 @@ class BoxArtHelper(
         private val SYSTEMS = mapOf(Console.GBA to SYSTEM, Console.GB to "Nintendo%20-%20Game%20Boy",
             Console.GBC to "Nintendo%20-%20Game%20Boy%20Color", Console.NES to "Nintendo%20-%20Nintendo%20Entertainment%20System",
             Console.SMS to "Sega%20-%20Master%20System%20-%20Mark%20III", Console.GG to "Sega%20-%20Game%20Gear",
-            Console.SG to "Sega%20-%20SG-1000")
+            Console.SG to "Sega%20-%20SG-1000",
+            Console.SNES to "Nintendo%20-%20Super%20Nintendo%20Entertainment%20System")
         private val NAMES_FILE = mapOf(Console.GBA to "names.tsv", Console.GB to "names-gb.tsv", Console.GBC to "names-gbc.tsv",
-            Console.NES to "names-nes.tsv", Console.SMS to "names-sms.tsv", Console.GG to "names-gg.tsv", Console.SG to "names-sg.tsv")
+            Console.NES to "names-nes.tsv", Console.SMS to "names-sms.tsv", Console.GG to "names-gg.tsv", Console.SG to "names-sg.tsv",
+            Console.SNES to "names-snes.tsv")
 
         fun namesUrl(console: Console) =
             "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/${SYSTEMS.getValue(console)}.dat"
 
         fun boxUrl(console: Console) = "https://thumbnails.libretro.com/${SYSTEMS.getValue(console)}/Named_Boxarts/"
-        const val CHEAT_LIST_URL = "https://api.github.com/repos/libretro/libretro-database/contents/cht/$SYSTEM"
         const val CHEAT_URL = "https://raw.githubusercontent.com/libretro/libretro-database/master/cht/$SYSTEM/"
 
         /** libretro's cheat files for each console (17c), and the file each list of them is kept in (the GBA's as before). */
         private val CHEAT_FILES = mapOf(Console.GBA to "cheat-files.txt", Console.GB to "cheat-files-gb.txt",
             Console.GBC to "cheat-files-gbc.txt", Console.NES to "cheat-files-nes.txt",
-            Console.SMS to "cheat-files-sms.txt", Console.GG to "cheat-files-gg.txt", Console.SG to "cheat-files-sg.txt")
+            Console.SMS to "cheat-files-sms.txt", Console.GG to "cheat-files-gg.txt", Console.SG to "cheat-files-sg.txt",
+            Console.SNES to "cheat-files-snes.txt")
 
+        /** (The folder as a git tree: GitHub's plain folder listing stops at 1000 files, and three consoles have more.) */
         fun cheatListUrl(console: Console) =
-            "https://api.github.com/repos/libretro/libretro-database/contents/cht/${SYSTEMS.getValue(console)}"
+            "https://api.github.com/repos/libretro/libretro-database/git/trees/master:cht/${SYSTEMS.getValue(console)}"
 
         fun cheatUrl(console: Console) =
             "https://raw.githubusercontent.com/libretro/libretro-database/master/cht/${SYSTEMS.getValue(console)}/"

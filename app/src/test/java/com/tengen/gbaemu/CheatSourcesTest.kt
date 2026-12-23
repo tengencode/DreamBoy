@@ -15,12 +15,12 @@ class CheatSourcesTest {
 
     @Test
     fun githubsListingGivesTheCheatFileNames() {
-        val json = """[
-            {"name": "007 - Everything or Nothing (World) (Code Breaker).cht", "path": "cht/x", "size": 627, "type": "file",
-             "_links": {"self": "https://api.github.com/x"}},
-            {"name": "readme.txt", "type": "file", "size": 3},
-            {"name": "old", "type": "dir", "size": 0}
-        ]"""
+        val json = """{"sha": "1f", "url": "https://api.github.com/x", "tree": [
+            {"path": "007 - Everything or Nothing (World) (Code Breaker).cht", "mode": "100644", "type": "blob", "sha": "2e", "size": 627,
+             "url": "https://api.github.com/x"},
+            {"path": "readme.txt", "type": "blob", "size": 3},
+            {"path": "old.cht", "type": "tree"}
+        ], "truncated": false}"""
         assertEquals(listOf("007 - Everything or Nothing (World) (Code Breaker).cht"), CheatSources.fromListing(json))
         assertNull(CheatSources.fromListing("{\"message\": \"API rate limit exceeded\"}"))
         assertNull(CheatSources.fromListing("<html>"))

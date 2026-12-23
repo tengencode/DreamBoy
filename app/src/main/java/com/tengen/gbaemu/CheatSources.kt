@@ -7,10 +7,10 @@ object CheatSources {
 
     /** The `.cht` file names in GitHub's reply listing a folder; null if the reply isn't such a list. */
     fun fromListing(json: String): List<String>? = try {
-        val all = Json.Reader(json).run { value().also { end() } } as? List<*>
-        all?.mapNotNull { item ->
+        val folder = Json.Reader(json).run { value().also { end() } } as? Map<*, *>
+        (folder?.get("tree") as? List<*>)?.mapNotNull { item ->
             val m = item as? Map<*, *> ?: return@mapNotNull null
-            (m["name"] as? String)?.takeIf { m["type"] == "file" && it.endsWith(".cht") }
+            (m["path"] as? String)?.takeIf { m["type"] == "blob" && it.endsWith(".cht") }
         }
     } catch (e: Exception) {
         null

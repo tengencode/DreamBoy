@@ -180,33 +180,36 @@ class BoxArtHelperTest {
         assertFalse("h" in read)
     }
 
+    /** GitHub's answer for a folder with these files. */
+    private fun listing(vararg files: String) =
+        files.joinToString(", ", """{"tree": [""", """], "truncated": false}""") { """{"path": "$it", "type": "blob"}""" }
+
     @Test
     fun cheatFilesAreListedOnceAndMatchedToTheGame() {
         val dir = tmp()
         val file = "$sample (Code Breaker).cht"
-        val listing = """[{"name": "$file", "type": "file"}, {"name": "Other (USA).cht", "type": "file"}]"""
-        val net = FakeNet(mutableMapOf(BoxArtHelper.CHEAT_LIST_URL to Net.Got(listing.toByteArray()),
+        val listing = listing(file, "Other (USA).cht")
+        val net = FakeNet(mutableMapOf(BoxArtHelper.cheatListUrl(Console.GBA) to Net.Got(listing.toByteArray()),
             BoxArtHelper.CHEAT_URL + BoxArtHelper.encode(file) to Net.Got("cheat0_desc = \"x\"".toByteArray())))
         assertEquals(listOf("Code Breaker" to file), helper(dir, net).cheatFiles(sample))
         assertEquals(listOf("Code Breaker" to file), helper(dir, net).cheatFiles(sample))
-        assertEquals(1, net.asked.count { it == BoxArtHelper.CHEAT_LIST_URL }) // kept
+        assertEquals(1, net.asked.count { it == BoxArtHelper.cheatListUrl(Console.GBA) }) // kept
         assertEquals("cheat0_desc = \"x\"", helper(dir, net).cheatFile(file))
         assertNull(helper(dir, net).cheatFile("Missing (USA).cht"))
-        assertNull(helper(tmp(), FakeNet(mutableMapOf(BoxArtHelper.CHEAT_LIST_URL to Net.Failed))).cheatFiles(sample))
+        assertNull(helper(tmp(), FakeNet(mutableMapOf(BoxArtHelper.cheatListUrl(Console.GBA) to Net.Failed))).cheatFiles(sample))
     }
 
     @Test
     fun cheatFilesComeFromTheGamesOwnConsole() { // 17c
-        assertEquals(BoxArtHelper.CHEAT_LIST_URL, BoxArtHelper.cheatListUrl(Console.GBA)) // where it always was
         assertEquals(BoxArtHelper.CHEAT_URL, BoxArtHelper.cheatUrl(Console.GBA))
-        assertTrue(BoxArtHelper.cheatListUrl(Console.GB).endsWith("/cht/Nintendo%20-%20Game%20Boy"))
+        assertTrue(BoxArtHelper.cheatListUrl(Console.GB).endsWith(":cht/Nintendo%20-%20Game%20Boy"))
         assertTrue(BoxArtHelper.cheatUrl(Console.GBC).endsWith("/cht/Nintendo%20-%20Game%20Boy%20Color/"))
         val dir = tmp()
         val gb = "Shock Hunt (World) (Game Genie).cht"
         val gbc = "Tiny City (World) (GameShark).cht"
         val net = FakeNet(mutableMapOf(
-            BoxArtHelper.cheatListUrl(Console.GB) to Net.Got("""[{"name": "$gb", "type": "file"}]""".toByteArray()),
-            BoxArtHelper.cheatListUrl(Console.GBC) to Net.Got("""[{"name": "$gbc", "type": "file"}]""".toByteArray()),
+            BoxArtHelper.cheatListUrl(Console.GB) to Net.Got(listing(gb).toByteArray()),
+            BoxArtHelper.cheatListUrl(Console.GBC) to Net.Got(listing(gbc).toByteArray()),
             BoxArtHelper.cheatUrl(Console.GBC) + BoxArtHelper.encode(gbc) to Net.Got("cheat0_desc = \"y\"".toByteArray())))
         assertEquals(listOf("Game Genie" to gb), helper(dir, net).cheatFiles("Shock Hunt (World)", Console.GB))
         assertEquals(listOf("GameShark" to gbc), helper(dir, net).cheatFiles("Tiny City (World)", Console.GBC))
@@ -219,15 +222,31 @@ class BoxArtHelperTest {
     @Test
     fun theNesCheatFolderUrl() { // 19b: libretro's NES folders
         val nes = "Nintendo%20-%20Nintendo%20Entertainment%20System"
-        assertEquals("https://api.github.com/repos/libretro/libretro-database/contents/cht/$nes", BoxArtHelper.cheatListUrl(Console.NES))
+        assertEquals("https://api.github.com/repos/libretro/libretro-database/git/trees/master:cht/$nes", BoxArtHelper.cheatListUrl(Console.NES))
         assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/cht/$nes/", BoxArtHelper.cheatUrl(Console.NES))
         assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/$nes.dat",
             BoxArtHelper.namesUrl(Console.NES))
         val dir = tmp()
         val file = "Sky Quest (USA) (Game Genie).cht"
-        val net = FakeNet(mutableMapOf(BoxArtHelper.cheatListUrl(Console.NES) to Net.Got("""[{"name": "$file", "type": "file"}]""".toByteArray())))
+        val net = FakeNet(mutableMapOf(BoxArtHelper.cheatListUrl(Console.NES) to Net.Got(listing(file).toByteArray())))
         assertEquals(listOf("Game Genie" to file), helper(dir, net).cheatFiles("Sky Quest (USA)", Console.NES))
         assertTrue(File(dir, "cheat-files-nes.txt").isFile) // kept in its own file
+    }
+
+    @Test
+    fun theSnesCheatFolderUrl() { // 21d: libretro's SNES folders; the listing that is not cut at 1000 files (it holds 2773)
+        val snes = "Nintendo%20-%20Super%20Nintendo%20Entertainment%20System"
+        assertEquals("https://api.github.com/repos/libretro/libretro-database/git/trees/master:cht/$snes", BoxArtHelper.cheatListUrl(Console.SNES))
+        assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/cht/$snes/", BoxArtHelper.cheatUrl(Console.SNES))
+        assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/$snes.dat",
+            BoxArtHelper.namesUrl(Console.SNES))
+        val dir = tmp()
+        val file = "Sky Quest (USA) (Action Replay).cht"
+        val net = FakeNet(mutableMapOf(BoxArtHelper.cheatListUrl(Console.SNES) to Net.Got(listing(file).toByteArray()),
+            BoxArtHelper.namesUrl(Console.SNES) to Net.Got("game (\n\tname \"Sky Quest (USA)\"\n\trom ( name \"x.sfc\" size 65536 crc 0BADCAFE )\n)\n".toByteArray())))
+        assertEquals(listOf("Action Replay" to file), helper(dir, net).cheatFiles("Sky Quest (USA)", Console.SNES))
+        assertEquals("Sky Quest (USA)", helper(dir, net).names(Console.SNES)?.find("0badcafe", ""))
+        assertTrue(File(dir, "cheat-files-snes.txt").isFile && File(dir, "names-snes.tsv").isFile) // kept in their own files
     }
 
     @Test
@@ -236,13 +255,13 @@ class BoxArtHelperTest {
             Triple(Console.SMS, "Sega%20-%20Master%20System%20-%20Mark%20III", "cheat-files-sms.txt"),
             Triple(Console.GG, "Sega%20-%20Game%20Gear", "cheat-files-gg.txt"),
             Triple(Console.SG, "Sega%20-%20SG-1000", "cheat-files-sg.txt"))) {
-            assertEquals("https://api.github.com/repos/libretro/libretro-database/contents/cht/$system", BoxArtHelper.cheatListUrl(console))
+            assertEquals("https://api.github.com/repos/libretro/libretro-database/git/trees/master:cht/$system", BoxArtHelper.cheatListUrl(console))
             assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/cht/$system/", BoxArtHelper.cheatUrl(console))
             assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/$system.dat",
                 BoxArtHelper.namesUrl(console))
             val dir = tmp()
             val file = "Sky Quest (Europe) (Action Replay).cht"
-            val net = FakeNet(mutableMapOf(BoxArtHelper.cheatListUrl(console) to Net.Got("""[{"name": "$file", "type": "file"}]""".toByteArray())))
+            val net = FakeNet(mutableMapOf(BoxArtHelper.cheatListUrl(console) to Net.Got(listing(file).toByteArray())))
             assertEquals(listOf("Action Replay" to file), helper(dir, net).cheatFiles("Sky Quest (Europe)", console))
             assertTrue(File(dir, kept).isFile)
         }

@@ -350,4 +350,58 @@ class SnesDeviceTest {
             FakeRaServer.console = Console.GBA.raId
         }
     }
+
+    /** The demo's seconds counter as it shows it: eight blocks in row 5 from column 2, green for a 1. */
+    private fun counterShown(): Int {
+        val frame = NativeBridge.frameBgr555()!!
+        return (0 until 8).fold(0) { v, i -> v * 2 + if (frame[43 * 256 + 20 + 8 * i].toInt() and 0x7FFF == green) 1 else 0 }
+    }
+
+    /** 21d Task 6: a raw code (tests/own_roms/snes_demo_cheat.txt) on the demo's seconds counter in battery RAM. Outside
+     *  work RAM and a chip's RAM a code changes what the game reads, not the byte: the demo reads $2A and keeps $2B. */
+    @Test
+    fun aRawCodeHoldsTheBatteryRam() {
+        load(demo())
+        assertEquals(0, NativeBridge.setCheats(arrayOf("700000:2A"), intArrayOf(3)))
+        runFrames(200) // three seconds: the counter would have gone on
+        assertEquals(0x2A, counterShown())
+        assertEquals(0x2B.toByte(), NativeBridge.debugSaveRam()!![0])
+    }
+
+    /** Work RAM is not readable from here: a code that holds the demo's frames-to-a-second count at 0 stops its seconds. */
+    @Test
+    fun aProActionReplayCodeHoldsWorkRam() {
+        load(demo())
+        val fresh = NativeBridge.debugSaveRam()!![0]
+        runFrames(200)
+        assertNotEquals("the counter runs without the code", fresh, NativeBridge.debugSaveRam()!![0])
+        load(demo())
+        assertEquals(0, NativeBridge.setCheats(arrayOf("7E000100"), intArrayOf(1)))
+        runFrames(200)
+        assertEquals(fresh, NativeBridge.debugSaveRam()!![0])
+    }
+
+    @Test
+    fun cheatsAreReadAsTheLoadedGamesConsoleReadsThem() {
+        load(demo())
+        assertArrayEquals(intArrayOf(1, 0), NativeBridge.checkCheat("7E0010FF", NativeBridge.CHEAT_AUTO)) // 1 = Pro Action Replay
+        assertArrayEquals(intArrayOf(2, 0), NativeBridge.checkCheat("9CBD-DDDD", NativeBridge.CHEAT_AUTO)) // 2 = Game Genie
+        assertArrayEquals(intArrayOf(3, 0), NativeBridge.checkCheat("700000:2A", NativeBridge.CHEAT_AUTO)) // 3 = raw
+        assertArrayEquals(intArrayOf(1, 0), NativeBridge.checkCheat("7E0010FF 7E001102", NativeBridge.CHEAT_AUTO)) // (an imported pair)
+        assertEquals(1, NativeBridge.checkCheat("7E0010XX", NativeBridge.CHEAT_AUTO)[1])
+        assertEquals(0, NativeBridge.loadRom(gba()))
+        assertEquals(1, NativeBridge.checkCheat("9CBD-DDDD", NativeBridge.CHEAT_AUTO)[1]) // refused in a GBA game
+    }
+
+    @Test
+    fun cheatsSurviveAStateLoad() {
+        load(demo())
+        val state = File(dir, "cheat.state")
+        assertTrue(NativeBridge.saveState(state.path))
+        assertEquals(0, NativeBridge.setCheats(arrayOf("700000:2A"), intArrayOf(3)))
+        runFrames(10)
+        assertEquals(0, NativeBridge.loadState(state.path))
+        runFrames(200)
+        assertEquals(0x2A, counterShown())
+    }
 }

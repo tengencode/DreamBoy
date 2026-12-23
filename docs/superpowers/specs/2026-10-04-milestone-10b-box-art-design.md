@@ -32,7 +32,7 @@ All HTTPS, from libretro only (the URLs below; spaces and other characters in a 
 |---|---|---|---|
 | Game list | `https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/Nintendo%20-%20Game%20Boy%20Advance.dat` (≈ 1 MB, clrmamepro text) | 5 MB | as `files/boxart/names.tsv` (fingerprint, code, name), 30 days |
 | A box | `https://thumbnails.libretro.com/Nintendo%20-%20Game%20Boy%20Advance/Named_Boxarts/<picture name>.png` (≈ 0.5 MB) | 5 MB | shrunk, as `files/boxart/<id>.jpg` |
-| Cheat file list | `https://api.github.com/repos/libretro/libretro-database/contents/cht/Nintendo%20-%20Game%20Boy%20Advance` (JSON; 514 files) | 2 MB | the names, as `files/boxart/cheat-files.txt`, 30 days |
+| Cheat file list | `https://api.github.com/repos/libretro/libretro-database/contents/cht/Nintendo%20-%20Game%20Boy%20Advance` (JSON; 514 files) *(2026-12-23, 21d Task 6: that listing stops at 1,000 files, so the app now asks for the folder as a git tree, `…/libretro-database/git/trees/master:cht/<system>`, for every console)* | 2 MB | the names, as `files/boxart/cheat-files.txt`, 30 days |
 | A cheat file | `https://raw.githubusercontent.com/libretro/libretro-database/master/cht/Nintendo%20-%20Game%20Boy%20Advance/<file>` | 1 MB (10a's) | not kept (imported) |
 
 - **The game list** (read 2026-10-04): blocks `game ( name "…" … rom ( name "….gba" size … crc 1F1C08FB … serial "BPEE" ) )`. We keep, per `rom`: its `crc` (as 8 lowercase hex digits, like `GameId`), its `serial` (may be missing) and the game's `name`.

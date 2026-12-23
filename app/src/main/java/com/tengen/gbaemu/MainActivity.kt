@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
     private var originalFor: GameEntry? = null // the patch cartridge whose original is being picked as a file
     private var pickOriginal by mutableStateOf<Pair<GameEntry, Boolean>?>(null) // a patch cartridge to pick the original of; true: it went missing
     private var currentCode = "" // the running game's header code (for Find cheats online)
-    private var currentBare: String? = null // an NES game's id without its header (for Find cheats online, 19b)
+    private var currentBare: String? = null // an NES or SNES game's id without its header (for Find cheats online, 19b)
     private var onlineCheats by mutableStateOf<OnlineCheats?>(null)
     private lateinit var ra: Achievements // RetroAchievements (14)
     private lateinit var badges: BadgeCache
@@ -1259,10 +1259,6 @@ class MainActivity : ComponentActivity() {
     /** Find cheats online: the game's name (remembered with its box art, or looked up), then libretro's files for it. */
     private fun findCheatsOnline() {
         val g = current ?: return
-        if (g.console == Console.SNES) { // shortcut: no cheats online for SNES games, until libretro's folder is known (21d Task 6)
-            onlineCheats = OnlineCheats.Message(CheatSources.NONE_FOUND)
-            return
-        }
         val code = currentCode
         val bare = currentBare
         onlineCheats = OnlineCheats.Looking

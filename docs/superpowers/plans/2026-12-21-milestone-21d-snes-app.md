@@ -444,25 +444,27 @@ only if a libretro SNES line does not read, `jni_bridge.c` only if `checkCheat` 
 console; tests `ChtFileTest`, `BoxArtHelperTest`, on-device `SnesDeviceTest`. The empty cheat list's sentence through
 impeccable (wording only: it comes from `cheatKinds`).
 
-- [ ] **Step 0:** `HEAD` libretro's SNES `.dat` (its size against `MAX_LIST`) and its `cht/` folder listing (against
+- [x] **Step 0:** `HEAD` libretro's SNES `.dat` (its size against `MAX_LIST`) and its `cht/` folder listing (against
   `MAX_LISTING`); read the code lines of a sample of its `.cht` files (`gh api
   repos/libretro/libretro-database/contents/cht/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System`) and confirm
   they are the forms 21a Task 17 reads (`XXXX-XXXX`, `AAAAAAVV`, joined with `+`; placeholders skipped). Note the
-  result in `docs/PROGRESS.md`. A form the core does not read is a core change: stop and say so.
-- [ ] **Step 1: Failing tests.** JVM: `BoxArtHelperTest.theSnesCheatFolderUrl`; `ChtFileTest.anSnesChtFileMerges` (a
+  result in `docs/PROGRESS.md`. A form the core does not read is a core change: stop and say so. *(2026-12-23: done, no missing form;
+  the contents listing is cut at 1,000 files, so the app asks for the folder's git tree, for every console.)*
+- [x] **Step 1: Failing tests.** JVM: `BoxArtHelperTest.theSnesCheatFolderUrl`; `ChtFileTest.anSnesChtFileMerges` (a
   made-up `.cht` with a Pro Action Replay cheat `"7E0010FF"`, a Game Genie one `"9CBD-DDDD"`, two codes joined with
   `+`, and one with a placeholder `"7E0010XX"`: three added, the fourth counted as unreadable). On-device
   `SnesDeviceTest`: `aRawCodeHoldsTheBatteryRam` (`setCheats(["700000:2A"], [3])`, 200 frames: `debugSaveRam()!![0]
   == 0x2A`), `aProActionReplayCodeHoldsWorkRam`, `cheatsAreReadAsTheLoadedGamesConsoleReadsThem`
   (`checkCheat("9CBD-DDDD", 0)` reads as Game Genie (2) in the demo and is refused in a GBA game;
-  `"7E0010FF"` reads as Pro Action Replay (1)), `cheatsSurviveAStateLoad`.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail (the core is behind the generic bridge, so
+  `"7E0010FF"` reads as Pro Action Replay (1)), `cheatsSurviveAStateLoad`. *(2026-12-23: the raw code changes what the game reads, so the demo
+  shows $2A and its byte holds $2B: the tests check both.)*
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail (the core is behind the generic bridge, so
   the on-device ones may pass at once: record it).
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `jvmtest`, `androidtest` pass. On the emulator: the demo's empty cheat panel reads "No cheats yet.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `jvmtest`, `androidtest` pass. On the emulator: the demo's empty cheat panel reads "No cheats yet.
   Add Pro Action Replay, Game Genie or raw codes."; the typed raw code freezes the demo's counter; `Demo Super.cht`
   imports two cheats; Find cheats online answers for an SNES game.
-- [ ] **Step 5:** Commit `app: Pro Action Replay, Game Genie and raw cheats for SNES games`.
+- [x] **Step 5:** Commit `app: Pro Action Replay, Game Genie and raw cheats for SNES games`.
 
 ### Task 7: RetroAchievements for SNES games
 
