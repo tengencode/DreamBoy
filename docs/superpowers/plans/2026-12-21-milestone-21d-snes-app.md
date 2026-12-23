@@ -384,7 +384,7 @@ names; how "SNES" sits on the label, the Continue card and the pick-the-original
 `with(sideways, edits, "snes")`; JSON keys `snes_upright` / `snes_sideways`, written only once edited.
 `TouchLayout.buttonsAt` answers `KeyMap.X` / `Y` / `TURBO_X` / `TURBO_Y` for the new items.
 
-- [ ] **Step 1: Failing tests.** `LayoutStoreTest`: `aLayoutFileFrom16xReadsAndWritesUnchanged` (a `layout.json` as
+- [x] **Step 1: Failing tests.** `LayoutStoreTest`: `aLayoutFileFrom16xReadsAndWritesUnchanged` (a `layout.json` as
   1.6.x writes it, with GBA, Game Boy, NES, `sms` and `gg` edits → `toJson(fromJson(it)) == it` — Review Focus 1),
   `theSnesLayoutIsItsOwn` (an `snes` edit changes no other family; round trip). `TouchLayoutTest`:
   `snesDefaultsFitAndHaveEveryButton` (upright 1080 × 2400 @ 2.625 and 720 × 1280 @ 2.0, sideways 2400 × 1080 @ 2.625
@@ -397,13 +397,15 @@ names; how "SNES" sits on the label, the Continue card and the pick-the-original
   from a run on the untouched code). On-device `ScreensTest`: `theTouchPageHasAnSnesLayoutRow`
   (calls `onEditLayout(…, "snes")`), `theLayoutFollowsTheSnesGamesFamily` (an SNES game shows the `snes` layout's
   edited X position; then an NES game its own).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `jvmtest`, `androidtest` pass. On the phone emulator (`dev.sh install`), light and dark, upright and
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement with impeccable. (2026-12-22: `KeyMap.TURBOS`, `KeyMap.CONSOLE_BUTTONS` and
+  `MainActivity.sendKeys`'s mask came here from Task 5: without them the touch X and Y do not reach the game. The
+  48 dp floor holds for the face and turbo buttons; the others keep the other consoles' sizes.)
+- [x] **Step 4:** `jvmtest`, `androidtest` pass. On the phone emulator (`dev.sh install`), light and dark, upright and
   sideways, turbo off and on: `Super Demo.sfc` plays with its layout; the editor moves and sizes X and a turbo
   button and writes only `snes_*`; a GBA and an NES game's layouts are unchanged; screenshots
   `.impeccable/review/21d-t4-*` (gitignored).
-- [ ] **Step 5:** Commit `app: SNES touch buttons with their own layout, and the SNES mark`.
+- [x] **Step 5:** Commit `app: SNES touch buttons with their own layout, and the SNES mark`.
 
 ### Task 5: X, Y and their turbos on the keyboard and controller
 

@@ -6,7 +6,8 @@ import java.io.File
  * The edited touch layouts in `files/layout.json`: `{"upright": [...], "sideways": [...]}` for GBA games and, once
  * edited, `"gb_upright"` / `"gb_sideways"` for Game Boy and Game Boy Color games and `"nes_upright"` / `"nes_sideways"`
  * for NES games (their own layouts: another picture shape, no L and R), `"sms_upright"` / `"sms_sideways"` for Master
- * System and SG-1000 games and `"gg_upright"` / `"gg_sideways"` for Game Gear games (no Select either), each item
+ * System and SG-1000 games and `"gg_upright"` / `"gg_sideways"` for Game Gear games (no Select either), and
+ * `"snes_upright"` / `"snes_sideways"` for SNES games (X and Y too), each item
  * `{"id": "a", "x": 2500, "y": 9000, "scale": 15000}` in ten-thousandths ([Json] reads whole numbers). Items not
  * stored are where the default layout puts them. Written safely (a temporary file, then swapped).
  */
@@ -15,13 +16,15 @@ class LayoutStore(filesDir: File) {
                        val gbUpright: Map<LayoutItem, Place> = emptyMap(), val gbSideways: Map<LayoutItem, Place> = emptyMap(),
                        val nesUpright: Map<LayoutItem, Place> = emptyMap(), val nesSideways: Map<LayoutItem, Place> = emptyMap(),
                        val smsUpright: Map<LayoutItem, Place> = emptyMap(), val smsSideways: Map<LayoutItem, Place> = emptyMap(),
-                       val ggUpright: Map<LayoutItem, Place> = emptyMap(), val ggSideways: Map<LayoutItem, Place> = emptyMap()) {
-        /** The edits for a direction and a console family (Console.family: "gba", "gb", "nes", "sms" or "gg"). */
+                       val ggUpright: Map<LayoutItem, Place> = emptyMap(), val ggSideways: Map<LayoutItem, Place> = emptyMap(),
+                       val snesUpright: Map<LayoutItem, Place> = emptyMap(), val snesSideways: Map<LayoutItem, Place> = emptyMap()) {
+        /** The edits for a direction and a console family (Console.family: "gba", "gb", "nes", "sms", "gg" or "snes"). */
         fun of(sideways: Boolean, family: String = "gba") = when (family) {
             "gb" -> if (sideways) gbSideways else gbUpright
             "nes" -> if (sideways) nesSideways else nesUpright
             "sms" -> if (sideways) smsSideways else smsUpright
             "gg" -> if (sideways) ggSideways else ggUpright
+            "snes" -> if (sideways) snesSideways else snesUpright
             else -> if (sideways) this.sideways else upright
         }
 
@@ -30,6 +33,7 @@ class LayoutStore(filesDir: File) {
             "nes" -> if (sideways) copy(nesSideways = edits) else copy(nesUpright = edits)
             "sms" -> if (sideways) copy(smsSideways = edits) else copy(smsUpright = edits)
             "gg" -> if (sideways) copy(ggSideways = edits) else copy(ggUpright = edits)
+            "snes" -> if (sideways) copy(snesSideways = edits) else copy(snesUpright = edits)
             else -> if (sideways) copy(sideways = edits) else copy(upright = edits)
         }
     }
@@ -66,7 +70,8 @@ class LayoutStore(filesDir: File) {
                 if (upright.isEmpty() && sideways.isEmpty()) ""
                 else ",\n  \"${name}_upright\": ${list(upright)},\n  \"${name}_sideways\": ${list(sideways)}"
             val more = family("gb", l.gbUpright, l.gbSideways) + family("nes", l.nesUpright, l.nesSideways) +
-                family("sms", l.smsUpright, l.smsSideways) + family("gg", l.ggUpright, l.ggSideways)
+                family("sms", l.smsUpright, l.smsSideways) + family("gg", l.ggUpright, l.ggSideways) +
+                family("snes", l.snesUpright, l.snesSideways)
             return "{\n  \"upright\": ${list(l.upright)},\n  \"sideways\": ${list(l.sideways)}$more\n}\n"
         }
 
@@ -82,6 +87,8 @@ class LayoutStore(filesDir: File) {
             var smsSideways = emptyMap<LayoutItem, Place>()
             var ggUpright = emptyMap<LayoutItem, Place>()
             var ggSideways = emptyMap<LayoutItem, Place>()
+            var snesUpright = emptyMap<LayoutItem, Place>()
+            var snesSideways = emptyMap<LayoutItem, Place>()
             obj { key ->
                 val edits = LinkedHashMap<LayoutItem, Place>()
                 list {
@@ -114,11 +121,14 @@ class LayoutStore(filesDir: File) {
                     "sms_sideways" -> smsSideways = edits
                     "gg_upright" -> ggUpright = edits
                     "gg_sideways" -> ggSideways = edits
+                    "snes_upright" -> snesUpright = edits
+                    "snes_sideways" -> snesSideways = edits
                     else -> error("unknown key $key")
                 }
             }
             end()
-            Layouts(upright, sideways, gbUpright, gbSideways, nesUpright, nesSideways, smsUpright, smsSideways, ggUpright, ggSideways)
+            Layouts(upright, sideways, gbUpright, gbSideways, nesUpright, nesSideways, smsUpright, smsSideways, ggUpright, ggSideways,
+                snesUpright, snesSideways)
         }
     }
 }

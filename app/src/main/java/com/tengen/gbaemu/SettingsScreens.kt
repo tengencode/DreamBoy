@@ -241,7 +241,7 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         }
                         Group { // Turbo (18): the speed is here because the touch buttons are where most players meet it
                         SwitchRow("Turbo buttons", s.touchTurbo, { onChange(s.copy(touchTurbo = it)) },
-                            help = "Adds a Turbo button for A and for B (2 and 1 in Sega games) to the built-in touch layouts. Not on imported skins.")
+                            help = "Adds Turbo buttons for A and B (2 and 1 in Sega games), and for X and Y in SNES games, to the built-in touch layouts. Not on imported skins.")
                         ChoiceRow("Turbo speed", Settings.TURBO_NAMES, Settings.TURBO_FRAMES.indexOf(s.turboFrames),
                             { onChange(s.copy(turboFrames = Settings.TURBO_FRAMES[it])) },
                             help = "Presses a second while held. Also for the Turbo keys on a keyboard or controller.")
@@ -274,7 +274,11 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         NavRow(Icons.Filled.StayCurrentLandscape, "Edit Master System sideways layout", sms) { onEditLayout(true, "sms") }
                         val gg = "For Game Gear games"
                         NavRow(Icons.Filled.StayCurrentPortrait, "Edit Game Gear upright layout", gg) { onEditLayout(false, "gg") }
-                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit Game Gear sideways layout", gg, last = true) { onEditLayout(true, "gg") }
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit Game Gear sideways layout", gg) { onEditLayout(true, "gg") }
+                        // SNES games (21d): the NES's picture with L, R, X and Y. (Imported skins for them: Task 8.)
+                        val snes = "For SNES games"
+                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit SNES upright layout", snes) { onEditLayout(false, "snes") }
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit SNES sideways layout", snes, last = true) { onEditLayout(true, "snes") }
                         }
                     }
                     SettingsPage.SKIN -> {

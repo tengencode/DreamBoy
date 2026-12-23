@@ -107,7 +107,7 @@ class ScreensTest {
                     onChooseBios = {}, onBuiltInBios = {})
             }
         }
-        compose.onNodeWithText("Adds a Turbo button for A and for B (2 and 1 in Sega games) to the built-in touch layouts. Not on imported skins.").performScrollTo()
+        compose.onNodeWithText("Adds Turbo buttons for A and B (2 and 1 in Sega games), and for X and Y in SNES games, to the built-in touch layouts. Not on imported skins.").performScrollTo()
         compose.onNodeWithText("Turbo buttons").performScrollTo().performClick()
         assertEquals(true, s.value.touchTurbo)
         compose.onNodeWithText("Presses a second while held. Also for the Turbo keys on a keyboard or controller.").performScrollTo()
@@ -487,6 +487,61 @@ class ScreensTest {
         console.value = Console.NES
         compose.waitForIdle()
         assertEquals(listOf(0, 0, KeyMap.A), listOf(smsA, ggA, nesA).map(::pressAt))
+    }
+
+    /** 21d: SNES games have their own layout rows, which open the SNES family's editor. */
+    @Test
+    fun theTouchPageHasAnSnesLayoutRow() {
+        val edited = ArrayList<Pair<Boolean, String>>()
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.TOUCH, Settings(), KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {},
+                    onChooseBios = {}, onBuiltInBios = {}, onEditLayout = { side, family -> edited += side to family })
+            }
+        }
+        compose.onAllNodesWithText("For SNES games").assertCountEquals(2)
+        compose.onNodeWithText("Edit SNES upright layout").performScrollTo().performClick()
+        compose.onNodeWithText("Edit SNES sideways layout").performScrollTo().performClick()
+        assertEquals(listOf(false to "snes", true to "snes"), edited)
+    }
+
+    /** 21d, review focus 3: an SNES game shows its layout's edited X; an NES game then its own layout, without one. */
+    @Test
+    fun theLayoutFollowsTheSnesGamesFamily() {
+        val console = mutableStateOf(Console.SNES)
+        var mask = 0
+        val layouts = LayoutStore.Layouts().with(false, mapOf(LayoutItem.X to Place(0.5f, 0.52f)), "snes") // a free spot
+        compose.setContent {
+            AppTheme {
+                GameScreen(controlsHidden = false, fastOn = false, onTouchMask = { mask = it }, onShowControls = {},
+                    onDrawFailed = {}, layouts = layouts, console = console.value, buzz = false)
+            }
+        }
+        val size = compose.onRoot().fetchSemanticsNode().size
+        val density = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        fun layout(c: Console, edits: Map<LayoutItem, Place>) =
+            TouchLayout(size.width.toFloat(), size.height.toFloat(), density, false, edits, console = c)
+        val x = layout(Console.SNES, layouts.of(false, "snes")).buttons.first { it.bit == KeyMap.X }
+        val plainX = layout(Console.SNES, emptyMap()).buttons.first { it.bit == KeyMap.X }
+        val nesA = layout(Console.NES, emptyMap()).buttons.first { it.bit == KeyMap.A }
+        val at = compose.onRoot().fetchSemanticsNode().positionOnScreen
+        val inst = InstrumentationRegistry.getInstrumentation()
+        fun pressAt(b: TouchLayout.Button): Int { // real touches on the screen: they reach the buttons' own view
+            val t = SystemClock.uptimeMillis()
+            inst.sendPointerSync(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, at.x + b.cx, at.y + b.cy, 0))
+            compose.waitForIdle()
+            val held = mask
+            inst.sendPointerSync(MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_UP, at.x + b.cx, at.y + b.cy, 0))
+            compose.waitForIdle()
+            return held
+        }
+        assertEquals(KeyMap.X, pressAt(x))
+        assertEquals("moved away", 0, pressAt(plainX) and KeyMap.X)
+        console.value = Console.NES
+        compose.waitForIdle()
+        assertEquals(KeyMap.A, pressAt(nesA))
+        assertEquals(0, pressAt(x))
     }
 
     /** 20b: the Master System and Game Gear families have their own layout rows. */

@@ -4,7 +4,7 @@ import android.view.KeyEvent
 
 /**
  * Keyboard and gamepad keys → GBA buttons (the same bits as GBA_KEY_* in core/include/gba.h), plus the app's own
- * fast-forward, rewind and turbo buttons above them (never sent to the game: see [GBA_BUTTONS]). [bindings] is the default
+ * fast-forward, rewind and turbo buttons above them (never sent to the game: see [CONSOLE_BUTTONS]). [bindings] is the default
  * table; the keys in use are [keyboard] and [gamepad], which KeyBindings.use sets (Settings → Keyboard & controller).
  */
 object KeyMap {
@@ -26,7 +26,9 @@ object KeyMap {
     const val Y = 1 shl 15
     const val TURBO_X = 1 shl 16
     const val TURBO_Y = 1 shl 17
+    const val TURBOS = TURBO_A or TURBO_B or TURBO_X or TURBO_Y
     const val GBA_BUTTONS = 0x3FF
+    const val CONSOLE_BUTTONS = GBA_BUTTONS or X or Y // every console's own buttons (a game gets the ones its console has)
 
     /** One GBA button and what presses it: keyboard keys and gamepad buttons (key code → name to show); none = unbound. */
     class Binding(val bit: Int, val button: String, val keyboard: Map<Int, String>, val gamepad: Map<Int, String>)

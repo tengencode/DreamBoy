@@ -2,6 +2,7 @@ package com.tengen.gbaemu
 
 import kotlin.math.atan2
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -9,7 +10,8 @@ import kotlin.math.roundToInt
 enum class LayoutItem(val id: String, val label: String) {
     PICTURE("picture", "Game picture"), DPAD("dpad", "D-pad"), L("l", "L"), R("r", "R"), REWIND("rewind", "Rewind"),
     FAST("fast", "Fast-forward"), A("a", "A"), B("b", "B"), SELECT("select", "Select"), START("start", "Start"),
-    TURBO_A("turbo_a", "Turbo A"), TURBO_B("turbo_b", "Turbo B");
+    TURBO_A("turbo_a", "Turbo A"), TURBO_B("turbo_b", "Turbo B"),
+    X("x", "X"), Y("y", "Y"), TURBO_X("turbo_x", "Turbo X"), TURBO_Y("turbo_y", "Turbo Y");
 
     /** The item's name for [console]'s games: the Sega consoles' A and B are "Button 2" and "Button 1". */
     fun label(console: Console): String = when (this) {
@@ -35,9 +37,10 @@ data class Place(val x: Float, val y: Float, val scale: Float = 1f)
  * ⟲ rewind and ⏩ fast-forward (KeyMap.REWIND / FAST, not GBA buttons) upright between L and R, sideways just below L
  * and R. [edits] (the layout editor, 6c) move items anywhere and size them ½×–2×, always inside the screen.
  * [fitMode] (Settings.SIZE_*) places the game itself inside the picture's box ([game], 8b).
- * [console] gives the picture's shape (3:2, 10:9 for a Game Boy or Game Gear, 8:7 for an NES, 4:3 for a Master System),
- * says whether there are L and R buttons and a Select button, and names A and B (2 and 1 on the Sega consoles).
- * [turbo] (Settings.touchTurbo, 18) adds Turbo A above A and Turbo B above B (KeyMap.TURBO_A / TURBO_B).
+ * [console] gives the picture's shape (3:2, 10:9 for a Game Boy or Game Gear, 8:7 for an NES or SNES, 4:3 for a Master System),
+ * says whether there are L and R buttons, a Select button and X and Y, and names A and B (2 and 1 on the Sega consoles).
+ * [turbo] (Settings.touchTurbo, 18) adds Turbo A above A and Turbo B above B (KeyMap.TURBO_A / TURBO_B);
+ * an SNES layout, whose A, B, X and Y are the console's diamond, has its four in the corners between them.
  * Pure maths (no Android classes), so it is tested on the PC.
  */
 class TouchLayout(val width: Float, val height: Float, private val density: Float, val sideways: Boolean,
@@ -67,12 +70,12 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
     val dpadRadius: Float
     val buttons: List<Button>
     private val scales = HashMap<LayoutItem, Float>()
-    /** The buttons this console has, in drawing order (a Game Boy has no L and R, a Sega console no Select either; the
-     *  turbo ones only when switched on), each with its label for this console. */
+    /** The buttons this console has, in drawing order (a Game Boy has no L and R, a Sega console no Select either, only
+     *  an SNES has X and Y; the turbo ones only when switched on), each with its label for this console. */
     private val shown = BUTTONS.filter {
         (console.hasShoulders || (it.first != LayoutItem.L && it.first != LayoutItem.R)) &&
             (console.hasSelect || it.first != LayoutItem.SELECT) &&
-            (turbo || (it.first != LayoutItem.TURBO_A && it.first != LayoutItem.TURBO_B))
+            (console.hasXY || it.first !in XY) && (turbo || it.first !in TURBOS)
     }.map { (item, bit, label) ->
         Triple(item, bit, when (item) {
             LayoutItem.A, LayoutItem.TURBO_A -> console.buttonLabels.first
@@ -105,6 +108,28 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
             val cy = f.top - 8 * dp - r
             boxes[turbo] = Box(f.cx - r, cy - r, f.cx + r, cy + r)
         }
+    }
+
+    /**
+     * The SNES's face buttons round ([cx], [cy]) in a grid of [cell]-sized squares: X at the top, A right, B at the bottom,
+     * Y left, and each one's turbo button in the corner that follows it clockwise (at least a finger's 48 dp).
+     */
+    private fun addDiamond(boxes: HashMap<LayoutItem, Box>, cx: Float, cy: Float, cell: Float) {
+        val face = cell / 2 - dp
+        val turbo = max(face * TURBO_SIZE, 24 * dp)
+        fun put(item: LayoutItem, column: Int, row: Int, r: Float) {
+            val x = cx + column * cell
+            val y = cy + row * cell
+            boxes[item] = Box(x - r, y - r, x + r, y + r)
+        }
+        put(LayoutItem.X, 0, -1, face)
+        put(LayoutItem.TURBO_X, 1, -1, turbo)
+        put(LayoutItem.A, 1, 0, face)
+        put(LayoutItem.TURBO_A, 1, 1, turbo)
+        put(LayoutItem.B, 0, 1, face)
+        put(LayoutItem.TURBO_B, -1, 1, turbo)
+        put(LayoutItem.Y, -1, 0, face)
+        put(LayoutItem.TURBO_Y, -1, -1, turbo)
     }
 
     /** 4c's boxes: upright the area below the picture, sideways the whole screen. */
@@ -140,6 +165,10 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
             boxes[LayoutItem.SELECT] = Box(width / 2 - 8 * dp - smallW, top + smallTop, width / 2 - 8 * dp, top + smallTop + smallH)
             boxes[LayoutItem.START] = if (console.hasSelect) Box(width / 2 + 8 * dp, top + smallTop, width / 2 + 8 * dp + smallW, top + smallTop + smallH)
                 else Box(width / 2 - smallW / 2, top + smallTop, width / 2 + smallW / 2, top + smallTop + smallH) // alone: centred
+            if (console.hasXY) { // as big as fits beside the D-pad and between the rows
+                val cell = min(66 * dp, min(width - m - (dx + r) - 12 * dp, smallTop - (m + shoulderH) - 16 * dp) / 3)
+                addDiamond(boxes, width - m - 1.5f * cell, top + dy, cell)
+            }
         } else {
             boxes[LayoutItem.PICTURE] = Box(0f, 0f, width, height) // the game is fitted inside
             val shoulderH = 40 * dp
@@ -163,15 +192,22 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
             boxes[LayoutItem.FAST] = Box(width - 80 * dp, extraTop, width - 16 * dp, extraBottom)
             boxes[LayoutItem.A] = Box(ax - ar, ay - ar, ax + ar, ay + ar)
             boxes[LayoutItem.B] = Box(bx - ar, by - ar, bx + ar, by + ar)
-            if (console.hasShoulders) {
+            if (console.hasShoulders && !console.hasXY) {
                 boxes[LayoutItem.SELECT] = Box(width / 2 - 8 * dp - smallW, smallTop, width / 2 - 8 * dp, smallTop + smallH)
                 boxes[LayoutItem.START] = Box(width / 2 + 8 * dp, smallTop, width / 2 + 8 * dp + smallW, smallTop + smallH)
-            } else { // a Game Boy picture is narrow: the side bars have room, so nothing covers the game
+            } else { // a Game Boy or SNES picture is narrow: the side bars have room, so nothing covers the game
                 boxes[LayoutItem.SELECT] = Box(16 * dp, smallTop, 16 * dp + smallW, smallTop + smallH)
                 boxes[LayoutItem.START] = Box(width - 16 * dp - smallW, smallTop, width - 16 * dp, smallTop + smallH)
             }
+            if (console.hasXY) { // in the side bar where it fits (54 dp squares at least), between fast-forward and Start
+                val bar = (width - height * console.frameWidth / console.frameHeight) / 2
+                val cell = ((bar - m - 8 * dp) / 3).coerceIn(54 * dp, 62 * dp)
+                val cy = (extraBottom + smallTop) / 2
+                addDiamond(boxes, width - m - 1.5f * cell, cy, cell)
+                boxes[LayoutItem.DPAD] = Box(dx - r, cy - r, dx + r, cy + r)
+            }
         }
-        addTurbo(boxes)
+        if (!console.hasXY) addTurbo(boxes)
         return boxes
     }
 
@@ -259,8 +295,12 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
             Triple(LayoutItem.A, KeyMap.A, "A"), Triple(LayoutItem.B, KeyMap.B, "B"),
             Triple(LayoutItem.SELECT, KeyMap.SELECT, "SELECT"), Triple(LayoutItem.START, KeyMap.START, "START"),
             Triple(LayoutItem.TURBO_A, KeyMap.TURBO_A, "A"), Triple(LayoutItem.TURBO_B, KeyMap.TURBO_B, "B"),
+            Triple(LayoutItem.X, KeyMap.X, "X"), Triple(LayoutItem.Y, KeyMap.Y, "Y"),
+            Triple(LayoutItem.TURBO_X, KeyMap.TURBO_X, "X"), Triple(LayoutItem.TURBO_Y, KeyMap.TURBO_Y, "Y"),
         )
-        private val ROUND = setOf(KeyMap.A, KeyMap.B, KeyMap.TURBO_A, KeyMap.TURBO_B)
+        private val TURBOS = setOf(LayoutItem.TURBO_A, LayoutItem.TURBO_B, LayoutItem.TURBO_X, LayoutItem.TURBO_Y)
+        private val XY = setOf(LayoutItem.X, LayoutItem.Y, LayoutItem.TURBO_X, LayoutItem.TURBO_Y)
+        private val ROUND = setOf(KeyMap.A, KeyMap.B, KeyMap.X, KeyMap.Y, KeyMap.TURBO_A, KeyMap.TURBO_B, KeyMap.TURBO_X, KeyMap.TURBO_Y)
         const val TURBO_SIZE = 0.7f // a turbo button's size next to A's
 
         fun clampScale(s: Float) = s.coerceIn(MIN_SCALE, MAX_SCALE)

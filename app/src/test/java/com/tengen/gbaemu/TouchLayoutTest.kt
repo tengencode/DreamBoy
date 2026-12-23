@@ -281,6 +281,19 @@ class TouchLayoutTest {
         assertTrue(TouchLayout(1080f, 2400f, density, false, moved.edits).buttons.none { it.bit == KeyMap.TURBO_B })
     }
 
+    /** 21d: every other family's default boxes, as they were before the SNES ones came (the CRC of their text). */
+    @Test
+    fun theOtherConsolesDefaultsAreUnchanged() {
+        val screens = listOf(Triple(1080f, 2400f, 2.625f), Triple(720f, 1280f, 2f), Triple(2400f, 1080f, 2.625f), Triple(1280f, 720f, 2f))
+        val sums = listOf(Console.GBA, Console.GB, Console.NES, Console.SMS, Console.GG).associateWith { console ->
+            val text = screens.flatMap { (w, h, d) -> listOf(false, true).map { TouchLayout(w, h, d, w > h, console = console, turbo = it) } }
+                .joinToString("\n") { l -> l.items.joinToString(" ") { "${it.id} ${l.box(it)}" } }
+            GameId.of(text.toByteArray())
+        }
+        assertEquals(mapOf(Console.GBA to "e536e883", Console.GB to "0903b114", Console.NES to "d5ee92c5", Console.SMS to "e2f81d51",
+            Console.GG to "bf134185"), sums)
+    }
+
     /** 19b: the NES layout's defaults on common screens: no shoulders, inside the screen, nothing overlapping, 8:7. */
     @Test
     fun nesDefaultsFitAndHaveNoShoulders() {
@@ -307,6 +320,69 @@ class TouchLayoutTest {
         val l = TouchLayout(1080f, 2400f, density, false, fitMode = Settings.SIZE_INTEGER, console = Console.NES)
         assertEquals(1024f, l.game.right - l.game.left)
         assertEquals(896f, l.game.bottom - l.game.top)
+    }
+
+    private val snesScreens = listOf(Triple(1080f, 2400f, 2.625f), Triple(720f, 1280f, 2f), Triple(2400f, 1080f, 2.625f), Triple(1280f, 720f, 2f))
+
+    /** 21d: the SNES layout's defaults on common screens. */
+    @Test
+    fun snesDefaultsFitAndHaveEveryButton() {
+        val plain = setOf(LayoutItem.PICTURE, LayoutItem.DPAD, LayoutItem.L, LayoutItem.R, LayoutItem.REWIND, LayoutItem.FAST, LayoutItem.A,
+            LayoutItem.B, LayoutItem.X, LayoutItem.Y, LayoutItem.SELECT, LayoutItem.START)
+        val turbos = setOf(LayoutItem.TURBO_A, LayoutItem.TURBO_B, LayoutItem.TURBO_X, LayoutItem.TURBO_Y)
+        for ((w, h, d) in snesScreens) for (turbo in listOf(false, true)) {
+            val l = TouchLayout(w, h, d, sideways = w > h, console = Console.SNES, turbo = turbo)
+            val what = "${w}x$h turbo $turbo"
+            assertEquals(what, if (turbo) plain + turbos else plain, l.items.toSet())
+            val boxes = (l.items - LayoutItem.PICTURE).map { it to l.box(it) }
+            for ((item, b) in boxes) {
+                assertTrue("$what $item", b.left >= 0f && b.top >= 0f && b.right <= w && b.bottom <= h)
+                if (item in turbos || item in listOf(LayoutItem.A, LayoutItem.B, LayoutItem.X, LayoutItem.Y)) {
+                    assertTrue("$what $item is ${(b.right - b.left) / d} dp", b.right - b.left >= 48 * d - 0.01f && b.bottom - b.top >= 48 * d - 0.01f)
+                }
+            }
+            for ((i, x) in boxes.withIndex()) for ((y, yb) in boxes.drop(i + 1)) {
+                assertFalse("$what ${x.first} overlaps $y", x.second.overlaps(yb))
+            }
+            if (!l.sideways) assertEquals(what, TouchLayout.Box(0f, 0f, w, w * 224 / 256), l.picture)
+        }
+        // Sideways on a long phone nothing covers the game, turbo buttons or not.
+        val long = TouchLayout(2400f, 1080f, 2.625f, true, console = Console.SNES, turbo = true)
+        assertEquals(emptyList<String>(), long.buttons.filter(long::overGame).map { it.label })
+        assertFalse(long.dpadOverGame)
+    }
+
+    @Test
+    fun theFaceButtonsAreTheConsolesDiamond() {
+        for ((w, h, d) in snesScreens) {
+            val l = TouchLayout(w, h, d, sideways = w > h, console = Console.SNES)
+            val (a, b, x, y) = listOf(LayoutItem.A, LayoutItem.B, LayoutItem.X, LayoutItem.Y).map(l::box)
+            val what = "${w}x$h"
+            assertTrue(what, x.cy < a.cy && x.cy < y.cy && a.cy < b.cy && y.cy < b.cy)
+            assertTrue(what, y.cx < x.cx && y.cx < b.cx && x.cx < a.cx && b.cx < a.cx)
+            assertEquals(listOf(KeyMap.A, KeyMap.B, KeyMap.X, KeyMap.Y), listOf(a, b, x, y).map { l.buttonsAt(it.cx, it.cy) })
+        }
+    }
+
+    /** Each turbo button sits nearest its own button and the next one clockwise, and presses its own bit. */
+    @Test
+    fun theSnesTurboButtonsPressTheirBits() {
+        for ((w, h, d) in snesScreens) {
+            val l = TouchLayout(w, h, d, sideways = w > h, console = Console.SNES, turbo = true)
+            for ((item, bit) in listOf(LayoutItem.TURBO_A to KeyMap.TURBO_A, LayoutItem.TURBO_B to KeyMap.TURBO_B,
+                    LayoutItem.TURBO_X to KeyMap.TURBO_X, LayoutItem.TURBO_Y to KeyMap.TURBO_Y)) {
+                assertEquals("${w}x$h $item", bit, l.buttonsAt(l.box(item).cx, l.box(item).cy))
+            }
+        }
+    }
+
+    @Test
+    fun otherConsolesHaveNoXOrY() {
+        val gone = listOf(LayoutItem.X, LayoutItem.Y, LayoutItem.TURBO_X, LayoutItem.TURBO_Y)
+        for (console in Console.entries.filterNot { it.hasXY }) for (side in listOf(false, true)) {
+            val l = TouchLayout(if (side) 2400f else 1080f, if (side) 1080f else 2400f, density, side, console = console, turbo = true)
+            assertTrue("$console $side", l.items.none { it in gone })
+        }
     }
 
     @Test

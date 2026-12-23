@@ -85,7 +85,7 @@ class TouchControlsView(context: Context) : View(context) {
             }
         }
 
-    /** The game's console: the picture's shape, and whether L and R are there. */
+    /** The game's console: the picture's shape, and which buttons are there. */
     var console = Console.GBA
         set(value) {
             if (field != value) {
@@ -94,7 +94,7 @@ class TouchControlsView(context: Context) : View(context) {
             }
         }
 
-    /** Turbo A and Turbo B buttons (Settings.touchTurbo, 18): the A / B colours with an inner ring. */
+    /** The turbo buttons (Settings.touchTurbo, 18): the A / B colours with an inner ring. */
     var turbo = false
         set(value) {
             if (field != value) {
@@ -275,7 +275,7 @@ class TouchControlsView(context: Context) : View(context) {
         for (b in layout.buttons) {
             val over = if (s.seeThroughBesideGame) layout.overPicture(b) else layout.overGame(b)
             val (part, partInk) = when (b.bit) {
-                KeyMap.A, KeyMap.B, KeyMap.TURBO_A, KeyMap.TURBO_B -> s.ab to s.abText
+                KeyMap.A, KeyMap.B, KeyMap.X, KeyMap.Y, KeyMap.TURBO_A, KeyMap.TURBO_B, KeyMap.TURBO_X, KeyMap.TURBO_Y -> s.ab to s.abText
                 KeyMap.SELECT, KeyMap.START -> s.small to s.smallText
                 else -> s.shoulder to s.shoulderText // L, R, rewind, fast-forward
             }
@@ -296,8 +296,8 @@ class TouchControlsView(context: Context) : View(context) {
                 if (edge) canvas.drawRoundRect(b.left, b.top, b.right, b.bottom, corner, corner, rim)
             }
             text.color = if (lit) s.litText else ink
-            val turboButton = b.bit == KeyMap.TURBO_A || b.bit == KeyMap.TURBO_B
-            if (turboButton) { // the mark that tells it from A / B: a ring inside, in the letter's colour
+            val turboButton = b.bit and KeyMap.TURBOS != 0
+            if (turboButton) { // the mark that tells it from the plain button: a ring inside, in the letter's colour
                 mark.color = ink
                 mark.strokeWidth = 1.5f * density * b.scale
                 canvas.drawCircle(b.cx, b.cy, (b.right - b.left) / 2 * 0.78f, mark)

@@ -113,6 +113,35 @@ class LayoutStoreTest {
         assertEquals(v150, LayoutStore.toJson(read))
     }
 
+    /** 21d, review focus 1: a layout file as 1.6.x writes it (all five families edited) reads and writes back unchanged. */
+    @Test
+    fun aLayoutFileFrom16xReadsAndWritesUnchanged() {
+        fun one(id: String, x: Int) = "[\n    {\"id\": \"$id\", \"x\": $x, \"y\": 9000, \"scale\": 15000}\n  ]"
+        val v16 = "{\n  \"upright\": ${one("a", 2500)},\n  \"sideways\": ${one("turbo_b", 5000)},\n" +
+            "  \"gb_upright\": [],\n  \"gb_sideways\": ${one("b", 5000)},\n" +
+            "  \"nes_upright\": ${one("start", 7500)},\n  \"nes_sideways\": [],\n" +
+            "  \"sms_upright\": ${one("a", 1250)},\n  \"sms_sideways\": [],\n" +
+            "  \"gg_upright\": [],\n  \"gg_sideways\": ${one("dpad", 2500)}\n}\n"
+        val read = LayoutStore.fromJson(v16)
+        assertTrue(read.of(false, "snes").isEmpty() && read.of(true, "snes").isEmpty())
+        assertEquals(v16, LayoutStore.toJson(read))
+    }
+
+    @Test
+    fun theSnesLayoutIsItsOwn() {
+        val places = mapOf(LayoutItem.X to Place(0.75f, 0.625f, 1.25f), LayoutItem.TURBO_Y to Place(0.5f, 0.5f, 0.5f))
+        var base = LayoutStore.Layouts()
+        for (f in listOf("gba", "gb", "nes", "sms", "gg")) base = base.with(false, mapOf(LayoutItem.A to Place(0.25f, 0.75f)), f)
+        val snes = base.with(false, places, "snes").with(true, mapOf(LayoutItem.Y to Place(0.125f, 0.5f)), "snes")
+        for (f in listOf("gba", "gb", "nes", "sms", "gg")) for (side in listOf(false, true)) assertEquals("$f $side", base.of(side, f), snes.of(side, f))
+        assertEquals(places, snes.of(false, "snes"))
+        assertEquals(mapOf(LayoutItem.Y to Place(0.125f, 0.5f)), snes.of(true, "snes"))
+        val json = LayoutStore.toJson(snes)
+        assertTrue(json, "\"snes_upright\"" in json && "\"snes_sideways\"" in json && "\"turbo_y\"" in json)
+        assertEquals(snes, LayoutStore.fromJson(json))
+        assertFalse("snes" in LayoutStore.toJson(base)) // written only once edited
+    }
+
     @Test
     fun segaLayoutsAreTheirOwn() {
         val base = LayoutStore.Layouts(upright = mapOf(LayoutItem.A to Place(0.25f, 0.9f, 1.5f)),
