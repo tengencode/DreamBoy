@@ -6,8 +6,11 @@ import java.util.zip.CRC32
 object GameId {
     fun of(rom: ByteArray): String = "%08x".format(CRC32().apply { update(rom) }.value)
 
-    /** An NES file's id without its 16-byte header (the CRC of the rest), which headerless patches and lists use; null
-     * for a file that is not longer than 16 bytes or lacks the NES magic. */
-    fun bare(rom: ByteArray): String? =
-        if (rom.size > 16 && Console.nesMagic(rom)) "%08x".format(CRC32().apply { update(rom, 16, rom.size - 16) }.value) else null
+    /** The id of an NES file without its 16-byte header, or of an [Console.SNES] file without its 512-byte copier header
+     * (the CRC of the rest), which headerless patches and lists use; null for a file without such a header or with nothing
+     * after it. */
+    fun bare(rom: ByteArray, console: Console? = null): String? {
+        val skip = if (Console.nesMagic(rom)) 16 else if (console == Console.SNES && rom.size % 0x2000 == 512) 512 else return null
+        return if (rom.size > skip) "%08x".format(CRC32().apply { update(rom, skip, rom.size - skip) }.value) else null
+    }
 }

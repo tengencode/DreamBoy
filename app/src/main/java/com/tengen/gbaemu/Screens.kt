@@ -293,7 +293,7 @@ private fun EmptyLibrary(folderName: String?, scanning: Boolean, onChangeFolder:
         }
         if (!scanning) {
             Spacer(Modifier.height(20.dp))
-            Text("Put .gba, .gb, .gbc, .nes, .sms, .gg, .sg or .zip files there, or pick another folder.", textAlign = TextAlign.Center,
+            Text("Put .gba, .gb, .gbc, .nes, .sms, .gg, .sg, .sfc, .smc or .zip files there, or pick another folder.", textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(20.dp))
             Button(onClick = onChangeFolder, modifier = Modifier.heightIn(min = 52.dp)) {
@@ -774,6 +774,7 @@ val CHEAT_TYPES = listOf("Auto", "Action Replay v3", "GameShark v1/v2", "CodeBre
 val GB_CHEAT_TYPES = listOf("Auto", "Game Genie", "GameShark") // Game Boy and Game Boy Color games (17c)
 val NES_CHEAT_TYPES = listOf("Auto", "Game Genie", "Raw") // NES games (19): nes_cheat_type_t
 val SMS_CHEAT_TYPES = listOf("Auto", "Pro Action Replay", "Game Genie", "Raw") // Sega games (20): sms_cheat_type_t
+val SNES_CHEAT_TYPES = listOf("Auto", "Pro Action Replay", "Game Genie", "Raw") // SNES games (21): snes_cheat_type_t
 
 /**
  * The game's cheats: one row each (name, on/off switch); a tap on the name edits it. Below: Add cheat, Import cheat

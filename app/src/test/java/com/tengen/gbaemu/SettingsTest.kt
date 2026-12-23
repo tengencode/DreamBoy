@@ -150,6 +150,18 @@ class SettingsTest {
     }
 
     @Test
+    fun snesGamesAreNotColourCorrected() {
+        assertEquals(NativeBridge.COLOUR_NONE, Settings.colourMode(true, Console.SNES))
+    }
+
+    @Test
+    fun theSnesFamilyGetsNoImportedSkinYet() { // 21d: until Delta's SNES skins can be imported
+        val s = Settings(skinImport = 2, skinImportGb = 5, skinImportNes = 6)
+        assertEquals(0, s.skinImportFor("snes"))
+        assertEquals(s, s.withImported("snes", 0))
+    }
+
+    @Test
     fun colourModeFollowsTheConsole() {
         assertEquals(NativeBridge.COLOUR_GBA, Settings.colourMode(true, Console.GBA))
         assertEquals(NativeBridge.COLOUR_GBC, Settings.colourMode(true, Console.GBC))
@@ -220,7 +232,7 @@ class SettingsTest {
         store.put("touch_skin_import_gb", 4)
         store.put("touch_skin_import_nes", 5)
         val s = Settings.load(store)
-        assertEquals(listOf(3, 4, 5, 0, 0), Console.FAMILIES.map(s::skinImportFor))
+        assertEquals(listOf(3, 4, 5, 0, 0, 0), Console.FAMILIES.map(s::skinImportFor))
         val again = MemoryStore()
         s.save(again)
         assertEquals(s, Settings.load(again))

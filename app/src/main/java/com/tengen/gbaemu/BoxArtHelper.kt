@@ -66,6 +66,7 @@ class BoxArtHelper(
         for (g in games) {
             if (stopped) return
             val console = g.console ?: Console.GBA
+            if (console == Console.SNES) continue // shortcut: no box art for SNES games, until their game list is known (21d Task 11)
             val own = list(console) ?: continue
             if (g.id.isNotEmpty() && !boxArt.needsLookup(g.id, own.time, now())) continue
             var id = g.id
@@ -79,7 +80,7 @@ class BoxArtHelper(
                 }
                 found = find(console, id, if (console == Console.GBA) GameNames.code(rom) else "")
                     // NES lists may give the CRC of the file without its 16-byte header (19b)
-                    ?: GameId.bare(rom)?.let { find(console, it, "") }
+                    ?: GameId.bare(rom, console)?.let { find(console, it, "") }
             }
             if (found == null) {
                 boxArt.none(id, "", now())

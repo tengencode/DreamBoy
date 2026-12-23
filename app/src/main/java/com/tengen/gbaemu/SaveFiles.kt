@@ -8,7 +8,8 @@ import java.io.InputStream
  * The save itself is written by the emulation thread while a game runs.
  */
 object SaveFiles {
-    private val SIZES = setOf(512, 8192, 16384, 32768, 65536, 131072) // EEPROM 512 B / 8 KiB, SRAM, Flash 64 / 128 KiB; 16 KiB: a Master System cartridge's RAM
+    // EEPROM 512 B / 8 KiB, SRAM, Flash 64 / 128 KiB; 16 KiB: a Master System cartridge's RAM; SNES 2 to 128 KiB, SA-1 256 KiB
+    private val SIZES = setOf(512, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144)
 
     enum class Import { OK, WRONG_SIZE, FAILED }
 

@@ -93,6 +93,15 @@ class GameBytesTest {
         assertEquals(Console.GB, Console.of(read.bytes, read.nameHint))
     }
 
+    /** 21d: an SNES game with a careless header (as homebrew often has) is known only by its ending. */
+    @Test
+    fun anSnesGameWithNoValidHeaderIsReadAsOne() {
+        val bytes = ByteArray(0x8000)
+        val snes = GameEntry("docs/Quest.sfc", "content://tree/Quest.sfc", "Quest", console = Console.SNES)
+        val read = GameBytes.read(snes, listOf(snes), opener(snes.uri to bytes))
+        assertEquals(Console.SNES, Console.of(read.bytes, read.nameHint))
+    }
+
     @Test
     fun aPatchCartridgeOpensPatched() {
         val ips = cart(PatchKind.IPS)

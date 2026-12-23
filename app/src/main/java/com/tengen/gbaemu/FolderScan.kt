@@ -29,7 +29,7 @@ object FolderScan {
         null
     }
 
-    /** The game files (`.gba`, `.gb`, `.gbc`, `.nes`, `.sms`, `.gg`, `.sg`), patch files (`.ips`, `.ups`, `.bps`) and the `.zip` files whose first
+    /** The game files (`.gba`, `.gb`, `.gbc`, `.nes`, `.sms`, `.gg`, `.sg`, `.sfc`, `.smc`), patch files (`.ips`, `.ups`, `.bps`) and the `.zip` files whose first
      *  game or patch file is one of them; null if the folder can't be opened (gone, no permission). */
     fun scan(resolver: ContentResolver, tree: Uri): List<FoundGame>? = try {
         val out = mutableListOf<FoundGame>()

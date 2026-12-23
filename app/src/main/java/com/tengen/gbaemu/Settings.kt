@@ -51,7 +51,7 @@ data class Settings(
     }
 
     /** The imported skin chosen for a console [family] ([Console.family]); 0 = none (always, for the Sega
-     *  families: Delta has no skins for them, so they keep the built-in one). */
+     *  families: Delta has no skins for them, so they keep the built-in one; for the SNES until 21d Task 8). */
     fun skinImportFor(family: String): Int = when (family) {
         Console.GBA.family -> skinImport
         Console.GB.family -> skinImportGb

@@ -885,7 +885,7 @@ class MainActivity : ComponentActivity() {
         rom.flip()
         val saves = File(filesDir, "saves").apply { mkdirs() }
         currentCode = GameNames.code(bytes)
-        currentBare = GameId.bare(bytes)
+        currentBare = GameId.bare(bytes, entry.console)
         val bios = if (settings.biosFile) {
             Bios.load(filesDir) ?: null.also { toast("The BIOS file is missing; the built-in BIOS is used.") }
         } else null
@@ -1259,6 +1259,10 @@ class MainActivity : ComponentActivity() {
     /** Find cheats online: the game's name (remembered with its box art, or looked up), then libretro's files for it. */
     private fun findCheatsOnline() {
         val g = current ?: return
+        if (g.console == Console.SNES) { // shortcut: no cheats online for SNES games, until libretro's folder is known (21d Task 6)
+            onlineCheats = OnlineCheats.Message(CheatSources.NONE_FOUND)
+            return
+        }
         val code = currentCode
         val bare = currentBare
         onlineCheats = OnlineCheats.Looking

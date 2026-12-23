@@ -87,7 +87,7 @@ class ConsoleTest {
 
     @Test
     fun eachConsoleHasItsRetroAchievementsNumber() { // 17c
-        assertEquals(listOf(5, 4, 6, 7, 11, 15, 33), Console.entries.map { it.raId })
+        assertEquals(listOf(5, 4, 6, 7, 11, 15, 33, 3), Console.entries.map { it.raId })
     }
 
     /** A made-up NES file: the iNES magic, 16 KiB of PRG and 8 KiB of CHR. */
@@ -138,13 +138,14 @@ class ConsoleTest {
 
     @Test
     fun familiesAreKnown() {
-        assertEquals(listOf("gba", "gb", "nes", "sms", "gg"), Console.FAMILIES)
+        assertEquals(listOf("gba", "gb", "nes", "sms", "gg", "snes"), Console.FAMILIES)
         assertEquals(Console.SMS, Console.ofFamily("sms"))
         assertEquals(Console.GG, Console.ofFamily("gg"))
         assertEquals(Console.GBA, Console.ofFamily("gba"))
         assertEquals(Console.GB, Console.ofFamily("gb"))
         assertEquals(Console.NES, Console.ofFamily("nes"))
-        assertEquals(Console.GBA, Console.ofFamily("snes"))
+        assertEquals(Console.SNES, Console.ofFamily("snes"))
+        assertEquals(Console.GBA, Console.ofFamily("n64"))
         for (f in Console.FAMILIES) assertEquals(f, Console.ofFamily(f).family)
     }
 
@@ -195,6 +196,89 @@ class ConsoleTest {
                 assertEquals("$nibble at $at, 8 KiB", if (at < 0x2000) console else null, Console.of(rom.copyOf(0x2000), null))
             }
         }
+    }
+
+    /** As tests/unit/snestestutil.c's snestu_rom: a made-up SNES file with its internal header at [at] and a right pair. */
+    private fun snesRom(kib: Int, at: Int, map: Int) = ByteArray(kib * 1024).also { rom ->
+        val bank = if (at and 0x8000 == 0) 0x8000 else 0x10000
+        for (b in 0 until rom.size / bank) rom[b * bank] = b.toByte()
+        "SNESTU TEST ROM      ".toByteArray().copyInto(rom, at)
+        rom[at + 0x15] = map.toByte()
+        rom[at + 0x17] = (0..15).first { 0x400 shl it >= rom.size }.toByte()
+        rom[at + 0x19] = 1
+        rom[at + 0x3C] = 0x10
+        rom[at + 0x3D] = 0x80.toByte() // the reset vector: $8010
+        rom[(at and 0x7FFF.inv()) + 0x10] = 0xDB.toByte()
+        rom[at + 0x1C] = -1
+        rom[at + 0x1D] = -1
+        val sum = rom.sumOf { it.toInt() and 0xFF }
+        rom[at + 0x1C] = sum.inv().toByte()
+        rom[at + 0x1D] = (sum.inv() shr 8).toByte()
+        rom[at + 0x1E] = sum.toByte()
+        rom[at + 0x1F] = (sum shr 8).toByte()
+    }
+
+    private val loRom = snesRom(256, 0x7FC0, 0x20)
+    private val hiRom = snesRom(256, 0xFFC0, 0x21)
+
+    // The SNES cases are tests/unit/test_machine.c's machine_detect_snes ones.
+    @Test
+    fun snesEndingsMakeSnesGames() {
+        for (rom in listOf(loRom, hiRom, ByteArray(0x8000))) {
+            assertEquals(Console.SNES, Console.of(rom, "x.sfc"))
+            assertEquals(Console.SNES, Console.of(rom, "dir/X.SMC"))
+            assertEquals(Console.SNES, Console.of(rom, "x.Sfc"))
+            assertEquals(Console.GBA, Console.of(rom, "x.gba")) // the ending still decides first
+        }
+        assertEquals(Console.SNES, Console.ofName("a.SFC"))
+        assertEquals(Console.SNES, Console.ofName("a.smc"))
+        assertEquals(Console.NES, Console.of(nesRom(), "x.sfc")) // the NES magic still wins
+    }
+
+    @Test
+    fun snesEndingsNeedTheLogoToBeAnotherConsole() {
+        val gb = snesRom(32, 0x7FC0, 0x20) // … and passes the Game Boy size and checksum test
+        fixChecksum(gb)
+        assertEquals(Console.GB, Console.of(gb, null))
+        assertEquals(Console.SNES, Console.of(gb, "x.sfc"))
+        byteArrayOf(0xCE.toByte(), 0xED.toByte(), 0x66, 0x66, 0xCC.toByte(), 0x0D, 0x00, 0x0B).copyInto(gb, 0x104)
+        assertEquals(Console.GB, Console.of(gb, "x.smc"))
+        val gba = gbaRom()
+        assertEquals(Console.SNES, Console.of(gba, "x.sfc"))
+        byteArrayOf(0x24, 0xFF.toByte(), 0xAE.toByte(), 0x51, 0x69, 0x9A.toByte(), 0xA2.toByte(), 0x21).copyInto(gba, 4)
+        assertEquals(Console.GBA, Console.of(gba, "x.sfc"))
+    }
+
+    @Test
+    fun theSnesHeaderDecidesAnOddName() {
+        val exHiRom = snesRom(5120, 0x40FFC0, 0x25)
+        val exLoRom = snesRom(5120, 0x407FC0, 0x22)
+        for ((rom, pair) in listOf(loRom to 0x7FDC, hiRom to 0xFFDC, exHiRom to 0x40FFDC, exLoRom to 0x407FDC)) {
+            for (name in listOf("x.bin", null)) {
+                assertEquals("$pair", Console.SNES, Console.of(rom, name))
+                assertEquals("$pair, a copier header", Console.SNES, Console.of(ByteArray(512) + rom, name))
+                assertNull("$pair, a wrong pair", Console.of(rom.copyOf().also { it[pair] = (it[pair].toInt() xor 1).toByte() }, name))
+            }
+        }
+        assertNull(Console.of(loRom.copyOf().also { it[0x7FD5] = 0x21 }, null)) // HiROM's map byte at LoROM's place
+        assertNull(Console.of(loRom.copyOf(0x7FFF), null)) // under 32 KiB
+        assertNull(Console.of(loRom.copyOf((8 shl 20) + 1024), null)) // over 8 MiB
+    }
+
+    @Test
+    fun snesHasItsOwnFamily() {
+        val c = Console.SNES
+        assertEquals("snes", c.family)
+        assertEquals("SNES", c.familyName)
+        assertEquals("SNES", c.mark)
+        assertEquals(NativeBridge.CONSOLE_SNES, c.native)
+        assertEquals(3, c.raId)
+        assertEquals(256 to 224, c.frameWidth to c.frameHeight)
+        assertTrue(c.hasShoulders && c.hasSelect && c.hasXY)
+        assertEquals("A" to "B", c.buttonLabels)
+        assertEquals(listOf("Auto", "Pro Action Replay", "Game Genie", "Raw"), c.cheatTypes) // snes_cheat_type_t
+        assertEquals("Pro Action Replay, Game Genie or raw", c.cheatKinds)
+        assertEquals(listOf(c), Console.entries.filter { it.hasXY })
     }
 
     @Test

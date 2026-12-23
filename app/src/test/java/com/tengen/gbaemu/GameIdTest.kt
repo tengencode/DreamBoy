@@ -29,6 +29,22 @@ class GameIdTest {
         assertNull(GameId.bare(byteArrayOf(0x4E, 0x45, 0x53, 0x1A) + ByteArray(12)))
     }
 
+    /** 21d: an SNES file 512 bytes over a multiple of 8 KiB has a copier header. */
+    @Test
+    fun aHeaderedSnesFilesBareIdIsTheRest() {
+        val body = ByteArray(0x10000) { (it * 5 + 1).toByte() }
+        assertEquals(GameId.of(body), GameId.bare(ByteArray(512) { 7 } + body, Console.SNES))
+    }
+
+    @Test
+    fun bareIsOnlyForNesAndSnesFiles() {
+        val headered = ByteArray(0x10000 + 512) { (it * 5 + 1).toByte() }
+        for (c in Console.entries - Console.SNES) assertNull("$c", GameId.bare(headered, c))
+        assertNull(GameId.bare(headered))
+        assertNull(GameId.bare(headered.copyOf(0x10000), Console.SNES))
+        assertNull(GameId.bare(headered.copyOf(512), Console.SNES)) // nothing after the header
+    }
+
     @Test
     fun differentRomsGetDifferentIds() {
         val rom = ByteArray(1024) { it.toByte() }

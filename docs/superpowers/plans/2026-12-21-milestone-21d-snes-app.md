@@ -326,12 +326,12 @@ on-device `ScreensTest`, `LibraryDeviceTest`. The first-start text through impec
 
 **Interfaces — produces:**
 - `Console.SNES` and `hasXY`, `FAMILIES`, `ofFamily("snes")`, `ofName` (`.sfc`, `.smc`), `Console.snesHeader(rom:
-  ByteArray): Boolean`, `Console.of` as "Decisions settled here".
+  ByteArray): Boolean`, `Console.of` as "Decisions settled here". *(2026-12-22: private, tested through `Console.of`; it checks four places, `$407FC0` too, as `cart.c` does)*
 - `RomFile.GAME_ENDINGS` gains `".sfc", ".smc"`; `Library.nameOf` strips them; `FolderScan` lists them.
 - `GameId.bare(rom: ByteArray, console: Console? = null): String?`.
 - `SaveFiles.validSize(2048)`, `(4096)`, `(262144)` true.
 
-- [ ] **Step 1: Failing JVM tests.** `ConsoleTest`: `snesEndingsMakeSnesGames` (`x.sfc`, `X.SMC`),
+- [x] **Step 1: Failing JVM tests.** `ConsoleTest`: `snesEndingsMakeSnesGames` (`x.sfc`, `X.SMC`),
   `snesEndingsNeedTheLogoToBeAnotherConsole` (a valid Game Boy header without the logo named `x.sfc` → SNES; with the
   logo → GB; the same for GBA), `theSnesHeaderDecidesAnOddName` (LoROM and HiROM made-up images with a right checksum
   pair named `x.bin` → SNES; the same with 512 zeros in front → SNES; a wrong pair → null — the byte cases of
@@ -343,13 +343,13 @@ on-device `ScreensTest`, `LibraryDeviceTest`. The first-start text through impec
   `SaveFilesTest`: `snesSaveSizesAreValid` (2048 … 262144). `SettingsTest`: `snesGamesAreNotColourCorrected`,
   `theSnesFamilyGetsNoImportedSkinYet` (with a Game Boy skin chosen, `skinImportFor("snes") == 0`). On-device
   `ScreensTest`: `anSnesGamesSheetOffersGameSettings`.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement; the first-start and empty-folder texts name `.sfc` and `.smc` beside the others
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement; the first-start and empty-folder texts name `.sfc` and `.smc` beside the others
   (impeccable may shorten the sentence, keeping every ending).
-- [ ] **Step 4:** `bash tools/dev.sh jvmtest` passes. On-device `LibraryDeviceTest.snesGamesFromTheFolderAreListedAndOpen`
+- [x] **Step 4:** `bash tools/dev.sh jvmtest` passes. On-device `LibraryDeviceTest.snesGamesFromTheFolderAreListedAndOpen`
   (`snes_demo.sfc`, a headered copy named `.smc` and a zip holding the demo: listed, opened, `console == SNES`).
   `bash tools/dev.sh androidtest` passes.
-- [ ] **Step 5:** Commit `app: SNES games in the game list`.
+- [x] **Step 5:** Commit `app: SNES games in the game list`.
 
 ### Task 3: The TV system setting for SNES games
 

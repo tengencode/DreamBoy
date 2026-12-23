@@ -76,6 +76,14 @@ class RomFileTest {
     }
 
     @Test
+    fun aZipHoldingAnSfcGameIsRead() {
+        val z = zip("readme.txt" to other, "Super Demo.SFC" to game)
+        assertArrayEquals(game, read(z))
+        assertEquals("Super Demo.SFC", RomFile.zipGameName(ByteArrayInputStream(z)))
+        assertTrue(RomFile.zipHasGame(ByteArrayInputStream(zip("a.smc" to game))))
+    }
+
+    @Test
     fun aGameNamedAsOneBeatsAnOddlyNamedOneInAZip() { // 20b: the odd one counts only when no file is named as a game
         val sega = ByteArray(0x2000).also { "TMR SEGA".toByteArray().copyInto(it, 0x1FF0); it[0x1FFF] = 0x4C }
         assertEquals("a.bin", RomFile.readNamed(ByteArrayInputStream(zip("readme.txt" to other, "a.bin" to sega, "b.bin" to sega))).zipName)

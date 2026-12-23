@@ -108,6 +108,35 @@ class LibraryTest {
     }
 
     @Test
+    fun snesFilesAreListedAndNamed() {
+        assertTrue(Library.isGameFile("x.SFC") && Library.isGameFile("y.smc"))
+        assertFalse(Library.isGameFile(".sfc") || Library.isGameFile("x.sf"))
+        assertEquals("Super Demo (Europe)", Library.nameOf("Super Demo (Europe).sfc"))
+        assertEquals("Super Headered", Library.nameOf("Super Headered.SMC"))
+    }
+
+    /** 21d, review focus 1: the same trap for 1.6.x and an SNES file. */
+    @Test
+    fun anSnesFileOnceOpenedAsGbaBecomesSnes() {
+        val old = """
+            {
+              "folder": null,
+              "games": [
+                {"key": "docs/quest.sfc", "uri": "content://one/1", "name": "quest.sfc", "id": "aaaa0001", "lastPlayed": 5, "outside": true, "size": 65536, "console": "gba"},
+                {"key": "docs/Moon.SMC", "uri": "content://one/2", "name": "Moon.SMC", "id": "aaaa0002", "lastPlayed": 6, "outside": true, "size": 66048, "console": "gba"}
+              ]
+            }
+        """.trimIndent()
+        val dir = Files.createTempDirectory("library").toFile()
+        File(dir, "library.json").writeText(old)
+        val lib = Library(dir).apply { assertTrue(load()) }
+        assertEquals(listOf("quest" to Console.SNES, "Moon" to Console.SNES), lib.games.map { it.name to it.console })
+        assertEquals("aaaa0001", lib.games[0].id)
+        assertTrue(lib.save()) // … and it is kept as one
+        assertEquals(Console.SNES, Library(dir).apply { assertTrue(load()) }.games[0].console)
+    }
+
+    @Test
     fun patchFilesAreListedAndNamed() {
         assertTrue(Library.isGameFile("x.UPS") && Library.isGameFile("y.ips") && Library.isGameFile("z.Bps"))
         assertFalse(Library.isGameFile(".ips"))

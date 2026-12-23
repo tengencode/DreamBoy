@@ -15,7 +15,7 @@ class SaveFilesTest {
     @Test
     fun onlyTheSizesASaveChipCanHave() {
         for (n in listOf(512, 8192, 32768, 65536, 131072)) assertTrue("$n", SaveFiles.validSize(n))
-        for (n in listOf(0, 511, 1024, 32767, 131073, 262144)) assertFalse("$n", SaveFiles.validSize(n))
+        for (n in listOf(0, 511, 1024, 32767, 131073, 262145)) assertFalse("$n", SaveFiles.validSize(n))
         for (n in listOf(528, 32784, 131088)) assertTrue("$n: mGBA's 16-byte clock footer", SaveFiles.validSize(n))
     }
 
@@ -25,11 +25,17 @@ class SaveFilesTest {
         for (n in listOf(8192, 16384, 32768)) assertTrue("$n", SaveFiles.validSize(n))
     }
 
+    /** 21d: 2 KiB to 128 KiB, and 256 KiB on SA-1 boards. */
+    @Test
+    fun snesSaveSizesAreValid() {
+        for (n in listOf(2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144)) assertTrue("$n", SaveFiles.validSize(n))
+    }
+
     @Test
     fun aPickedFileIsReadOnlyUpToTheBiggestSave() {
         val endless = EndlessStream()
         assertNull(SaveFiles.read(endless))
-        assertTrue("read ${endless.read} bytes", endless.read <= 131088 + 8192)
+        assertTrue("read ${endless.read} bytes", endless.read <= 262160 + 8192)
         val clockSave = ByteArray(131088) // mGBA's save of a game with a clock
         assertArrayEquals(clockSave, SaveFiles.read(clockSave.inputStream()))
         val save = ByteArray(32768) { it.toByte() }

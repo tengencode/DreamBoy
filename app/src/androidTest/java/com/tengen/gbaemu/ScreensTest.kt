@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -757,6 +758,29 @@ class ScreensTest {
             compose.waitForIdle()
             compose.onNodeWithText("Game settings").assertDoesNotExist()
         }
+    }
+
+    @Test
+    fun anSnesGamesSheetOffersGameSettings() {
+        compose.setContent {
+            AppTheme {
+                GameHoldMenu(GameEntry("s", "u:s", "Super Demo", console = Console.SNES), onStartFresh = {}, onImport = {},
+                    onExport = {}, onGameSettings = {}, onRemove = null, onClose = {}, onPlayWithPatch = {})
+            }
+        }
+        compose.onNodeWithText("Game settings").assertExists()
+    }
+
+    @Test
+    fun theEmptyFolderNamesEveryGameEnding() {
+        compose.setContent {
+            AppTheme {
+                LibraryScreen(emptyList(), "Games", scanning = false, message = null, refresh = 0, picture = { null },
+                    onPlay = {}, onHold = {}, onOpenGame = {}, onChangeFolder = {}, onSettings = {})
+            }
+        }
+        for (e in RomFile.GAME_ENDINGS + ".zip") compose.onNodeWithText("Put .gba", substring = true).assert(hasText("$e ", substring = true)
+            .or(hasText("$e,", substring = true)))
     }
 
     @Test
