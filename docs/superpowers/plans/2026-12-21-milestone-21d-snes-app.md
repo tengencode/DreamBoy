@@ -563,7 +563,7 @@ game with its own save) — the wording is the builder's (spec §7.4).
 **Interfaces — consumes:** Task 9's `Patch.apply(…, console, made)`.
 **Produces:** `fun Patch.ipsMadeFor(source: ByteArray, patch: ByteArray): Int`; `GameEntry(…, made: Int = 0)`.
 
-- [ ] **Step 1: Failing tests** (made-up LoROM and HiROM images with right checksum pairs). `PatchTest`:
+- [x] **Step 1: Failing tests** (made-up LoROM and HiROM images with right checksum pairs). `PatchTest`:
   `autoReadsTheChecksumRecord` (an IPS with a record writing a right pair at `$7FDC` → `MADE_BARE`; the same record
   512 further on → `MADE_HEADERED`; HiROM's `$FFDC` likewise), `autoFallsBackToTheSums` (no pair record; a patch that
   changes two bytes so the sum stays right in one form only → that form), `withNoEvidenceAutoIsThePlainForm` (a
@@ -571,17 +571,17 @@ game with its own save) — the wording is the builder's (spec §7.4).
   one), `aBarePatchOnAHeaderedFileKeepsTheHeader`, `aHeaderedPatchOnABareFileDropsTheZeros`,
   `theOtherChoiceIsAnotherGame` (`apply` with `MADE_BARE` and with `MADE_HEADERED` over one file: two different
   results, two ids; the source array unchanged), `aRecordPastTheEndIsRefusedInEitherForm`,
-  `aHeaderedFormOnATinyFileIsRefused` (Review Focus 5), `ipsForOtherConsolesIgnoresTheChoice` (a GBA source with any
+  `aHeaderedFormOnATinyFileIsRefused` (Review Focus 5) (2026-12-23: "past the end" is past the end of the patch file; an IPS may make its game longer), `ipsForOtherConsolesIgnoresTheChoice` (a GBA source with any
   `made`: today's result). `LibraryTest`: `aGameListFrom16xReadsAndWritesUnchanged`, `madeIsKeptWithThePatchsEntry`.
   On-device `ScreensTest`: `anSnesIpsPatchsSettingsShowWhatItWasMadeFor` (the three choices; picking the second calls
   `onChange` with `MADE_BARE`), `otherPatchesHaveNoSuchRow` (an SNES UPS cartridge, a GBA IPS cartridge).
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
-- [ ] **Step 3:** Implement with impeccable.
-- [ ] **Step 4:** `jvmtest`, `androidtest` pass. On the emulator: `Super Hack.ips` over `Super Headered.smc` and
+- [x] **Step 2:** `bash tools/dev.sh jvmtest`, `androidtest` — they fail.
+- [x] **Step 3:** Implement with impeccable.
+- [x] **Step 4:** `jvmtest`, `androidtest` pass. On the emulator: `Super Hack.ips` over `Super Headered.smc` and
   `Super Hack Headered.ips` over `Super Demo.sfc` both open right on Auto (the help line names what Auto chose);
   switching the row on one of them gives a wrong-looking game with a save of its own, and switching back brings the
   first save back; light and dark, font 1.3×; screenshots `.impeccable/review/21d-t10-*`.
-- [ ] **Step 5:** Commit `app: IPS patches for SNES files with and without a copier header`.
+- [x] **Step 5:** Commit `app: IPS patches for SNES files with and without a copier header`.
 
 ### Task 11: Box art for SNES games
 

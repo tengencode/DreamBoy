@@ -584,7 +584,7 @@ private fun ValueRow(label: String, value: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyLarge)
-        Text(value, color = MaterialTheme.colorScheme.primary)
+        Text(value, Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End)
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
@@ -698,28 +698,37 @@ fun LookDialog(look: Int, strips: List<IntArray>, first: String?, onPick: (Int) 
 
 /**
  * Game settings (a game's sheet → Game settings). A GBA game: save type and clock, Auto showing what was detected.
- * A grey Game Boy game: its colours. An NES, Master System or SNES game: its TV system.
+ * A grey Game Boy game: its colours. An NES, Master System or SNES game: its TV system, and if [patch], its entry, is
+ * an SNES game's IPS patch, what that was made for (Auto = [madeAuto]).
  */
 @Composable
 fun GameSettingsDialog(name: String, game: GameSettings.Game, detected: Pair<Int, Boolean>?, onChange: (GameSettings.Game) -> Unit,
                        onDone: () -> Unit, console: Console = Console.GBA, lookStrips: List<IntArray> = emptyList(),
-                       detectedTv: Int? = null) {
+                       detectedTv: Int? = null, patch: GameEntry? = null, madeAuto: Int? = null, onMade: (Int) -> Unit = {}) {
     if (console == Console.NES || console == Console.SMS || console == Console.SNES) { // 19b, 20b, 21d: the one setting of these consoles' games, the TV system
         val tvs = listOf(GameSettings.AUTO, GameSettings.TV_NTSC, GameSettings.TV_PAL)
+        val mades = listOf(Patch.MADE_AUTO, Patch.MADE_BARE, Patch.MADE_HEADERED)
+        var picking by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = onDone,
             title = { Text("Game settings") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                     Text("TV system", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(bottom = 8.dp))
                     Choices(tvs.map(GameSettings::tvName), tvs.indexOf(game.tv).coerceAtLeast(0),
                         onPick = { onChange(game.copy(tv = tvs[it])) })
                     Help(GameSettings.tvHelp(detectedTv))
+                    if (console == Console.SNES && patch?.patch == PatchKind.IPS) {
+                        ValueRow("Patch made for", GameSettings.madeName(patch.made)) { picking = true }
+                        Help(GameSettings.madeHelp(madeAuto))
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = onDone) { Text("Done") } },
         )
+        if (picking && patch != null) ChoiceDialog("Patch made for", mades.map(GameSettings::madeName), mades.indexOf(patch.made),
+            onPick = { picking = false; onMade(mades[it]) }, onCancel = { picking = false })
         return
     }
     if (console == Console.GB) {

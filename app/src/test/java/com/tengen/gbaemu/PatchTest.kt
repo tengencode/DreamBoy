@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.CRC32
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -371,5 +372,123 @@ class PatchTest {
     fun aHeaderedPatchThatLeavesOnlyTheHeaderIsRefused() {
         val patch = ups(bytes(zeros, snes), zeros)
         refused(Patch.Reason.DAMAGED) { Patch.apply(snes, patch, PatchKind.UPS, Console.SNES) }
+    }
+
+    // 21d, IPS: no patch of this kind says which form of the file it was made for, so Auto looks at what it writes. Images
+    // with a right checksum pair at the LoROM and the HiROM place; no byte is the same 512 further on.
+    private fun signed(image: ByteArray, at: Int): ByteArray {
+        byteArrayOf(-1, -1, 0, 0).copyInto(image, at)
+        val sum = image.sumOf { it.toInt() and 0xFF } and 0xFFFF
+        val not = sum xor 0xFFFF
+        byteArrayOf(not.toByte(), (not shr 8).toByte(), sum.toByte(), (sum shr 8).toByte()).copyInto(image, at)
+        return image
+    }
+    private fun game(at: Int) = signed(ByteArray(0x10000) { (it * 11 + (it shr 8) * 7).toByte() }, at)
+    private fun changed(rom: ByteArray, vararg bytes: Pair<Int, Int>) = rom.copyOf().also { for ((at, by) in bytes) it[at] = (it[at] + by).toByte() }
+
+    /** An IPS writing [target]'s bytes at [places] (each a first byte and a length); [shift] 512: made for the file with a header. */
+    private fun ipsOf(target: ByteArray, shift: Int, vararg places: Pair<Int, Int>) =
+        ips(*places.map { (at, n) -> rec(at + shift, target.copyOfRange(at, at + n)) }.toTypedArray())
+
+    private val lorom = game(0x7FDC)
+    private val loromHacked = signed(changed(lorom, 0x4321 to 1), 0x7FDC)
+    private fun signedIps(shift: Int) = ipsOf(loromHacked, shift, 0x4321 to 1, 0x7FDC to 4)
+
+    @Test
+    fun autoReadsTheChecksumRecord() {
+        for (at in listOf(0x7FDC, 0xFFDC)) {
+            val rom = game(at)
+            val hacked = signed(changed(rom, 0x4321 to 1), at)
+            for (file in listOf(rom, bytes(copier, rom))) {
+                assertEquals(Patch.MADE_BARE, Patch.ipsMadeFor(file, ipsOf(hacked, 0, 0x4321 to 1, at to 4)))
+                assertEquals(Patch.MADE_HEADERED, Patch.ipsMadeFor(file, ipsOf(hacked, 512, 0x4321 to 1, at to 4)))
+            }
+        }
+    }
+
+    @Test
+    fun autoFallsBackToTheSums() {
+        val same = changed(lorom, 0x1000 to 1, 0x2345 to -1) // the pair stays right, so the patch leaves it alone
+        for (file in listOf(lorom, bytes(copier, lorom))) {
+            assertEquals(Patch.MADE_BARE, Patch.ipsMadeFor(file, ipsOf(same, 0, 0x1000 to 1, 0x2345 to 1)))
+            assertEquals(Patch.MADE_HEADERED, Patch.ipsMadeFor(file, ipsOf(same, 512, 0x1000 to 1, 0x2345 to 1)))
+        }
+    }
+
+    /** A file that is not a power of two long counts its last part as often as it takes to fill one up. */
+    @Test
+    fun theSumOfAnOddSizeCountsTheLastPartAgain() {
+        val rom = ByteArray(0x18000) { (it * 11 + (it shr 8) * 7).toByte() }
+        byteArrayOf(-1, -1, 0, 0).copyInto(rom, 0x7FDC)
+        val sum = (rom.sumOf { it.toInt() and 0xFF } + rom.drop(0x10000).sumOf { it.toInt() and 0xFF }) and 0xFFFF
+        val not = sum xor 0xFFFF
+        byteArrayOf(not.toByte(), (not shr 8).toByte(), sum.toByte(), (sum shr 8).toByte()).copyInto(rom, 0x7FDC)
+        val same = changed(rom, 0x1000 to 1, 0x2345 to -1)
+        assertEquals(Patch.MADE_HEADERED, Patch.ipsMadeFor(rom, ipsOf(same, 512, 0x1000 to 1, 0x2345 to 1)))
+        assertEquals(Patch.MADE_BARE, Patch.ipsMadeFor(bytes(copier, rom), ipsOf(same, 0, 0x1000 to 1, 0x2345 to 1)))
+    }
+
+    @Test
+    fun withNoEvidenceAutoIsThePlainForm() {
+        for (shift in listOf(0, 512)) {
+            val patch = ipsOf(changed(lorom, 0x4321 to 1), shift, 0x4321 to 1)
+            assertEquals(Patch.MADE_BARE, Patch.ipsMadeFor(lorom, patch))
+            assertEquals(Patch.MADE_HEADERED, Patch.ipsMadeFor(bytes(copier, lorom), patch))
+        }
+    }
+
+    @Test
+    fun aBarePatchOnAHeaderedFileKeepsTheHeader() {
+        for (made in listOf(Patch.MADE_AUTO, Patch.MADE_BARE))
+            assertArrayEquals(bytes(copier, loromHacked), Patch.apply(bytes(copier, lorom), signedIps(0), PatchKind.IPS, Console.SNES, made))
+    }
+
+    @Test
+    fun aHeaderedPatchOnABareFileDropsTheZeros() {
+        for (made in listOf(Patch.MADE_AUTO, Patch.MADE_HEADERED))
+            assertArrayEquals(loromHacked, Patch.apply(lorom, signedIps(512), PatchKind.IPS, Console.SNES, made))
+    }
+
+    @Test
+    fun aPatchForThePlayersKindOfFileAppliesAsItIs() {
+        for (made in listOf(Patch.MADE_AUTO, Patch.MADE_BARE))
+            assertArrayEquals(loromHacked, Patch.apply(lorom, signedIps(0), PatchKind.IPS, Console.SNES, made))
+        for (made in listOf(Patch.MADE_AUTO, Patch.MADE_HEADERED))
+            assertArrayEquals(bytes(copier, loromHacked), Patch.apply(bytes(copier, lorom), signedIps(512), PatchKind.IPS, Console.SNES, made))
+    }
+
+    @Test
+    fun theOtherChoiceIsAnotherGame() {
+        for (file in listOf(lorom, bytes(copier, lorom))) {
+            val given = file.copyOf()
+            val bare = Patch.apply(given, signedIps(0), PatchKind.IPS, Console.SNES, Patch.MADE_BARE)
+            val headered = Patch.apply(given, signedIps(0), PatchKind.IPS, Console.SNES, Patch.MADE_HEADERED)
+            assertEquals(file.size, bare.size)
+            assertEquals(file.size, headered.size)
+            assertNotEquals(GameId.of(bare), GameId.of(headered))
+            assertArrayEquals(file, given)
+        }
+    }
+
+    /** (A record past the end of the game is no fault: an IPS may make its game longer.) */
+    @Test
+    fun aRecordPastTheEndIsRefusedInEitherForm() {
+        val cut = signedIps(0).let { it.copyOf(it.size - 5) }
+        for (file in listOf(lorom, bytes(copier, lorom))) for (made in 0..2)
+            refused(Patch.Reason.DAMAGED) { Patch.apply(file, cut, PatchKind.IPS, Console.SNES, made) }
+    }
+
+    @Test
+    fun aHeaderedFormOnATinyFileIsRefused() {
+        val patch = ips(rec(0, byteArrayOf(1)))
+        refused(Patch.Reason.DAMAGED) { Patch.apply(ByteArray(100), patch, PatchKind.IPS, Console.SNES, Patch.MADE_HEADERED) }
+        refused(Patch.Reason.DAMAGED) { Patch.apply(copier, patch, PatchKind.IPS, Console.SNES, Patch.MADE_BARE) } // only a header
+        assertEquals(100, Patch.apply(ByteArray(100), patch, PatchKind.IPS, Console.SNES).size) // Auto: the plain form
+    }
+
+    @Test
+    fun ipsForOtherConsolesIgnoresTheChoice() {
+        for (console in listOf(Console.GBA, Console.NES, Console.SMS, null)) for (made in 0..2)
+            assertArrayEquals(loromHacked, Patch.apply(lorom, signedIps(0), PatchKind.IPS, console, made))
     }
 }

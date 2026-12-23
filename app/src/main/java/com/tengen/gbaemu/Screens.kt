@@ -483,8 +483,8 @@ fun GameHoldMenu(game: GameEntry, onStartFresh: () -> Unit, onImport: () -> Unit
         SheetItem(Icons.Filled.FileDownload, "Import save", onClick = onImport),
         SheetItem(Icons.Filled.FileUpload, "Export save", onClick = onExport),
         // (a Game Boy cartridge says itself what it saves with, and its clock is always on: a grey game has its
-        // colours to set, a Game Boy Color game nothing; an NES or Master System game its TV system; a Game Gear or
-        // SG-1000 game nothing)
+        // colours to set, a Game Boy Color game nothing; an NES, SNES or Master System game its TV system, and an SNES
+        // game's IPS patch what it was made for; a Game Gear or SG-1000 game nothing)
         if (game.console !in listOf(Console.GBC, Console.GG, Console.SG)) SheetItem(Icons.Filled.Tune, "Game settings", onClick = onGameSettings) else null,
         SheetItem(Icons.Filled.Image, "Choose box art", onClick = onChooseBox),
         if (hasBox) SheetItem(Icons.Filled.HideImage, "Remove box art", onClick = onRemoveBox) else null,

@@ -74,7 +74,8 @@ class MainActivity : ComponentActivity() {
     private var editConsole = Console.GBA // whose layout the editor edits (its console family's)
     private var orientationBeforeEditor = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     private var editGame by mutableStateOf<Triple<String, String, GameSettings.Game>?>(null) // name, id, its settings
-    private var editConsoleOf = Console.GBA // … of this console's game: a grey game's colours, an NES or Master System game's TV system
+    private var editEntry by mutableStateOf<GameEntry?>(null) // … its entry, the console filled in (it says which settings there are)
+    private var editMadeAuto: Int? = null // … an SNES game's IPS patch: what Auto takes it to be made for
     /** Each look's four background colours, in [Looks.CHOICES]' order (none for Automatic), for the lists. */
     private val lookStrips by lazy {
         Looks.CHOICES.map { l -> if (l == Looks.AUTO) IntArray(0) else IntArray(4) { Looks.argb(NativeBridge.lookColours(l)[it].toInt()) } }
@@ -301,7 +302,7 @@ class MainActivity : ComponentActivity() {
                         onExport = { holdGame = null; exportSave(g) },
                         onGameSettings = {
                             holdGame = null
-                            idOf(g)?.let { id -> editConsoleOf = g.console ?: Console.GBA; editGame = Triple(g.name, id, gameSettings.of(id)) }
+                            editSettings(g)
                         },
                         onRemove = if (g.outside) ({ holdGame = null; removeGame(g) }) else null,
                         onClose = { holdGame = null },
@@ -457,8 +458,12 @@ class MainActivity : ComponentActivity() {
                 editGame?.let { (name, id, game) ->
                     GameSettingsDialog(name, game, gameSettings.detected(id),
                         onChange = { gameSettings.set(id, it); editGame = Triple(name, id, it) },
-                        onDone = { editGame = null }, console = editConsoleOf, lookStrips = lookStrips,
-                        detectedTv = gameSettings.detectedTv(id))
+                        onDone = { editGame = null }, console = editEntry?.console ?: Console.GBA, lookStrips = lookStrips,
+                        detectedTv = gameSettings.detectedTv(id), patch = editEntry, madeAuto = editMadeAuto,
+                        onMade = { made ->
+                            // another choice is another game: read again for its id (a choice that can't be read changes nothing)
+                            library.games.find { it.key == editEntry?.key }?.let { editSettings(it.copy(made = made, id = "")) }
+                        })
                 }
                 BackHandler(enabled = playing && menu == null && settingsPage == null) { openMenu() }
                 BackHandler(enabled = playing && menu != null && settingsPage == null) {
@@ -795,6 +800,20 @@ class MainActivity : ComponentActivity() {
         library.save()
         rows = library.rows()
         return id
+    }
+
+    /** Opens [g]'s Game settings. A patch cartridge not opened yet has its original's console. */
+    private fun editSettings(g: GameEntry) {
+        val id = idOf(g) ?: return
+        val games = library.games
+        val console = g.console ?: (PatchMatch.state(g, games) as? PatchMatch.State.Ready)?.original?.console ?: Console.GBA
+        editMadeAuto = if (console != Console.SNES || g.patch != PatchKind.IPS) null else try {
+            GameBytes.autoMade(g, games, ::openUri)
+        } catch (e: Exception) {
+            null // its file went away just now
+        }
+        editEntry = g.copy(console = console)
+        editGame = Triple(g.name, id, gameSettings.of(id))
     }
 
     private fun removeGame(g: GameEntry) {

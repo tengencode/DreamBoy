@@ -207,6 +207,22 @@ class GameBytesTest {
         open("S.sfc", body, ups(bytes(zeros, body), bytes(zeros, hacked)), hacked)
     }
 
+    /** 21d: an IPS over an SNES file goes on the form the entry says, and [GameBytes.autoMade] tells what Auto takes. */
+    @Test
+    fun anSnesIpsGoesOnTheFormItWasMadeFor() {
+        val file = ByteArray(0x8000) { (it * 3 + (it shr 8)).toByte() }
+        val snes = GameEntry("docs/S.sfc", "content://tree/S.sfc", "S", id = GameId.of(file), console = Console.SNES)
+        val cart = GameEntry("docs/S.ips", "content://tree/S.ips", "S", patch = PatchKind.IPS, original = snes.id)
+        val patch = "PATCH".toByteArray() + byteArrayOf(0, 2, 5, 0, 1, 0x42) + "EOF".toByteArray() // one byte at 0x205
+        val open = opener(snes.uri to file, cart.uri to patch)
+        fun with(made: Int) = GameBytes.read(cart.copy(made = made), listOf(snes, cart), open).bytes
+        assertArrayEquals(file.copyOf().also { it[0x205] = 0x42 }, with(Patch.MADE_AUTO)) // no evidence: the plain form
+        assertArrayEquals(with(Patch.MADE_AUTO), with(Patch.MADE_BARE))
+        assertArrayEquals(file.copyOf().also { it[0x005] = 0x42 }, with(Patch.MADE_HEADERED))
+        assertEquals(Patch.MADE_BARE, GameBytes.autoMade(cart, listOf(snes, cart), open))
+        assertEquals(Patch.MADE_BARE, GameBytes.autoMade(cart.copy(made = Patch.MADE_HEADERED), listOf(snes, cart), open))
+    }
+
     @Test
     fun aPatchedMasterSystemGameOpensPatched() {
         val smsRom = ByteArray(0x8000) { (it * 5).toByte() }

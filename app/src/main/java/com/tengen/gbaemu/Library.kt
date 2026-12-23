@@ -11,6 +11,7 @@ import java.io.File
  * there were Game Boy games, or a zip not looked into yet); such a game is shown and opened as a GBA game.
  * [patch]: a patch file listed as its own cartridge (null = a plain game); [original]: the id of the game it patches
  * ("" = not known yet; see [PatchMatch]). [id] of a patch cartridge is the patched game's.
+ * [made]: what an IPS patch for an SNES game was made for (Patch.MADE_*), as the player says; another choice, another [id].
  */
 data class GameEntry(
     val key: String,
@@ -23,6 +24,7 @@ data class GameEntry(
     val console: Console? = null,
     val patch: PatchKind? = null,
     val original: String = "",
+    val made: Int = Patch.MADE_AUTO,
 )
 
 /** A game file found in the games folder now ([size] in bytes, 0 = unknown; [console] as its name says, if it does;
@@ -125,8 +127,9 @@ class Library(filesDir: File) {
                 append("    {\"key\": ${Json.str(g.key)}, \"uri\": ${Json.str(g.uri)}, \"name\": ${Json.str(g.name)}, ")
                 append("\"id\": ${Json.str(g.id)}, \"lastPlayed\": ${g.lastPlayed}, \"outside\": ${g.outside}, \"size\": ${g.size}")
                 g.console?.let { append(", \"console\": ${Json.str(it.name.lowercase())}") }
-                g.patch?.let { append(", \"patch\": ${Json.str(it.name.lowercase())}") } // these two only when set: a 1.3.0 list writes back unchanged
+                g.patch?.let { append(", \"patch\": ${Json.str(it.name.lowercase())}") } // these three only when set: an older list writes back unchanged
                 if (g.original.isNotEmpty()) append(", \"original\": ${Json.str(g.original)}")
+                if (g.made != Patch.MADE_AUTO) append(", \"made\": ${g.made}")
                 append("}")
             }
             append(if (games.isEmpty()) "]\n}\n" else "\n  ]\n}\n")
@@ -150,6 +153,7 @@ class Library(filesDir: File) {
                         var console: Console? = null
                         var patch: PatchKind? = null
                         var original = ""
+                        var made = Patch.MADE_AUTO
                         obj { field ->
                             when (field) {
                                 "key" -> k = string()
@@ -162,11 +166,12 @@ class Library(filesDir: File) {
                                 "console" -> console = string().let { c -> Console.entries.firstOrNull { it.name.lowercase() == c } }
                                 "patch" -> patch = string().let { p -> PatchKind.entries.firstOrNull { it.name.lowercase() == p } }
                                 "original" -> original = string()
+                                "made" -> made = number().toInt().takeIf { it == Patch.MADE_BARE || it == Patch.MADE_HEADERED } ?: Patch.MADE_AUTO
                                 else -> error("unknown key $field")
                             }
                         }
                         if (k.isEmpty() || uri.isEmpty()) error("a game without its file")
-                        games += GameEntry(k, uri, name, id, last, outside, size, console, patch, original)
+                        games += GameEntry(k, uri, name, id, last, outside, size, console, patch, original, made)
                     }
                     else -> error("unknown key $key")
                 }

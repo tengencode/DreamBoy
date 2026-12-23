@@ -71,6 +71,19 @@ class GameSettings(private val store: IntStore) {
             return "60 Hz for US and Japanese games, 50 Hz for European ones.$chose Used the next time this game opens. " +
                 "Save states made with the other setting don't load."
         }
+
+        /** What an SNES game's IPS patch was made for (Patch.MADE_*), in Game settings. */
+        fun madeName(made: Int): String = when (made) {
+            Patch.MADE_BARE -> "A file without a header"
+            Patch.MADE_HEADERED -> "A file with a header"
+            else -> "Auto"
+        }
+
+        /** Its help: what Auto chose ([auto], null = not known), and what the other choice does. */
+        fun madeHelp(auto: Int?): String =
+            (auto?.let { "Auto chose ${madeName(it).replaceFirstChar(Char::lowercase)}. " } ?: "") +
+                "If the game looks broken, pick the other kind. The two are separate games, each with its own save."
+
         const val SAVE_NONE = 0 // the numbers of gba_save_type_t (core/include/gba.h)
         const val SAVE_UNKNOWN = 1
         const val SAVE_SRAM = 2

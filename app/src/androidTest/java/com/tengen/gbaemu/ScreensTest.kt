@@ -839,6 +839,43 @@ class ScreensTest {
         assertEquals(GameSettings.TV_PAL, changed?.tv)
     }
 
+    /** 21d: the settings of an IPS patch for an SNES game also say which kind of file the patch was made for. */
+    @Test
+    fun anSnesIpsPatchsSettingsShowWhatItWasMadeFor() {
+        val hack = GameEntry("h", "content://h", "Super Hack", id = "0badf00d", console = Console.SNES, patch = PatchKind.IPS)
+        val picked = mutableListOf<Int>()
+        compose.setContent {
+            AppTheme {
+                GameSettingsDialog("Super Hack", GameSettings.Game(), null, onChange = {}, onDone = {}, console = Console.SNES,
+                    patch = hack, madeAuto = Patch.MADE_HEADERED, onMade = { picked += it })
+            }
+        }
+        compose.onNodeWithText("TV system").assertIsDisplayed()
+        compose.onNodeWithText("Auto chose a file with a header", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Patch made for").performClick()
+        compose.onNodeWithText("A file with a header").assertIsDisplayed()
+        compose.onNodeWithText("A file without a header").performClick()
+        assertEquals(listOf(Patch.MADE_BARE), picked)
+        compose.onNodeWithText("A file with a header").assertDoesNotExist() // the list of choices is closed
+    }
+
+    @Test
+    fun otherPatchesHaveNoSuchRow() {
+        val patch = GameEntry("h", "content://h", "Hack", id = "0badf00d")
+        var shown by mutableStateOf(patch.copy(console = Console.SNES, patch = PatchKind.UPS))
+        compose.setContent {
+            AppTheme {
+                GameSettingsDialog("Hack", GameSettings.Game(), null, onChange = {}, onDone = {}, console = shown.console!!, patch = shown)
+            }
+        }
+        for (p in listOf(shown, patch.copy(console = Console.SNES), patch.copy(console = Console.NES, patch = PatchKind.IPS),
+                patch.copy(console = Console.GBA, patch = PatchKind.IPS))) {
+            shown = p
+            compose.onNodeWithText("Game settings").assertIsDisplayed()
+            compose.onNodeWithText("Patch made for").assertDoesNotExist()
+        }
+    }
+
     @Test
     fun aGbaGamesSettingsAreAsBefore() {
         compose.setContent {

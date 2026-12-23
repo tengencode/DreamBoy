@@ -146,4 +146,15 @@ class GameSettingsTest {
         assertEquals("60 Hz for US and Japanese games, 50 Hz for European ones. Auto chose 60 Hz the last time. $rest",
             GameSettings.tvHelp(GameSettings.TV_NTSC))
     }
+
+    /** 21d: which form of the file an SNES game's IPS patch was made for: the choices, and what Auto took. */
+    @Test
+    fun whatAPatchWasMadeForInWords() {
+        assertEquals(listOf("Auto", "A file without a header", "A file with a header"),
+            listOf(Patch.MADE_AUTO, Patch.MADE_BARE, Patch.MADE_HEADERED).map(GameSettings::madeName))
+        val rest = "If the game looks broken, pick the other kind. The two are separate games, each with its own save."
+        assertEquals("Auto chose a file without a header. $rest", GameSettings.madeHelp(Patch.MADE_BARE))
+        assertEquals("Auto chose a file with a header. $rest", GameSettings.madeHelp(Patch.MADE_HEADERED))
+        assertEquals(rest, GameSettings.madeHelp(null))
+    }
 }

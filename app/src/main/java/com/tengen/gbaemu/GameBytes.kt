@@ -17,6 +17,16 @@ object GameBytes {
     /** Throws [RomFile.NotAGame], [Patch.Refused], [NoOriginal], or an IOException if a file can't be read. */
     fun read(entry: GameEntry, games: List<GameEntry>, open: (uri: String) -> InputStream?): Read {
         val kind = entry.patch ?: return plain(entry, open)
+        val (source, patch) = parts(entry, games, open)
+        return Read(Patch.apply(source.bytes, patch, kind, Console.of(source.bytes, source.nameHint), entry.made), source.nameHint)
+    }
+
+    /** What Auto takes the SNES game's IPS patch [entry] to be made for ([Patch.ipsMadeFor]); throws as [read]. */
+    fun autoMade(entry: GameEntry, games: List<GameEntry>, open: (uri: String) -> InputStream?): Int =
+        parts(entry, games, open).let { (source, patch) -> Patch.ipsMadeFor(source.bytes, patch) }
+
+    /** A patch cartridge's original, and its patch file's bytes. */
+    private fun parts(entry: GameEntry, games: List<GameEntry>, open: (uri: String) -> InputStream?): Pair<Read, ByteArray> {
         val state = PatchMatch.state(entry, games)
         val original = (state as? PatchMatch.State.Ready)?.original ?: throw NoOriginal(state)
         val patch = stream(entry, open).use(RomFile::readPatch).bytes
@@ -27,7 +37,7 @@ object GameBytes {
         } catch (e: SecurityException) {
             throw NoOriginal(PatchMatch.State.Missing)
         }
-        return Read(Patch.apply(source.bytes, patch, kind, Console.of(source.bytes, source.nameHint)), source.nameHint)
+        return source to patch
     }
 
     private fun plain(entry: GameEntry, open: (String) -> InputStream?): Read {
