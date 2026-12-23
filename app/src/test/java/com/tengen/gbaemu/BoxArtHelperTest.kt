@@ -419,4 +419,95 @@ class BoxArtHelperTest {
         assertEquals(before, kept.map { File(dir, it.second).readText() })
         assertTrue(File(dir, "names-sms.tsv").isFile)
     }
+
+    // 21d: libretro's SNES list holds the CRCs of files without a copier header; a few entries might be of a file with one.
+    private val snesRom = ByteArray(0x8000) { (it * 7).toByte() }
+    private val copied = ByteArray(512) { (it and 3).toByte() } + snesRom // the same game with a copier header
+    private val snesDat = """
+        clrmamepro (
+        	name "Nintendo - Super Nintendo Entertainment System"
+        )
+
+        game (
+        	name "Sky Quest (USA)"
+        	rom ( name "Sky Quest (USA).sfc" size 32768 crc ${GameId.of(snesRom).uppercase()} )
+        )
+
+        game (
+        	name "Moon Run (Europe)"
+        	rom ( name "Moon Run (Europe).sfc" size 32768 crc 0BADCAFE )
+        )
+    """.trimIndent()
+    private val snesBox = BoxArtHelper.boxUrl(Console.SNES) + "Sky%20Quest%20%28USA%29.png"
+    private fun snesNet() = FakeNet(mutableMapOf(BoxArtHelper.namesUrl(Console.SNES) to Net.Got(snesDat.toByteArray()),
+        snesBox to Net.Got(byteArrayOf(5))))
+    private fun snes(key: String, id: String = "") = game(key, id).copy(console = Console.SNES)
+
+    @Test
+    fun snesGamesUseTheSnesList() {
+        assertEquals("https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/no-intro/" +
+            "Nintendo%20-%20Super%20Nintendo%20Entertainment%20System.dat", BoxArtHelper.namesUrl(Console.SNES))
+        assertEquals("https://thumbnails.libretro.com/Nintendo%20-%20Super%20Nintendo%20Entertainment%20System/Named_Boxarts/",
+            BoxArtHelper.boxUrl(Console.SNES))
+        val dir = tmp()
+        val net = snesNet()
+        helper(dir, net, roms = mapOf("s" to snesRom)).run(listOf(snes("s")), onId = { _, _ -> }, onPicture = {})
+        assertEquals(listOf(BoxArtHelper.namesUrl(Console.SNES), snesBox), net.asked) // no other console's list
+        assertTrue(File(dir, "names-snes.tsv").isFile)
+    }
+
+    @Test
+    fun aHeaderedSnesGameIsFoundByItsHeaderlessCrc() {
+        val dir = tmp()
+        val art = BoxArt(dir)
+        val id = GameId.of(copied)
+        helper(dir, snesNet(), art, roms = mapOf("s" to copied)).run(listOf(snes("s", id)), onId = { _, _ -> }, onPicture = {})
+        assertEquals("Sky Quest (USA)", art.entry(id)!!.name) // kept under the game's own (whole-file) id
+        assertEquals(listOf<Byte>(5), art.picture(id)!!.readBytes().toList())
+    }
+
+    @Test
+    fun aHeaderlessSnesGameIsFoundByItsWholeCrc() {
+        val dir = tmp()
+        val art = BoxArt(dir)
+        val id = GameId.of(snesRom)
+        helper(dir, snesNet(), art).run(listOf(snes("s", id)), onId = { _, _ -> }, onPicture = {})
+        assertEquals("Sky Quest (USA)", art.entry(id)!!.name)
+        assertEquals(emptyList<String>(), read) // found by the known id: the game is not read
+    }
+
+    @Test
+    fun anSnesGameIsNotLookedUpInTheNesList() {
+        val dir = tmp()
+        val art = BoxArt(dir)
+        val net = nesNet().also { it.replies.putAll(snesNet().replies) }
+        val id = GameId.of(wholeListed) // the NES list has this one
+        helper(dir, net, art, roms = mapOf("m" to wholeListed)).run(listOf(snes("m", id)), onId = { _, _ -> }, onPicture = {})
+        assertEquals(BoxArt.State.NONE, art.entry(id)!!.state)
+        assertTrue(net.asked.none { it == BoxArtHelper.namesUrl(Console.NES) })
+    }
+
+    @Test
+    fun theSnesListIsFetchedOnlyWithAnSnesGameInTheList() {
+        val net = withList().also { it.replies.putAll(snesNet().replies) }
+        val dir = tmp()
+        helper(dir, net).run(listOf(game("e", "1f1c08fb")), onId = { _, _ -> }, onPicture = {})
+        assertTrue(net.asked.none { it == BoxArtHelper.namesUrl(Console.SNES) })
+        helper(dir, net, roms = mapOf("s" to snesRom)).run(listOf(game("e", "1f1c08fb"), snes("s")), onId = { _, _ -> }, onPicture = {})
+        assertEquals(1, net.asked.count { it == BoxArtHelper.namesUrl(Console.SNES) })
+    }
+
+    /** The lists 1.6.x kept are read as they are: nothing is downloaded again for the other consoles' games. */
+    @Test
+    fun cachedListsOf16xStillWork() {
+        val dir = tmp().also { it.mkdirs() }
+        File(dir, "names.tsv").writeText("#time\t$clock\n" + GameNames.fromDat(dat).toTsv())
+        File(dir, "names-nes.tsv").writeText("#time\t$clock\n" + GameNames.fromDat(nesDat).toTsv())
+        val art = BoxArt(dir)
+        val net = nesNet().also { it.replies.putAll(withList().replies) }
+        helper(dir, net, art).run(listOf(game("e", "1f1c08fb"), nes("m", GameId.of(wholeListed))), onId = { _, _ -> }, onPicture = {})
+        assertEquals(sample, art.entry("1f1c08fb")!!.name)
+        assertEquals("Moon Run (Europe)", art.entry(GameId.of(wholeListed))!!.name)
+        assertTrue(net.asked.none { it.endsWith(".dat") })
+    }
 }

@@ -586,20 +586,20 @@ game with its own save) — the wording is the builder's (spec §7.4).
 ### Task 11: Box art for SNES games
 
 **Files:** modify `BoxArtHelper.kt` (`run` stops skipping SNES games; `find` for SNES: its own list, by the
-headerless id first for a headered file, then the whole-file id; the box kept under the whole-file id),
+headerless id first for a headered file, then the whole-file id; the box kept under the whole-file id), (2026-12-23: the code tries the whole file's id first, as for NES games; the answer is the same)
 `MainActivity.kt` (`currentBare` for an SNES game); tests `BoxArtHelperTest`. No UI changes.
 
-- [ ] **Step 1: Failing tests** (a made-up `.dat` text with two games): `snesGamesUseTheSnesList` (the names and box
+- [x] **Step 1: Failing tests** (a made-up `.dat` text with two games): `snesGamesUseTheSnesList` (the names and box
   URLs under `Nintendo%20-%20Super%20Nintendo%20Entertainment%20System`), `aHeaderedSnesGameIsFoundByItsHeaderlessCrc`
   (Review Focus 2), `aHeaderlessSnesGameIsFoundByItsWholeCrc`, `anSnesGameIsNotLookedUpInTheNesList`,
   `theSnesListIsFetchedOnlyWithAnSnesGameInTheList`, `cachedListsOf16xStillWork`.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `jvmtest` passes. On the emulator with box art on: `files/boxart/names-snes.tsv` downloads; each
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `jvmtest` passes. On the emulator with box art on: `files/boxart/names-snes.tsv` downloads; each
   test game shows its box or is recorded as none (`boxart.json`); "Choose box art" and "Remove box art" work on an
   SNES cartridge. If libretro's picture server is down again (as on 2026-12-17), record it; 1.6.1's fix keeps a 404
   from an outage from sticking.
-- [ ] **Step 5:** Commit `app: box art for SNES games`.
+- [x] **Step 5:** Commit `app: box art for SNES games`.
 
 ### Task 12: The words and the version
 
