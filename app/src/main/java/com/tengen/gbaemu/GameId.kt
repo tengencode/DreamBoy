@@ -13,4 +13,10 @@ object GameId {
         val skip = if (Console.nesMagic(rom)) 16 else if (console == Console.SNES && rom.size % 0x2000 == 512) 512 else return null
         return if (rom.size > skip) "%08x".format(CRC32().apply { update(rom, skip, rom.size - skip) }.value) else null
     }
+
+    /** The id of an [Console.SNES] file without a copier header as it would be behind one of 512 zeros, which patches made
+     * for a headered file may name; null for every other file. */
+    fun zeroHeader(rom: ByteArray, console: Console?): String? =
+        if (console != Console.SNES || rom.size % 0x2000 == 512) null
+        else "%08x".format(CRC32().apply { update(ByteArray(512)); update(rom) }.value)
 }

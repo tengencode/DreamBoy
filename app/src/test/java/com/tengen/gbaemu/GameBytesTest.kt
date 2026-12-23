@@ -187,6 +187,26 @@ class GameBytesTest {
         assertArrayEquals(nesRom, file) // the original unchanged
     }
 
+    /** 21d: a UPS made for the SNES file without a copier header opens patched on the one with it, and the other way round. */
+    @Test
+    fun aPatchedSnesCartridgeOpensPatched() {
+        val body = ByteArray(0x8000) { (it * 3).toByte() }
+        val hacked = body.copyOf().also { it[0x100] = 0x42 }
+        val zeros = ByteArray(512)
+        fun open(name: String, file: ByteArray, patch: ByteArray, wanted: ByteArray) {
+            val snes = GameEntry("docs/$name", "content://tree/$name", "S", id = GameId.of(file), console = Console.SNES)
+            val cart = GameEntry("docs/S.ups", "content://tree/S.ups", "S", patch = PatchKind.UPS, original = snes.id)
+            val given = file.copyOf()
+            val read = GameBytes.read(cart, listOf(snes, cart), opener(snes.uri to given, cart.uri to patch))
+            assertArrayEquals(wanted, read.bytes)
+            assertNotEquals(snes.id, GameId.of(read.bytes))
+            assertEquals(Console.SNES, Console.of(read.bytes, read.nameHint))
+            assertArrayEquals(file, given) // the original unchanged
+        }
+        open("S.smc", bytes(zeros, body), ups(body, hacked), bytes(zeros, hacked))
+        open("S.sfc", body, ups(bytes(zeros, body), bytes(zeros, hacked)), hacked)
+    }
+
     @Test
     fun aPatchedMasterSystemGameOpensPatched() {
         val smsRom = ByteArray(0x8000) { (it * 5).toByte() }

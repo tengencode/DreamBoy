@@ -36,6 +36,7 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.text.DateFormat
 import java.util.Date
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 import kotlinx.coroutines.delay
 
@@ -519,10 +520,10 @@ class MainActivity : ComponentActivity() {
         thread(name = "original") {
             val bytes by lazy { readEntry(game, games) }
             val id = game.id.ifEmpty { bytes?.let(GameId::of) }
-            // what a UPS / BPS patch says its original is (an IPS patch says nothing); an NES game also fits by its bytes
-            // without the header (19b)
+            // what a UPS / BPS patch says its original is (an IPS patch says nothing); an NES or SNES game also
+            // fits by its bytes without the header, or with one (19b, 21d)
             val wanted = if (patch.patch == PatchKind.IPS) "" else patch.original.ifEmpty { sourceIdOf(patch) ?: "" }
-            val fits = wanted.isEmpty() || id == wanted || bytes?.let { Patch.fits(it, wanted) } == true
+            val fits = wanted.isEmpty() || id == wanted || bytes?.let { Patch.fits(it, wanted, game.console ?: Console.of(it, null)) } == true
             runOnUiThread {
                 when {
                     id == null -> toast("Can't open ${game.name}.")
@@ -567,7 +568,7 @@ class MainActivity : ComponentActivity() {
                     ?: throw IOException("can't open ${picked.uri}")
                 when {
                     id == null -> "Can't open ${game.name}."
-                    source != null && source != id && bytes?.let { Patch.fits(it, source) } != true ->
+                    source != null && source != id && bytes?.let { Patch.fits(it, source, game.console ?: Console.of(it, null)) } != true ->
                         patchRefusedText(Patch.Reason.WRONG_GAME)
                     else -> null
                 }
@@ -665,19 +666,29 @@ class MainActivity : ComponentActivity() {
             val filled = PatchMatch.fill(games,
                 readId = { g -> readEntry(g, games)?.let(GameId::of) },
                 sourceOf = ::sourceIdOf,
-                bareIdOf = { g -> readEntry(g, games)?.let(GameId::bare) })
-            val news = filled.filter { it !in games }.associateBy { it.key }
+                bareIdOf = { g -> otherIds(g, games).first },
+                zeroHeaderIdOf = { g -> otherIds(g, games).second })
+            val news = games.zip(filled).filter { (before, now) -> before != now }.associateBy { it.first.key }
             if (news.isEmpty()) return@thread
             runOnUiThread {
                 if (run != scanRun) return@runOnUiThread
-                for (g in library.games) news[g.key]?.let { n ->
-                    library.played(g.copy(id = g.id.ifEmpty { n.id }, original = g.original.ifEmpty { n.original }))
-                }
+                for (g in library.games) news[g.key]?.let { (before, now) -> library.played(PatchMatch.keep(g, before, now)) }
                 library.save()
                 rows = library.rows()
                 libraryRefresh++
             }
         }
+    }
+
+    private val otherIds = ConcurrentHashMap<String, Pair<String?, String?>>() // by the game's id
+
+    /** The ids [g] has without its header and behind one of zeros ([GameId.bare], [GameId.zeroHeader]): read once while the
+     *  app runs, as a patch that stays unmatched asks again on each refresh. */
+    private fun otherIds(g: GameEntry, games: List<GameEntry>): Pair<String?, String?> {
+        if (g.id.isEmpty()) return null to null // it could not be read
+        otherIds[g.id]?.let { return it }
+        val bytes = readEntry(g, games) ?: return null to null
+        return (GameId.bare(bytes, g.console) to GameId.zeroHeader(bytes, g.console)).also { otherIds[g.id] = it }
     }
 
     /** A UPS / BPS patch cartridge's source id (its footer's CRC32); null for IPS or a file that can't be read. */

@@ -39,11 +39,12 @@ object PatchMatch {
     /**
      * The scan's pass after the merge: patch cartridges whose original is not known yet get it (UPS / BPS from
      * [sourceOf], IPS from the one game named like it, whose id is read with [readId] if needed); then, if [needsIds],
-     * every plain game without an id is read once; then a UPS / BPS still unmatched is compared with the NES games'
-     * headerless ids ([bareIdOf]). Games that can't be read (null) stay as they were.
+     * every plain game without an id is read once; then a UPS / BPS still unmatched is compared with the NES and SNES
+     * games' headerless ids ([bareIdOf]), and with the ids the SNES games without a copier header would have behind one of
+     * zeros ([zeroHeaderIdOf]). Games that can't be read (null) stay as they were.
      */
     fun fill(games: List<GameEntry>, readId: (GameEntry) -> String?, sourceOf: (GameEntry) -> String?,
-             bareIdOf: (GameEntry) -> String? = { null }): List<GameEntry> {
+             bareIdOf: (GameEntry) -> String? = { null }, zeroHeaderIdOf: (GameEntry) -> String? = { null }): List<GameEntry> {
         val out = games.toMutableList()
         for ((i, g) in out.withIndex()) {
             if (g.patch == null || g.original.isNotEmpty()) continue
@@ -57,17 +58,21 @@ object PatchMatch {
             out[i] = g.copy(original = id)
         }
         if (needsIds(out)) out.replaceAll { g -> if (g.patch == null && g.id.isEmpty()) readId(g)?.let { g.copy(id = it) } ?: g else g }
-        // 19b: a UPS / BPS made for a headerless NES ROM names that game's CRC without its header; it keeps the game's
-        // whole-file id. shortcut: while such a patch stays unmatched, each refresh reads the NES games again (they are
-        // small); store their headerless ids if that ever shows.
-        val bare = HashMap<GameEntry, String?>()
+        // 19b, 21d: a UPS / BPS made for the other form of a file (without its header, or with one) names that form's CRC; it
+        // keeps the game's whole-file id.
+        val others = HashMap<GameEntry, String>() // "" = it has no other form
+        fun otherId(g: GameEntry) = others.getOrPut(g) { bareIdOf(g) ?: (if (g.console == Console.SNES) zeroHeaderIdOf(g) else null) ?: "" }
         for ((i, g) in out.withIndex()) {
             if (g.patch == null || g.patch == PatchKind.IPS || g.original.isEmpty() || plain(out).any { it.id == g.original }) continue
-            val game = plain(out).firstOrNull { it.console == Console.NES && bare.getOrPut(it) { bareIdOf(it) } == g.original } ?: continue
+            val game = plain(out).firstOrNull { (it.console == Console.NES || it.console == Console.SNES) && otherId(it) == g.original } ?: continue
             val id = game.id.ifEmpty { readId(game) ?: continue }
             out[out.indexOf(game)] = game.copy(id = id)
             out[i] = g.copy(original = id)
         }
         return out
     }
+
+    /** The list's entry [now] with what [fill] made of it ([filled] from [before]), unless it changed meanwhile. */
+    fun keep(now: GameEntry, before: GameEntry, filled: GameEntry): GameEntry =
+        now.copy(id = now.id.ifEmpty { filled.id }, original = if (now.original == before.original) filled.original else now.original)
 }

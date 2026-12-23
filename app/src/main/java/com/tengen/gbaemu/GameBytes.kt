@@ -27,7 +27,7 @@ object GameBytes {
         } catch (e: SecurityException) {
             throw NoOriginal(PatchMatch.State.Missing)
         }
-        return Read(Patch.apply(source.bytes, patch, kind), source.nameHint)
+        return Read(Patch.apply(source.bytes, patch, kind, Console.of(source.bytes, source.nameHint)), source.nameHint)
     }
 
     private fun plain(entry: GameEntry, open: (String) -> InputStream?): Read {

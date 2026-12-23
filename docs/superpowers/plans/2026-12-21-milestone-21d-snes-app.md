@@ -531,7 +531,7 @@ console); tests `PatchTest`, `PatchMatchTest`, `GameBytesTest`. No UI changes.
   last one the CRC of 512 zeros + the game, asked only for headerless SNES games and only while a UPS / BPS is
   unmatched.
 
-- [ ] **Step 1: Failing tests** (a made-up SNES image of 64 KiB built in the test, and the same with 512 bytes in
+- [x] **Step 1: Failing tests** (a made-up SNES image of 64 KiB built in the test, and the same with 512 bytes in
   front). `PatchTest`: `aHeaderlessUpsAppliesToAHeaderedSnesGame` (the result keeps the 512 bytes and has the patched
   byte 512 further on), `aHeaderlessBpsAppliesToAHeaderedSnesGame`, `aHeaderedBpsAppliesToAHeaderlessSnesGame` (made
   against 512 zeros + the image: the result has no header and the patched byte at its place),
@@ -542,13 +542,13 @@ console); tests `PatchTest`, `PatchMatchTest`, `GameBytesTest`. No UI changes.
   `aHeaderlessUpsFindsItsHeaderedSnesOriginal`, `aHeaderedBpsFindsItsHeaderlessSnesOriginal`,
   `theExtraIdsAreReadOnlyForSnesAndNesGamesAndOnlyWhenUnmatched`. `GameBytesTest.aPatchedSnesCartridgeOpensPatched`
   (the result's id differs; the original array unchanged). Every existing `PatchTest` case passes unchanged.
-- [ ] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** `jvmtest`, `androidtest` pass. On the emulator: `Super Plus.ups` and `Super Plus.bps` find both
+- [x] **Step 2:** `bash tools/dev.sh jvmtest` — they fail.
+- [x] **Step 3:** Implement.
+- [x] **Step 4:** `jvmtest`, `androidtest` pass. On the emulator: `Super Plus.ups` and `Super Plus.bps` find both
   `Super Demo.sfc` and `Super Headered.smc` (the list shows which original each took; "Play with a patch" on the
   other works too); `Super Plus Headered.bps` opens over the headerless demo; each opens with its colour change and
   keeps its own save; the demo's own save is byte for byte unchanged.
-- [ ] **Step 5:** Commit `app: UPS and BPS patches for SNES files with and without a copier header`.
+- [x] **Step 5:** Commit `app: UPS and BPS patches for SNES files with and without a copier header`.
 
 ### Task 10: IPS patches and the copier header — "Patch made for"
 

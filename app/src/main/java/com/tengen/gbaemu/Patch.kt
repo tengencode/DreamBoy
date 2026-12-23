@@ -24,27 +24,34 @@ object Patch {
     fun sourceId(patch: ByteArray, kind: PatchKind): String? =
         if (kind == PatchKind.IPS) null else "%08x".format(footer(patch, kind).first)
 
-    /** [source] is the game a UPS / BPS patch naming [sourceId] was made from: the whole file, or an NES file without
-     * its 16-byte header (19b: newer NES patches are made against headerless ROMs). */
-    fun fits(source: ByteArray, sourceId: String): Boolean = GameId.of(source) == sourceId || GameId.bare(source) == sourceId
+    /** [source] is the game a UPS / BPS patch naming [sourceId] was made from, in one of the forms [skipFor] knows. */
+    fun fits(source: ByteArray, sourceId: String, console: Console? = null): Boolean = skipFor(source, sourceId, console) != null
 
-    /** A UPS / BPS patch made for the headerless form of the NES file [source] patches the bytes after the header, which
-     * is put back in front; every other patch applies to the whole file. */
-    fun apply(source: ByteArray, patch: ByteArray, kind: PatchKind): ByteArray {
-        val bare = kind != PatchKind.IPS && crc(source) != footer(patch, kind).first &&
-            GameId.bare(source) == sourceId(patch, kind)
-        val from = if (bare) source.copyOfRange(16, source.size) else source
-        var out = when (kind) {
+    /**
+     * Which form of [source] has the id [sourceId]: 0 the file as it is; 16 or 512 without that many bytes, an NES file's
+     * header (19b: newer NES patches are made against headerless ROMs) or an SNES file's copier header (21d); -512 an SNES
+     * file without a copier header behind one of zeros; null none of them.
+     */
+    private fun skipFor(source: ByteArray, sourceId: String, console: Console?): Int? = when (sourceId) {
+        GameId.of(source) -> 0
+        GameId.bare(source, console) -> if (Console.nesMagic(source)) 16 else 512
+        GameId.zeroHeader(source, console) -> -512
+        else -> null
+    }
+
+    /** The patched game, with a header exactly when [source] has one: a UPS / BPS patch made for another form of the file
+     * ([skipFor]) is applied to that form, and the header put back in front or the zeros dropped again. */
+    fun apply(source: ByteArray, patch: ByteArray, kind: PatchKind, console: Console? = null): ByteArray {
+        val skip = if (kind == PatchKind.IPS) 0 else skipFor(source, sourceId(patch, kind)!!, console) ?: 0 // 0: refused below
+        val from = if (skip > 0) source.copyOfRange(skip, source.size) else if (skip < 0) ByteArray(-skip) + source else source
+        val out = when (kind) {
             PatchKind.IPS -> ips(from, patch)
             PatchKind.UPS -> ups(from, patch)
             PatchKind.BPS -> bps(from, patch)
         }
-        if (bare) {
-            if (out.size.toLong() + 16 > RomFile.MAX_SIZE) refuse(Reason.TOO_BIG)
-            out = source.copyOf(16) + out
-        }
-        if (out.isEmpty()) refuse(Reason.DAMAGED)
-        return out
+        if (out.size <= maxOf(0, -skip)) refuse(Reason.DAMAGED)
+        if (out.size.toLong() + skip > RomFile.MAX_SIZE) refuse(Reason.TOO_BIG)
+        return if (skip > 0) source.copyOf(skip) + out else if (skip < 0) out.copyOfRange(-skip, out.size) else out
     }
 
     private fun refuse(reason: Reason): Nothing = throw Refused(reason)

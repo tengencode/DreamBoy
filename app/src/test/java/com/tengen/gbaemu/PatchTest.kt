@@ -293,4 +293,83 @@ class PatchTest {
         assertTrue(!Patch.fits(nesHeader, GameId.of(ByteArray(0))))
         refused(Patch.Reason.WRONG_GAME) { Patch.apply(nesHeader, ups(ByteArray(0), byteArrayOf(1)), PatchKind.UPS) }
     }
+
+    // 21d: SNES files exist with and without a 512-byte copier header, and patches were made for both. A made-up image of
+    // 64 KiB, the same behind a header, and the same behind 512 zeros (what a patch for a headered file is tried against
+    // when the player's file has no header).
+    private val snes = ByteArray(0x10000) { (it * 11 + 3).toByte() }
+    private val snesHacked = snes.copyOf().also { it[0x4321] = 0x77 }
+    private val copier = ByteArray(512) { if (it < 8) (it + 1).toByte() else 0 }
+    private val headered = bytes(copier, snes)
+    private val zeros = ByteArray(512)
+
+    /** A BPS that changes the one byte at [at]. */
+    private fun bpsAt(source: ByteArray, target: ByteArray, at: Int) =
+        bps(source, target, listOf(sourceRead(at), targetRead(byteArrayOf(target[at])), sourceRead(source.size - at - 1)))
+
+    @Test
+    fun aHeaderlessUpsAppliesToAHeaderedSnesGame() {
+        val out = Patch.apply(headered, ups(snes, snesHacked), PatchKind.UPS, Console.SNES)
+        assertArrayEquals(bytes(copier, snesHacked), out) // the header kept, the byte patched 512 further on
+    }
+
+    @Test
+    fun aHeaderlessBpsAppliesToAHeaderedSnesGame() {
+        val out = Patch.apply(headered, bpsAt(snes, snesHacked, 0x4321), PatchKind.BPS, Console.SNES)
+        assertArrayEquals(bytes(copier, snesHacked), out)
+    }
+
+    @Test
+    fun aHeaderedBpsAppliesToAHeaderlessSnesGame() {
+        val patch = bpsAt(bytes(zeros, snes), bytes(zeros, snesHacked), 512 + 0x4321)
+        assertArrayEquals(snesHacked, Patch.apply(snes, patch, PatchKind.BPS, Console.SNES)) // no header, the byte at its place
+        val ups = ups(bytes(zeros, snes), bytes(zeros, snesHacked))
+        assertArrayEquals(snesHacked, Patch.apply(snes, ups, PatchKind.UPS, Console.SNES))
+    }
+
+    @Test
+    fun aHeaderedPatchWithAnotherHeadersBytesIsRefused() {
+        val patch = ups(headered, bytes(copier, snesHacked))
+        refused(Patch.Reason.WRONG_GAME) { Patch.apply(snes, patch, PatchKind.UPS, Console.SNES) }
+        assertTrue(!Patch.fits(snes, GameId.of(headered), Console.SNES))
+    }
+
+    @Test
+    fun aMatchingWholeFileStillAppliesAsBefore() {
+        assertArrayEquals(snesHacked, Patch.apply(snes, ups(snes, snesHacked), PatchKind.UPS, Console.SNES))
+        val both = bytes(copier, snesHacked)
+        assertArrayEquals(both, Patch.apply(headered, ups(headered, both), PatchKind.UPS, Console.SNES))
+        assertArrayEquals(both, Patch.apply(headered, bpsAt(headered, both, 512 + 0x4321), PatchKind.BPS, Console.SNES))
+    }
+
+    @Test
+    fun copierHeaderMatchingIsOnlyForSnesGames() {
+        for (console in listOf(Console.GBA, Console.NES, Console.SMS, null)) {
+            refused(Patch.Reason.WRONG_GAME) { Patch.apply(headered, ups(snes, snesHacked), PatchKind.UPS, console) }
+            refused(Patch.Reason.WRONG_GAME) { Patch.apply(snes, ups(bytes(zeros, snes), bytes(zeros, snesHacked)), PatchKind.UPS, console) }
+        }
+    }
+
+    @Test
+    fun fitsAcceptsTheThreeIds() {
+        for (id in listOf(headered, snes)) assertTrue(Patch.fits(headered, GameId.of(id), Console.SNES))
+        for (id in listOf(snes, bytes(zeros, snes))) assertTrue(Patch.fits(snes, GameId.of(id), Console.SNES))
+        assertTrue(!Patch.fits(headered, GameId.of(bytes(zeros, headered)), Console.SNES)) // it has a header: none is added
+        assertTrue(!Patch.fits(headered, GameId.of(snesHacked), Console.SNES))
+        assertTrue(!Patch.fits(snes, GameId.of(snesHacked), Console.SNES))
+        assertTrue(!Patch.fits(headered, GameId.of(snes))) // no console: only the whole file, as before
+    }
+
+    @Test
+    fun thePatchedResultOverTheSizeLimitIsRefused() {
+        val biggest = snes.copyOf(RomFile.MAX_SIZE) // allowed on its own; with the header in front it is over
+        assertEquals(RomFile.MAX_SIZE, Patch.apply(snes, ups(snes, biggest), PatchKind.UPS, Console.SNES).size)
+        refused(Patch.Reason.TOO_BIG) { Patch.apply(headered, ups(snes, biggest), PatchKind.UPS, Console.SNES) }
+    }
+
+    @Test
+    fun aHeaderedPatchThatLeavesOnlyTheHeaderIsRefused() {
+        val patch = ups(bytes(zeros, snes), zeros)
+        refused(Patch.Reason.DAMAGED) { Patch.apply(snes, patch, PatchKind.UPS, Console.SNES) }
+    }
 }
