@@ -4,7 +4,7 @@
 > (inline, each task in its own new session as `CLAUDE.md` says; never subagent-driven). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Next: Task 1.
+**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Task 1 done 2026-12-24. Next: Task 2.
 
 **Goal:** every plain and DSP-1 bench scene runs at 3× and every Super FX and SA-1 scene at 2× its console's frame rate
 on the phone's small core (floors 2× and 1.3×), with every picture, sound, test and state unchanged.
@@ -53,6 +53,14 @@ aim by **12 %** on phone A is expected to meet it on phone B too.
 
 **The bench as it is (`phone-bench --runs 3`, wall time)** gave the same picture, about 3 % lower: 2.14, 2.75, 2.31,
 1.35, 1.29, 1.51, 2.34, 0.85, 1.66, 2.13×. Every SNES, GBA, Game Boy and Sega hash was right on the phone.
+
+**The same scenes with Task 1's bench** (`--runs 1 --cycles`, 2026-12-24, Mcycles / frame, every hash right): snes_demo 10.95,
+snes_dsp1 8.55, snes_gothicvania 10.33, snes_bot_manager 17.35, snes_pinkwall 18.23, snes_240p_pal 18.82, snes_superfx 9.96,
+snes_superfx_busy 28.08, snes_sa1 14.25, snes_sa1_busy 11.10. **Later tasks compare with these numbers.** They are up to 1.6 %
+off the table above, whose throwaway bench was another build of the same code: with exactly the same number of
+instructions, the cycles move by up to about 1.5 % with where the linker puts the code. So a change of 1–2 % in one scene can be the
+layout alone; before keeping or reverting a step on so small a difference, look for a second sign (the scene's profile, or
+several scenes moving the same way).
 
 **The PC-to-phone ratio for plain C** (§10.3): 7.3–9.3, about 8.2 on average over the ten SNES scenes (PC on mains the
 same day, phone at 1.459 GHz). §5.10's "about 9" was close.
@@ -136,16 +144,18 @@ mispredict penalty, so Task 8 decides by measuring.
   `--runs`), or `   - Mcycles/frame` where counting is not possible. `--only a,b,c` takes several names. Every later
   task measures with `bash tools/dev.sh phone-bench --runs 1 --cycles --only <scenes>`.
 
-- [ ] **Step 1:** `bash tools/dev.sh bench --runs 1 --cycles --only snes_demo,snes_dsp1`. Expected: the usage text, exit
+- [x] **Step 1:** `bash tools/dev.sh bench --runs 1 --cycles --only snes_demo,snes_dsp1`. Expected: the usage text, exit
   code 3 (the option does not exist).
-- [ ] **Step 2:** Implement. On Linux one `perf_event_open` counter for this thread: `PERF_TYPE_HARDWARE`,
+- [x] **Step 2:** Implement. On Linux one `perf_event_open` counter for this thread: `PERF_TYPE_HARDWARE`,
   `PERF_COUNT_HW_CPU_CYCLES`, `exclude_kernel = 1`, `exclude_hv = 1`, `cpu = -1`, read before and after the timed `play`;
   scale by time enabled / time running. If opening fails, or on Windows, print `-`. An unknown name in `--only` keeps
   today's "no scene named" error and exit code.
-- [ ] **Step 3:** The same PC command prints two scenes, both hashes `ok`, `- Mcycles/frame`; `--only nosuch` still fails.
-- [ ] **Step 4:** On the phone, `bash tools/dev.sh phone-bench --runs 1 --cycles --only snes_demo,snes_pinkwall`. Expected:
+- [x] **Step 3:** The same PC command prints two scenes, both hashes `ok`, `- Mcycles/frame`; `--only nosuch` still fails.
+- [x] **Step 4:** On the phone, `bash tools/dev.sh phone-bench --runs 1 --cycles --only snes_demo,snes_pinkwall`. Expected:
   11.04 and 18.50 within 1 %. Run it twice; the two runs agree within 0.5 %.
-- [ ] **Step 5:** Commit `bench: count CPU cycles per frame`.
+  *Result: 10.95 (−0.8 %) and 18.23 (−1.5 %, outside the 1 %), both runs the same. The counting is right: a bench holding both
+  counters gave the same number from each for the same run. The rest is code layout ("The baseline").*
+- [x] **Step 5:** Commit `bench: count CPU cycles per frame`.
 
 ### Task 2: The NES sound is the same on the phone as on the PC
 

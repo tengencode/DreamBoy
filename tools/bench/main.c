@@ -1,7 +1,7 @@
 /*
  * Speed benchmark: plays the scenes of a scene list and times them.
- *   gbabench [--scenes <file>] [--roms <dir>] [--runs <n>] [--only <scene>] [--check]
- *            [--shot <frame>:<file.png>]... [--cpu <n>] [--profile <file>]
+ *   gbabench [--scenes <file>] [--roms <dir>] [--runs <n>] [--only <scene>[,<scene>...]] [--check]
+ *            [--shot <frame>:<file.png>]... [--cpu <n>] [--cycles] [--profile <file>]
  *            [--ra <n>]
  * Scene list: one scene per line, fields separated by '|' (blank lines and lines starting with # skipped):
  *   name | rom file | save file or - | keys | warm-up frames | timed frames | picture hash | sound hash
@@ -19,8 +19,12 @@
  * and the picture hash after the last frame + the hash of all the sound, with ok / DIFFERENT against the
  * list ("-" in the list: not checked). Every run of a scene must give the same hashes.
  * The warm-up is played once; every timed run starts from a save state of its end, in a new machine.
- * --check: exit 1 when any hash is DIFFERENT (or runs disagree). --shot (with --only): a PNG of that frame.
+ * --check: exit 1 when any hash is DIFFERENT (or runs disagree). --shot (with --only and one
+ * scene): a PNG of that frame.
  * --cpu n (Linux/Android): the warm-up on any core, the timed runs on core n only.
+ * --cycles: each result ends with the CPU cycles per timed frame, in millions, of the run with the fewest (this
+ * program's own code, not the system's). They do not depend on the clock speed. "-" where they cannot be counted
+ * (Windows; Linux/Android without a cycle counter for this program).
  * --profile <file> (Linux/Android, 64-bit Windows): samples of where the timed runs spend their time (code addresses
  * in this program's file, one per line; tools/dev.sh phone-profile looks them up; on the PC run
  * tools/bench/profile_report.py with llvm-symbolizer on a build with -g).
@@ -32,6 +36,7 @@
 #define _GNU_SOURCE /* sched_setaffinity */
 #endif
 #include <inttypes.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -51,8 +56,10 @@
 #include "ra_fake.h"
 
 #ifdef __linux__
+#include <linux/perf_event.h>
 #include <sched.h>
 #include <signal.h>
+#include <sys/syscall.h>
 #include <sys/time.h>
 #include <ucontext.h>
 #include <unistd.h>
@@ -82,6 +89,7 @@ typedef struct {
     key_script_t keys;
     long warmup, timed;
     char picture[32], sound[32];
+    bool wanted; /* named by --only */
 } scene_t;
 
 typedef struct {
@@ -171,9 +179,43 @@ static uint8_t *read_game_file(const char *roms, const char *name, size_t *size)
 }
 
 typedef struct {
-    double seconds;
+    double seconds, cycles; /* cycles: INFINITY when they were not counted */
     uint64_t picture, sound;
 } run_result_t;
+
+/* --cycles: this thread's CPU cycles, read before and after the timed part. */
+typedef struct {
+    uint64_t count, enabled, running; /* PERF_FORMAT_TOTAL_TIME_ENABLED and _RUNNING's layout */
+} cycles_t;
+#ifdef __linux__
+static int cycles_fd = -1;
+#endif
+
+static void cycles_open(void) {
+#ifdef __linux__
+    struct perf_event_attr a = {.type = PERF_TYPE_HARDWARE,
+                                .size = sizeof a,
+                                .config = PERF_COUNT_HW_CPU_CYCLES,
+                                .read_format = PERF_FORMAT_TOTAL_TIME_ENABLED | PERF_FORMAT_TOTAL_TIME_RUNNING,
+                                .exclude_kernel = 1,
+                                .exclude_hv = 1};
+    cycles_fd = (int)syscall(SYS_perf_event_open, &a, 0, -1, -1, 0);
+#endif
+}
+
+static cycles_t cycles_read(void) {
+    cycles_t c = {0, 0, 0};
+#ifdef __linux__
+    if (cycles_fd >= 0 && read(cycles_fd, &c, sizeof c) != (ssize_t)sizeof c) c = (cycles_t){0, 0, 0};
+#endif
+    return c;
+}
+
+/* The cycles from a to b, scaled up for the time the counter was lent to another program. */
+static double cycles_between(cycles_t a, cycles_t b) {
+    if (b.running <= a.running) return INFINITY;
+    return (double)(b.count - a.count) * (double)(b.enabled - a.enabled) / (double)(b.running - a.running);
+}
 
 /* --profile (Linux/Android): SIGPROF 4000 times per second of CPU time; each sample is the interrupted code's
  * address as an offset into this program's file, so it can be looked up on the PC (llvm-symbolizer). */
@@ -436,16 +478,18 @@ static const char *verdict(const char *expected, uint64_t actual, bool *bad) {
 }
 
 static int usage(void) {
-    fprintf(stderr, "usage: gbabench [--scenes <file>] [--roms <dir>] [--runs <n>] [--only <scene>] [--check]\n"
-                    "                [--shot <frame>:<file.png>]... [--cpu <n>] [--profile <file>] [--ra <n>]\n");
+    fprintf(stderr, "usage: gbabench [--scenes <file>] [--roms <dir>] [--runs <n>] [--only <scene>[,<scene>...]]\n"
+                    "                [--check] [--shot <frame>:<file.png>]... [--cpu <n>] [--cycles] [--profile <file>]\n"
+                    "                [--ra <n>]\n");
     return 3;
 }
 
 int main(int argc, char **argv) {
-    const char *scenes_path = "tests/bench/scenes.txt", *roms = ".", *only = NULL;
+    const char *scenes_path = "tests/bench/scenes.txt", *roms = ".";
+    char *only = NULL;
     int runs = 3, shot_count = 0, cpu = -1, ra_count = 0;
     const char *profile = NULL;
-    bool check = false;
+    bool check = false, cycles = false;
     shot_t shots[MAX_SHOTS];
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--scenes") && i + 1 < argc) scenes_path = argv[++i];
@@ -453,6 +497,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--runs") && i + 1 < argc) runs = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--only") && i + 1 < argc) only = argv[++i];
         else if (!strcmp(argv[i], "--check")) check = true;
+        else if (!strcmp(argv[i], "--cycles")) cycles = true;
         else if (!strcmp(argv[i], "--cpu") && i + 1 < argc) cpu = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--profile") && i + 1 < argc) profile = argv[++i];
         else if (!strcmp(argv[i], "--ra") && i + 1 < argc) ra_count = atoi(argv[++i]);
@@ -463,18 +508,28 @@ int main(int argc, char **argv) {
             shots[shot_count++] = (shot_t){frame, colon + 1};
         } else return usage();
     }
-    if (runs < 1 || (shot_count && !only)) return usage();
+    if (runs < 1 || (shot_count && (!only || strchr(only, ',')))) return usage();
     if (ra_count > 0 && !bench_ra_start(ra_count)) return 3;
 
     scene_t *scenes;
     int count = read_scenes(scenes_path, &scenes);
     if (count < 0) return 3;
+    for (char *name = only ? strtok(only, ",") : NULL; name; name = strtok(NULL, ",")) {
+        int s = 0;
+        while (s < count && strcmp(name, scenes[s].name)) s++;
+        if (s == count) {
+            fprintf(stderr, "no scene named %s\n", name);
+            return 3;
+        }
+        scenes[s].wanted = true;
+    }
+    if (cycles) cycles_open();
     bool bad = false, any = false;
     double sum_x = 0;
     int timed_scenes = 0;
     for (int s = 0; s < count; s++) {
         const scene_t *sc = &scenes[s];
-        if (only && strcmp(only, sc->name)) continue;
+        if (only && !sc->wanted) continue;
         any = true;
         size_t rom_size, save_size = 0;
         uint8_t *rom = read_game_file(roms, sc->rom, &rom_size);
@@ -505,9 +560,11 @@ int main(int argc, char **argv) {
             }
             res.sound = warm_sound;
             if (profile && !profile_start()) return 3;
+            cycles_t before = cycles_read();
             double start = now_seconds();
             play(g, sc, sc->warmup, sc->warmup + sc->timed, &res.sound, shots, r == 0 ? shot_count : 0);
             res.seconds = now_seconds() - start;
+            res.cycles = cycles_between(before, cycles_read());
             if (profile) profile_stop();
             res.picture = frame_hash(machine_framebuffer(g), (size_t)machine_width(g) * (size_t)machine_height(g));
             machine_destroy(g);
@@ -519,13 +576,17 @@ int main(int argc, char **argv) {
                     bad = true;
                 }
                 if (res.seconds < best.seconds) best.seconds = res.seconds;
+                if (res.cycles < best.cycles) best.cycles = res.cycles;
             }
         }
         free(state);
         double fps = (double)sc->timed / best.seconds;
-        printf("%-14s %7.1f fps %6.2fx   picture %016" PRIx64 "%s   sound %016" PRIx64 "%s\n", sc->name, fps,
+        printf("%-14s %7.1f fps %6.2fx   picture %016" PRIx64 "%s   sound %016" PRIx64 "%s", sc->name, fps,
                fps / real_fps, first.picture, verdict(sc->picture, first.picture, &bad), first.sound,
                verdict(sc->sound, first.sound, &bad));
+        if (cycles && isfinite(best.cycles)) printf("   %.2f Mcycles/frame", best.cycles / 1e6 / (double)sc->timed);
+        else if (cycles) printf("   - Mcycles/frame");
+        printf("\n");
         fflush(stdout);
         sum_x += fps / real_fps;
         timed_scenes++;
