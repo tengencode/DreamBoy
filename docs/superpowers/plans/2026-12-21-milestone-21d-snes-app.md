@@ -103,8 +103,8 @@ needs anything else from the internet, it stops and asks.
 - Build and test only through `bash tools/dev.sh …` (Git Bash); never two Gradle commands at once; the full
   `unit` + `test` (5–25 min) runs in the background; grep a unit log for `runtime error` (the harness does not fail on
   UBSan reports). A full `androidtest` takes 5–11 minutes and Android's Watchdog can kill the emulator's system
-  server: wait for a load below 1.5 (`adb shell uptime`) and rerun. Ask the user before restarting the phone emulator
-  or installing on a phone; drive the emulator by element text (uiautomator dump), never blind coordinates. Claude
+  server: wait for a load below 1.5 (`adb shell uptime`) and rerun. Restart the phone emulator
+  freely (user decision 2026-12-24); ask the user before installing on a phone; drive the emulator by element text (uiautomator dump), never blind coordinates. Claude
   runs every check — **no user check** in this plan.
 - After every task: tick its boxes here, update `docs/PROGRESS.md` (Completed, status row 21, Next = the next task
   and its first command, Last updated), check no document is stale (`CLAUDE.md`'s list); reply with the caveman

@@ -368,6 +368,38 @@ class TouchLayoutTest {
         }
     }
 
+    /** An upright screen narrower than 352 dp: rewind and fast-forward get narrower, so L and R stay clear of them. */
+    @Test
+    fun aNarrowScreenKeepsRewindAndFastForwardClearOfTheShoulders() {
+        for (console in listOf(Console.GBA, Console.SNES)) for (width in 320..360) {
+            val l = TouchLayout(width * 2f, 1280f, 2f, sideways = false, console = console)
+            val row = listOf(LayoutItem.L, LayoutItem.REWIND, LayoutItem.FAST, LayoutItem.R)
+            for ((left, right) in row.zipWithNext()) {
+                val gap = (l.box(right).left - l.box(left).right) / 2
+                assertTrue("$console $width dp: $gap dp between $left and $right", gap >= 8 - 0.01f)
+            }
+            for (item in listOf(LayoutItem.REWIND, LayoutItem.FAST)) {
+                val w = (l.box(item).right - l.box(item).left) / 2
+                assertTrue("$console $width dp: $item is $w dp", w >= 48 - 0.01f && (width < 352 || w == 64f))
+            }
+        }
+    }
+
+    /** Upright screens of 320 to 360 dp: no console's buttons cover each other or the D-pad (B covered its corner). */
+    @Test
+    fun nothingOverlapsOnANarrowScreen() {
+        for (console in Console.entries) for (width in 320..360) for (turbo in listOf(false, true)) {
+            val l = TouchLayout(width * 2f, 1280f, 2f, sideways = false, console = console, turbo = turbo)
+            val what = "$console $width dp turbo $turbo"
+            val boxes = (l.items - LayoutItem.PICTURE).map { it to l.box(it) }
+            for ((i, x) in boxes.withIndex()) for ((y, yb) in boxes.drop(i + 1)) {
+                assertFalse("$what: ${x.first} overlaps $y", x.second.overlaps(yb))
+            }
+            assertTrue(what, l.dpadRadius >= 60 * 2) // as big as sideways
+            if (width >= 340) assertEquals(what, 70 * 2f, l.dpadRadius)
+        }
+    }
+
     /** The editor lays an upright layout out once on the still sideways screen: it threw, the squares came out negative. */
     @Test
     fun anUprightLayoutOnAStillSidewaysScreenDoesNotCrash() {

@@ -144,8 +144,10 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
             val smallW = 80 * dp
             val smallH = 32 * dp
             val smallTop = h - m - smallH
-            // On a screen narrower than 334 dp an SNES game's D-pad gives way to its face buttons (50 dp squares at least).
-            val r = if (console.hasXY) min(70 * dp, (width - 2 * m - 12 * dp - 150 * dp) / 2) else 70 * dp
+            // On a screen narrower than 340 dp (SNES 334) the D-pad gives way to the face buttons: A and B 156 dp wide,
+            // the SNES diamond 150 (50 dp squares at least).
+            val faces = if (console.hasXY) 150 * dp else 156 * dp
+            val r = ((width - 2 * m - 12 * dp - faces) / 2).coerceIn(48 * dp, 70 * dp)
             val dx = m + r
             val dy = (m + shoulderH + smallTop) / 2
             boxes[LayoutItem.DPAD] = Box(dx - r, top + dy - r, dx + r, top + dy + r)
@@ -154,7 +156,8 @@ class TouchLayout(val width: Float, val height: Float, private val density: Floa
             val ay = dy - 28 * dp
             val bx = ax - 84 * dp
             val by = ay + 56 * dp
-            val extraW = 64 * dp
+            // Between L and R, 8 dp clear of both: narrower than 64 dp on a screen under 352 dp.
+            val extraW = if (console.hasShoulders) (width / 2 - 112 * dp).coerceIn(48 * dp, 64 * dp) else 64 * dp
             val extraTop = m + 4 * dp
             val extraBottom = m + shoulderH - 4 * dp
             boxes[LayoutItem.L] = Box(0f, top + m, 96 * dp, top + m + shoulderH)
