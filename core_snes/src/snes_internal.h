@@ -325,6 +325,8 @@ void snes_ppu_vblank(snes_t *s); /* at VBlank's start: the OAM address reload */
 
 /* ppu_draw.c */
 void snes_ppu_draw_line(snes_t *s, int line); /* a visible line into its picture row, at the line's draw point */
+/* Bit i of win[x]: layer i's window (4: the sprites', 5: the colour window) covers x. All 0 when nothing uses one. */
+void snes_window_line(const snes_ppu_t *p, uint8_t win[256]);
 
 /* One layer's line: a colour and a place in the mode's order (0: transparent) per pixel. */
 typedef struct {

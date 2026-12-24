@@ -210,6 +210,24 @@ static bool in_window(const snes_ppu_t *p, unsigned sel, unsigned logic, int x) 
     }
 }
 
+void snes_window_line(const snes_ppu_t *p, uint8_t win[256]) {
+    memset(win, 0, 256);
+    if (!((p->tmw | p->tsw) & 0x1F) && !(p->cgwsel & 0xF0)) return;
+    const unsigned sel[6] = {p->w12sel & 15u, p->w12sel >> 4, p->w34sel & 15u, p->w34sel >> 4, p->wobjsel & 15u,
+                             p->wobjsel >> 4};
+    const unsigned logic[6] = {p->wbglog, p->wbglog >> 2, p->wbglog >> 4, p->wbglog >> 6, p->wobjlog, p->wobjlog >> 2};
+    /* The answer changes only at the windows' edges: at most five runs. */
+    const int edge[4] = {p->wh[0], p->wh[1] + 1, p->wh[2], p->wh[3] + 1};
+    for (int x = 0, end; x < 256; x = end) {
+        uint8_t in = 0;
+        for (int i = 0; i < 6; i++) in |= (uint8_t)(in_window(p, sel[i], logic[i], x) << i);
+        end = 256;
+        for (int k = 0; k < 4; k++)
+            if (edge[k] > x && edge[k] < end) end = edge[k];
+        memset(win + x, in, (size_t)(end - x));
+    }
+}
+
 /* CGWSEL's regions: 0 nowhere, 1 outside the colour window, 2 inside it, 3 everywhere. */
 static inline bool region(unsigned v, bool in) {
     return v == 3 || (v == 1 && !in) || (v == 2 && in);
@@ -292,16 +310,8 @@ void snes_ppu_draw_line(snes_t *s, int line) {
     }
     main_l[SRC_OBJ] = sub_l[SRC_OBJ] = &none;
     if (on & 0x10) obj_line(s, line, oranks, &lm[SRC_OBJ], pal4), main_l[SRC_OBJ] = sub_l[SRC_OBJ] = &lm[SRC_OBJ];
-    /* Windows: bit i of win[x] set where layer i's window (5: the colour window) covers x. */
-    uint8_t win[256] = {0};
-    if (((p->tmw | p->tsw) & 0x1F) || (p->cgwsel & 0xF0)) {
-        const unsigned sel[6] = {p->w12sel & 15u, p->w12sel >> 4, p->w34sel & 15u, p->w34sel >> 4, p->wobjsel & 15u,
-                                 p->wobjsel >> 4};
-        const unsigned logic[6] = {p->wbglog, p->wbglog >> 2, p->wbglog >> 4, p->wbglog >> 6, p->wobjlog,
-                                   p->wobjlog >> 2};
-        for (int x = 0; x < 256; x++)
-            for (int i = 0; i < 6; i++) win[x] |= (uint8_t)(in_window(p, sel[i], logic[i], x) << i);
-    }
+    uint8_t win[256];
+    snes_window_line(p, win);
     uint8_t msrc[256], ssrc[256];
     screen(main_l, p->tm, p->tmw, win, msrc);
     screen(sub_l, p->ts, p->tsw, win, ssrc);

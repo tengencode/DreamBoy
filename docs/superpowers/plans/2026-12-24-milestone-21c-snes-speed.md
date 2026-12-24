@@ -4,7 +4,7 @@
 > (inline, never subagent-driven; **Tasks 2–9 in one session**, the user's decision 2026-12-24 ("All in one session")). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–2 done 2026-12-24. Next: Task 3.
+**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–3 done 2026-12-24. Next: Task 4.
 
 **Goal:** every plain and DSP-1 bench scene runs at 3× and every Super FX and SA-1 scene at 2× its console's frame rate
 on the phone's small core (floors 2× and 1.3×), with every picture, sound, test and state unchanged.
@@ -195,7 +195,7 @@ Expected: about −7.8 Mcycles in bot_manager, −7.9 in pinkwall and −8.2 in 
   are common), CGRAM, OAM and every picture register; mosaic off three times in four; `setini`'s overscan, interlace and
   field random; brightness 15 half the time, forced blank never.
 
-- [ ] **Step 1:** Write the tests:
+- [x] **Step 1:** Write the tests:
 
 ```c
 /* The new renderer against the old one: 2,000 random machines, 4 random lines each. */
@@ -211,15 +211,17 @@ TEST(snes_fast_window_edges) {
 }
 ```
 
-- [ ] **Step 2:** `bash tools/dev.sh unit snes_fast_`. Expected: does not link, `snes_window_line` is missing. Add it with
+- [x] **Step 2:** `bash tools/dev.sh unit snes_fast_`. Expected: does not link, `snes_window_line` is missing. Add it with
   today's loop moved in: both tests pass. Then break one edge (`<=` to `<`), see both fail, and put it back.
-- [ ] **Step 3:** Rewrite `snes_window_line`: from x = 0, work out the six bits once with `in_window`, find the nearest
+- [x] **Step 3:** Rewrite `snes_window_line`: from x = 0, work out the six bits once with `in_window`, find the nearest
   change after x among `wh[0]`, `wh[1] + 1`, `wh[2]`, `wh[3] + 1` (256 if none), `memset` that run, go on from there. At most
   five runs a line.
-- [ ] **Step 4:** `bash tools/dev.sh unit snes_` passes.
-- [ ] **Step 5:** Measure on the phone: `--only snes_bot_manager,snes_pinkwall,snes_240p_pal,snes_demo`. Hashes `ok`; the first
+- [x] **Step 4:** `bash tools/dev.sh unit snes_` passes.
+- [x] **Step 5:** Measure on the phone: `--only snes_bot_manager,snes_pinkwall,snes_240p_pal,snes_demo`. Hashes `ok`; the first
   three at about 9.8, 10.6 and 10.9 Mcycles, all below their floor now.
-- [ ] **Step 6:** Commit `snes: windows as spans`.
+- [x] **Step 6:** Commit `snes: windows as spans`.
+
+*Result (phone A, hashes `ok`), Mcycles before → after: snes_bot_manager 17.35 → 9.32, snes_pinkwall 18.23 → 10.83, snes_240p_pal 18.82 → 10.79, snes_demo 10.95 → 11.04 (code layout; it has no windows). All three are above their floor now. Unit `snes_`: 263 pass.*
 
 ### Task 4: Backgrounds by whole tile rows
 
