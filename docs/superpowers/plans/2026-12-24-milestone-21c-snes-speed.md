@@ -4,7 +4,7 @@
 > (inline, never subagent-driven; **Tasks 2–9 in one session**, the user's decision 2026-12-24 ("All in one session")). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–4 done 2026-12-24. Next: Task 5.
+**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–5 done 2026-12-24. Next: Task 6.
 
 **Goal:** every plain and DSP-1 bench scene runs at 3× and every Super FX and SA-1 scene at 2× its console's frame rate
 on the phone's small core (floors 2× and 1.3×), with every picture, sound, test and state unchanged.
@@ -274,7 +274,7 @@ superfx_busy. After it every plain and DSP-1 scene should meet its aim.
 - Produces: `static void screen(const layer_t *const l[5], uint8_t on, uint8_t masked, const uint8_t win[256],
   uint16_t backdrop, uint8_t src[256], uint16_t col[256])`: the front layer's number and its colour.
 
-- [ ] **Step 1:** Add the test; it passes on the old code:
+- [x] **Step 1:** Add the test; it passes on the old code:
 
 ```c
 /* 40 sprites on one line with TS = $10, TM = $00 and no colour math: the flags; then modes 5 and 6 and SETINI bit 3 with
@@ -285,19 +285,21 @@ TEST(snes_fast_sub_screen_skip) {
 }
 ```
 
-- [ ] **Step 2:** Turn `screen`'s loops round: per layer that is on, one loop over the 256 pixels that keeps the best rank, its
+- [x] **Step 2:** Turn `screen`'s loops round: per layer that is on, one loop over the 256 pixels that keeps the best rank, its
   source and its colour with selects and no branches, so that clang vectorises it.
-- [ ] **Step 3:** Skip the sub screen (its `screen` call and the `ls` background lines) unless the line needs it: hi-res or
+- [x] **Step 3:** Skip the sub screen (its `screen` call and the `ls` background lines) unless the line needs it: hi-res or
   pseudo-hi-res, or `(cgwsel & 2) && (cgadsub & 0x3F)` with the math region not "nowhere". `obj_line` always runs when the
   sprites are on either screen.
-- [ ] **Step 4:** Compose: when the line has no clipping (`cgwsel >> 6 == 0`), no math (`!(cgadsub & 0x3F)` or region 3) and no
+- [x] **Step 4:** Compose: when the line has no clipping (`cgwsel >> 6 == 0`), no math (`!(cgadsub & 0x3F)` or region 3) and no
   hi-res, copy `col`. Otherwise one loop with masks in place of branches: `colour_math` on 16-bit lanes, clip, half and
   source tests as masks.
-- [ ] **Step 5:** Check that both loops became vector code: build `core_snes/src/ppu_draw.c`'s arm64 object with
+- [x] **Step 5:** Check that both loops became vector code: build `core_snes/src/ppu_draw.c`'s arm64 object with
   `-Rpass=loop-vectorize -Rpass-missed=loop-vectorize` (its command from `ninja -t commands`). A loop that is missed gets
   rewritten until it is taken, or the reason goes into the ledger.
-- [ ] **Step 6:** `bash tools/dev.sh unit snes_` passes; measure all ten SNES scenes on the phone, hashes `ok`.
-- [ ] **Step 7:** Commit `snes: layers and colour math over whole lines`.
+- [x] **Step 6:** `bash tools/dev.sh unit snes_` passes; measure all ten SNES scenes on the phone, hashes `ok`.
+- [x] **Step 7:** Commit `snes: layers and colour math over whole lines`.
+
+*Result (phone A, hashes `ok`), Mcycles before → after: snes_demo 6.81 → 3.84, snes_dsp1 8.64 → 6.76, snes_gothicvania 6.18 → 3.97, snes_bot_manager 7.01 → 5.33, snes_pinkwall 6.80 → 5.07, snes_240p_pal 6.01 → 3.87, snes_superfx 7.76 → 5.89, snes_superfx_busy 25.76 → 23.95, snes_sa1 12.38 → 10.51, snes_sa1_busy 9.28 → 7.31. Every plain and DSP-1 scene meets its aim, also with the 12 % to spare. The first version was slower in snes_demo (7.28) and snes_gothicvania (6.83), because neither loop became vector code; `restrict` and loads that depend on no choice made both 16 pixels wide. `snes_ppu_layers_off_skipped` expected a sub screen that nothing shows to be decoded; it now expects it to be skipped, and decoded once colour math uses it.*
 
 ### Task 6: The Super FX's loop without its per-instruction checks
 

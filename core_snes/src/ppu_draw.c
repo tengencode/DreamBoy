@@ -146,7 +146,7 @@ static const uint8_t obj_size[8][2][2] = {{{8, 8}, {16, 16}},   {{8, 8}, {32, 32
                                           {{16, 16}, {32, 32}}, {{16, 16}, {64, 64}}, {{32, 32}, {64, 64}},
                                           {{16, 32}, {32, 64}}, {{16, 32}, {32, 32}}};
 
-/* The sprites of one line into o; pal4[x] is set where the sprite pixel's palette is 4-7 (only those take colour
+/* The sprites of one line into o; pal4[x] is 0xFF where the sprite pixel's palette is 4-7 (only those take colour
  * math). Sets STAT77's range-over and time-over flags. */
 static void obj_line(snes_t *s, const uint16_t pal[256], int line, const uint8_t ranks[4], layer_t *o, uint8_t pal4[256]) {
     snes_ppu_t *p = &s->ppu;
@@ -208,7 +208,7 @@ draw:
                 int X = x + c * 8 + k;
                 unsigned v = px >> (hflip ? 7 - k : k) * 8 & 255;
                 if (X < 0 || X > 255 || !v || o->rank[X]) continue;
-                o->rank[X] = rank, o->col[X] = pal[128 + group * 16 + v], pal4[X] = group >= 4;
+                o->rank[X] = rank, o->col[X] = pal[128 + group * 16 + v], pal4[X] = group >= 4 ? 0xFF : 0;
             }
         }
     }
@@ -251,32 +251,76 @@ static inline bool region(unsigned v, bool in) {
     return v == 3 || (v == 1 && !in) || (v == 2 && in);
 }
 
-static uint16_t colour_math(uint16_t a, uint16_t b, bool sub, bool half) {
-    uint16_t out = 0;
-    for (int sh = 0; sh < 15; sh += 5) {
-        int x = a >> sh & 31, y = b >> sh & 31, v = sub ? x - y : x + y;
-        if (v < 0) v = 0;
-        if (half) v >>= 1;
-        if (v > 31) v = 31;
-        out |= (uint16_t)(v << sh);
-    }
-    return out;
-}
-
 /* The floor average of two colours, a 5-bit channel at a time. */
 static inline uint16_t average(uint16_t a, uint16_t b) {
     return (uint16_t)((a & b) + (((a ^ b) & 0x7BDE) >> 1));
 }
 
-enum { SRC_OBJ = 4, SRC_BACK = 5 };
+/* a + b or a - b of the channels under `keep` (every other one: `over` is the free bit above each), halved or held at
+ * 0 and 31. half = 0xFFFF or 0. */
+static inline uint16_t add_sub(uint16_t a, uint16_t b, uint16_t keep, uint16_t over, bool sub, uint16_t half) {
+    a &= keep, b &= keep;
+    uint16_t v = sub ? (uint16_t)((a | over) - b) : (uint16_t)(a + b);
+    uint16_t bits = v & over, full = (uint16_t)(bits - (bits >> 5)); /* all ones in a channel whose free bit is set */
+    if (sub) v &= full; /* the free bit is gone: below 0 */
+    uint16_t whole = sub ? v : v | full;
+    return (uint16_t)(((v >> 1 & half) | (whole & ~half)) & keep);
+}
 
-/* One screen: the front layer of those in `on` that the window does not mask, per pixel (SRC_BACK: none). */
-static void screen(const layer_t *const l[5], uint8_t on, uint8_t masked, const uint8_t win[256], uint8_t src[256]) {
+/* Where a layer's front pixel came from: bit i for layer i as in CGADSUB, so the sprites and the backdrop too. */
+enum { SRC_OBJ = 0x10, SRC_BACK = 0x20, OBJ = 4 };
+
+/* One layer over the screen so far: a pixel goes in front when its place is higher and its window does not mask it.
+ * (restrict: without it the compiler does not turn the loop into vector code.) */
+static void layer_over(const layer_t *restrict l, uint8_t bit, uint8_t mask, const uint8_t *restrict win,
+                       uint8_t *restrict best, uint8_t *restrict src, uint16_t *restrict col) {
     for (int x = 0; x < 256; x++) {
-        int best = 0;
-        src[x] = SRC_BACK;
-        for (int i = 0; i < 5; i++)
-            if ((on & 1 << i) && l[i]->rank[x] > best && !(masked & win[x] & 1 << i)) best = l[i]->rank[x], src[x] = (uint8_t)i;
+        uint8_t r = l->rank[x], b = best[x], s = src[x]; /* every load on its own line: none depends on a choice */
+        uint16_t c = l->col[x], d = col[x];
+        r = win[x] & mask ? 0 : r;
+        bool front = r > b;
+        best[x] = front ? r : b;
+        src[x] = front ? bit : s;
+        col[x] = front ? c : d;
+    }
+}
+
+/* One screen: per pixel the colour and the source of the front layer among those in `on` that the window does not mask
+ * (NULL: the mode has no such layer), else the backdrop's. */
+static void screen(const layer_t *const l[5], uint8_t on, uint8_t masked, const uint8_t win[256], uint16_t backdrop,
+                   uint8_t src[256], uint16_t col[256]) {
+    uint8_t best[256] = {0};
+    memset(src, SRC_BACK, 256);
+    for (int x = 0; x < 256; x++) col[x] = backdrop;
+    for (int i = 0; i < 5; i++)
+        if ((on & 1 << i) && l[i]) layer_over(l[i], (uint8_t)(1 << i), masked & (uint8_t)(1 << i), win, best, src, col);
+}
+
+/* The two screens into the picture's row: clipping, colour math and the hi-res blend. scol / ssrc: the sub screen, with
+ * CGRAM 0 where it is clear. sub (CGADSUB bit 7) is a constant in each copy of the loop. */
+static inline void compose(const snes_ppu_t *p, const uint8_t *restrict win, const uint8_t *restrict pal4,
+                           const uint8_t *restrict msrc, const uint16_t *restrict mcol, const uint8_t *restrict ssrc,
+                           const uint16_t *restrict scol, bool blend, bool sub, uint16_t *restrict row) {
+    uint16_t fixed = (uint16_t)(p->coldata[0] | p->coldata[1] << 5 | p->coldata[2] << 10);
+    unsigned clip_v = p->cgwsel >> 6, stop_v = p->cgwsel >> 4 & 3;
+    uint16_t clip_in = region(clip_v, true) ? 0xFFFF : 0, clip_out = region(clip_v, false) ? 0xFFFF : 0;
+    uint16_t math_in = region(stop_v, true) ? 0 : 0xFFFF, math_out = region(stop_v, false) ? 0 : 0xFFFF;
+    uint16_t use_sub = p->cgwsel & 2 ? 0xFFFF : 0, halve = p->cgadsub & 0x40 ? 0xFFFF : 0, blended = blend ? 0xFFFF : 0;
+    uint8_t layers = p->cgadsub & 0x3F;
+    for (int x = 0; x < 256; x++) {
+        bool in = win[x] & 0x20;
+        uint8_t high = pal4[x], from = msrc[x];
+        uint16_t clip = in ? clip_in : clip_out, math = in ? math_in : math_out;
+        uint16_t clear = ssrc[x] == SRC_BACK ? 0xFFFF : 0;
+        /* The sprites of palettes 0-3 take no colour math. */
+        math &= (from & layers & (from == SRC_OBJ ? high : 0xFF)) ? 0xFFFF : 0;
+        /* Half is not applied to a pixel clipped to black, nor when the sub screen is clear (the fixed colour). */
+        uint16_t half = halve & ~clip & ~(use_sub & clear);
+        uint16_t c = mcol[x] & ~clip, other = use_sub & ~clear, b = (scol[x] & other) | (fixed & ~other);
+        uint16_t v = add_sub(c, b, 0x7C1F, 0x8020, sub, half) | add_sub(c, b, 0x03E0, 0x0400, sub, half);
+        c = (v & math) | (c & ~math);
+        /* Hi-res: the sub screen's half-pixel (its backdrop CGRAM 0, no colour math) on the left of the main one's. */
+        row[x] = (average(scol[x], c) & blended) | (c & ~blended);
     }
 }
 
@@ -310,49 +354,34 @@ void snes_ppu_draw_line(snes_t *s, int line) {
     uint8_t on = p->tm | p->ts;
     uint16_t pal[256]; /* the palette as it is on this line */
     for (unsigned i = 0; i < 256; i++) pal[i] = snes_cgram(p, i);
-    layer_t lm[5], ls[4], none;
-    const layer_t *main_l[5], *sub_l[5];
-    uint8_t pal4[256];
-    memset(none.rank, 0, sizeof none.rank);
+    /* The sub screen shows through colour math or the hi-res blend only: without them its layers cost nothing. */
+    bool math = (p->cgadsub & 0x3F) && (p->cgwsel >> 4 & 3) != 3, need_sub = pseudo || (math && (p->cgwsel & 2));
+    layer_t lm[5], ls[4];
+    const layer_t *main_l[5] = {NULL}, *sub_l[5] = {NULL};
+    uint8_t pal4[256] = {0}; /* 0xFF where a sprite's palette is 4-7 */
     for (int bg = 0; bg < 4; bg++) {
-        main_l[bg] = sub_l[bg] = &none;
-        if (!(on & 1 << bg)) continue; /* hidden layers cost nothing */
+        if (!((need_sub ? on : p->tm) & 1 << bg)) continue; /* hidden layers cost nothing */
         if (mode == 7) { /* one plane for both screens: BG1, and BG2 with EXTBG */
             if (bg == 0 || (bg == 1 && ext)) snes_mode7_line(p, bg, line, ranks[bg], &lm[bg]), main_l[bg] = sub_l[bg] = &lm[bg];
             continue;
         }
         if (!depth[mode][bg]) continue;
         if (p->tm & 1 << bg) bg_line(p, pal, bg, line, 1, field, ranks[bg], &lm[bg]), main_l[bg] = &lm[bg];
-        if (p->ts & 1 << bg) {
+        if (need_sub && (p->ts & 1 << bg)) {
             if (hires || !(p->tm & 1 << bg)) bg_line(p, pal, bg, line, 0, field, ranks[bg], &ls[bg]), sub_l[bg] = &ls[bg];
             else sub_l[bg] = &lm[bg];
         }
     }
-    main_l[SRC_OBJ] = sub_l[SRC_OBJ] = &none;
-    if (on & 0x10) obj_line(s, pal, line, oranks, &lm[SRC_OBJ], pal4), main_l[SRC_OBJ] = sub_l[SRC_OBJ] = &lm[SRC_OBJ];
-    uint8_t win[256];
+    /* On either screen the sprites are always worked out: they set the range-over and time-over flags. */
+    if (on & SRC_OBJ) obj_line(s, pal, line, oranks, &lm[OBJ], pal4), main_l[OBJ] = sub_l[OBJ] = &lm[OBJ];
+    uint8_t win[256], msrc[256], ssrc[256] = {0};
+    uint16_t mcol[256], scol[256] = {0};
     snes_window_line(p, win);
-    uint8_t msrc[256], ssrc[256];
-    screen(main_l, p->tm, p->tmw, win, msrc);
-    screen(sub_l, p->ts, p->tsw, win, ssrc);
-    uint16_t back = pal[0], fixed = (uint16_t)(p->coldata[0] | p->coldata[1] << 5 | p->coldata[2] << 10);
-    unsigned clip_v = p->cgwsel >> 6, stop_v = p->cgwsel >> 4 & 3;
-    for (int x = 0; x < 256; x++) {
-        unsigned m = msrc[x], sb = ssrc[x];
-        uint16_t c = m == SRC_BACK ? back : main_l[m]->col[x];
-        uint16_t sc = sb == SRC_BACK ? fixed : sub_l[sb]->col[x]; /* the sub screen's backdrop is the fixed colour */
-        bool cw = win[x] & 0x20, clip = region(clip_v, cw);
-        if (clip) c = 0;
-        if (!region(stop_v, cw) && (p->cgadsub >> m & 1) && (m != SRC_OBJ || pal4[x])) {
-            bool use_sub = p->cgwsel & 2;
-            /* Half is not applied to a pixel clipped to black, nor when the sub screen is clear (fixed colour). */
-            bool half = (p->cgadsub & 0x40) && !clip && !(use_sub && sb == SRC_BACK);
-            c = colour_math(c, use_sub ? sc : fixed, p->cgadsub & 0x80, half);
-        }
-        /* Hi-res: the sub screen's half-pixel (its backdrop CGRAM 0, no colour math) on the left of the main one's. */
-        if (pseudo) c = average(sb == SRC_BACK ? back : sub_l[sb]->col[x], c);
-        row[x] = c;
-    }
+    screen(main_l, p->tm, p->tmw, win, pal[0], msrc, mcol);
+    if (need_sub) screen(sub_l, p->ts, p->tsw, win, pal[0], ssrc, scol);
+    if (!math && !pseudo && !(p->cgwsel >> 6)) memcpy(row, mcol, sizeof mcol);
+    else if (p->cgadsub & 0x80) compose(p, win, pal4, msrc, mcol, ssrc, scol, pseudo, true, row);
+    else compose(p, win, pal4, msrc, mcol, ssrc, scol, pseudo, false, row);
     /* Brightness: each channel x (N + 1) / 16 (fullsnes, INIDISP; 15 leaves it as it is). */
     if (bright < 15)
         for (int x = 0; x < 256; x++) {

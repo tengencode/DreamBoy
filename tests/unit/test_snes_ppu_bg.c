@@ -308,7 +308,10 @@ TEST(snes_ppu_layers_off_skipped) {
     snes_run_frame(s);
     CHECK_EQ(s->ppu.tile_rows, n);
     for (unsigned x = 0; x < 256; x += 17) CHECK_EQ(snestu_px(s, x, 50), cg(s, 0)); /* the backdrop */
-    w(s, 0x212D, 0x01); /* on the sub screen only: decoded (Task 11 uses it) */
+    w(s, 0x212D, 0x01); /* on a sub screen nothing shows: not decoded */
+    snes_run_frame(s);
+    CHECK_EQ(s->ppu.tile_rows, n);
+    w(s, 0x2130, 0x02), w(s, 0x2131, 0x20); /* colour math adds it to the backdrop: decoded */
     snes_run_frame(s);
     CHECK(s->ppu.tile_rows > n);
     snes_destroy(s);

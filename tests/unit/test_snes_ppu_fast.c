@@ -455,3 +455,31 @@ TEST(snes_fast_line_by_line_changes) {
     }
     snes_destroy(a), snes_destroy(b);
 }
+
+/* A line whose sub screen nothing shows still sets the sprites' flags; a line without colour math still needs its sub
+ * screen where the picture blends both: modes 5 and 6, and SETINI bit 3 in any mode. */
+TEST(snes_fast_sub_screen_skip) {
+    snes_t *a = machine(), *b = machine();
+    snes_ppu_t *p = &a->ppu;
+    seed = 0x5B5C;
+    random_ppu(a);
+    p->inidisp = 15, p->mosaic = p->tmw = p->tsw = p->cgwsel = p->cgadsub = p->setini = 0, a->io.overscan = false;
+    p->obsel = 0x60, p->bgmode = 1; /* 16 x 16 small sprites */
+    memset(p->oam + 512, 0, 32);
+    for (unsigned i = 0; i < 128; i++) p->oam[i * 4] = (uint8_t)(i * 6), p->oam[i * 4 + 1] = i < 40 ? 95 : 224;
+    p->tm = 0, p->ts = 0x10;
+    p->range_over = p->time_over = false;
+    same(b, a);
+    snes_ppu_draw_line(a, 100), ref_draw_line(b, 100);
+    CHECK(a->ppu.range_over && a->ppu.time_over);
+    CHECK(!memcmp(a->fb, b->fb, sizeof a->fb));
+    static const uint8_t modes[4][2] = {{5, 0}, {6, 0}, {1, 8}, {7, 8}}; /* BGMODE, SETINI */
+    p->tm = 0x01, p->ts = 0x12;
+    for (int m = 0; m < 4; m++) {
+        p->bgmode = modes[m][0], p->setini = modes[m][1];
+        same(b, a);
+        for (int line = 90; line < 120; line++) snes_ppu_draw_line(a, line), ref_draw_line(b, line);
+        CHECK(!memcmp(a->fb, b->fb, sizeof a->fb));
+    }
+    snes_destroy(a), snes_destroy(b);
+}
