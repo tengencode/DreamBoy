@@ -9,9 +9,11 @@ import android.view.KeyEvent
  */
 class KeyBindings(private val store: IntStore) {
     /** The key for [bit] on [device] ([KEYBOARD] or [CONTROLLER]); [NONE] if it has none. A default key that the player
-     *  gave to another button stays with that one (X and Y came in 1.7.0, after such choices). */
+     *  gave to another button stays with that one; X and Y (1.7.0) came after such choices, so theirs give way to a choice in
+     *  either column ([KeyMap.bitFor] reads both). */
     fun key(bit: Int, device: Int): Int = store.get(name(bit, device)) ?: default(bit, device).let { key ->
-        if (KeyMap.bindings.any { it.bit != bit && store.get(name(it.bit, device)) == key }) NONE else key
+        val columns = if (bit == KeyMap.X || bit == KeyMap.Y) listOf(KEYBOARD, CONTROLLER) else listOf(device)
+        if (KeyMap.bindings.any { b -> b.bit != bit && columns.any { store.get(name(b.bit, it)) == key } }) NONE else key
     }
 
     /** [keyCode] now presses [bit]; if another button had it, that one is left with none. */

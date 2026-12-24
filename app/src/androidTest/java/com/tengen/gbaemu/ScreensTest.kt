@@ -173,6 +173,22 @@ class ScreensTest {
         }
     }
 
+    /** 21d: a see-through bar matches no colour of the theme, so its words fell back to black, unreadable in dark mode. */
+    @Test
+    fun theLayoutEditorsHintIsReadableInDarkMode() {
+        var words = Color.Unspecified
+        compose.setContent {
+            AppTheme(dark = true) {
+                words = MaterialTheme.colorScheme.onSurface
+                LayoutEditor(false, emptyMap(), null, Settings.LOOK_NORMAL, onSave = {}, onCancel = {}, console = Console.SNES)
+            }
+        }
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNodeWithText("Drag anything", substring = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(words, layouts.single().layoutInput.style.color)
+    }
+
     @Test
     fun thePictureSummaryNamesAFilterOnlyWhenOneIsOn() {
         val s = mutableStateOf(Settings())

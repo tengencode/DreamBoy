@@ -14,21 +14,26 @@ class SaveFilesTest {
 
     @Test
     fun onlyTheSizesASaveChipCanHave() {
-        for (n in listOf(512, 8192, 32768, 65536, 131072)) assertTrue("$n", SaveFiles.validSize(n))
-        for (n in listOf(0, 511, 1024, 32767, 131073, 262145)) assertFalse("$n", SaveFiles.validSize(n))
-        for (n in listOf(528, 32784, 131088)) assertTrue("$n: mGBA's 16-byte clock footer", SaveFiles.validSize(n))
+        for (n in listOf(512, 8192, 32768, 65536, 131072)) assertTrue("$n", SaveFiles.validSize(n, Console.GBA))
+        for (n in listOf(0, 511, 1024, 32767, 131073, 262145)) assertFalse("$n", SaveFiles.validSize(n, Console.GBA))
+        for (n in listOf(528, 32784, 131088)) assertTrue("$n: mGBA's 16-byte clock footer", SaveFiles.validSize(n, Console.GBA))
     }
 
     /** Review focus 5: a Master System save is 8, 16 or 32 KiB (its cartridge RAM as far as the game wrote it). */
     @Test
     fun segaSaveSizesAreValid() {
-        for (n in listOf(8192, 16384, 32768)) assertTrue("$n", SaveFiles.validSize(n))
+        for (n in listOf(8192, 16384, 32768)) assertTrue("$n", SaveFiles.validSize(n, Console.SMS))
     }
 
-    /** 21d: 2 KiB to 128 KiB, and 256 KiB on SA-1 boards. */
+    /** 21d: 2 KiB to 128 KiB, and 256 KiB on SA-1 boards; no other console has a save of the three new sizes. */
     @Test
-    fun snesSaveSizesAreValid() {
-        for (n in listOf(2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144)) assertTrue("$n", SaveFiles.validSize(n))
+    fun snesSaveSizesAreValidForSnesGamesOnly() {
+        for (n in listOf(2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144)) assertTrue("$n", SaveFiles.validSize(n, Console.SNES))
+        for (console in Console.entries - Console.SNES) for (n in listOf(2048, 4096, 262144)) assertFalse("$console $n", SaveFiles.validSize(n, console))
+        val dir = Files.createTempDirectory("saves").toFile()
+        assertEquals(SaveFiles.Import.WRONG_SIZE, SaveFiles.import(dir, id, ByteArray(2048), Console.GBA))
+        assertEquals(SaveFiles.Import.OK, SaveFiles.import(dir, id, ByteArray(2048), Console.SNES))
+        dir.deleteRecursively()
     }
 
     @Test
@@ -64,7 +69,7 @@ class SaveFilesTest {
         File(states, "auto.state").writeText("state")
         File(states, "auto.png").writeText("picture")
         File(states, "slot1.state").writeText("slot")
-        assertEquals(SaveFiles.Import.OK, SaveFiles.import(dir, id, new))
+        assertEquals(SaveFiles.Import.OK, SaveFiles.import(dir, id, new, Console.GBA))
         assertArrayEquals(new, File(dir, "saves/$id.sav").readBytes())
         assertArrayEquals(old, File(dir, "saves/$id.sav.bak").readBytes())
         assertFalse(File(states, "auto.state").exists())
@@ -78,7 +83,7 @@ class SaveFilesTest {
     fun aFirstImportNeedsNoBackup() {
         val dir = Files.createTempDirectory("saves").toFile()
         val new = ByteArray(512) { 9 }
-        assertEquals(SaveFiles.Import.OK, SaveFiles.import(dir, id, new))
+        assertEquals(SaveFiles.Import.OK, SaveFiles.import(dir, id, new, Console.GBA))
         assertArrayEquals(new, File(dir, "saves/$id.sav").readBytes())
         assertFalse(File(dir, "saves/$id.sav.bak").exists())
         dir.deleteRecursively()
@@ -91,7 +96,7 @@ class SaveFilesTest {
         File(dir, "saves").mkdirs()
         File(dir, "saves/$id.sav").writeBytes(old)
         val auto = File(dir, "states/$id/auto.state").apply { parentFile!!.mkdirs(); writeText("state") }
-        assertEquals(SaveFiles.Import.WRONG_SIZE, SaveFiles.import(dir, id, ByteArray(1000)))
+        assertEquals(SaveFiles.Import.WRONG_SIZE, SaveFiles.import(dir, id, ByteArray(1000), Console.GBA))
         assertArrayEquals(old, File(dir, "saves/$id.sav").readBytes())
         assertFalse(File(dir, "saves/$id.sav.bak").exists())
         assertTrue(auto.exists())

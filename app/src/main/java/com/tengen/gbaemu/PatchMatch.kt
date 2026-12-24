@@ -22,6 +22,11 @@ object PatchMatch {
         return original?.let { State.Ready(it) } ?: State.Missing
     }
 
+    /** The id the player's pick for [patch]'s original must fit: what a UPS / BPS says itself ([sourceOf]; [GameEntry.original] may
+     *  be a file with another copier header), an IPS nothing (""). */
+    fun wanted(patch: GameEntry, sourceOf: (GameEntry) -> String?): String =
+        if (patch.patch == PatchKind.IPS) "" else sourceOf(patch) ?: patch.original
+
     /** IPS: the plain games named like the patch (case ignored; a zipped game goes by the zip's name). */
     fun ipsCandidates(patch: GameEntry, games: List<GameEntry>): List<GameEntry> =
         plain(games).filter { it.name.equals(patch.name, ignoreCase = true) }

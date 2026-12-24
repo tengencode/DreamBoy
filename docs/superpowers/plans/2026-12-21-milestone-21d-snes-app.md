@@ -627,7 +627,7 @@ needs the user"; §5's post drafts and a new "Release notes and a short post for
 
 ### Task 13: Claude's check on the phone emulator, all tests, the reviews
 
-- [ ] **Step 1:** Back up the debug app's `files/` and `shared_prefs/` first and put them back after. `bash
+- [x] **Step 1:** Back up the debug app's `files/` and `shared_prefs/` first and put them back after. `bash
   tools/dev.sh install`; push the test files ("Decisions settled here") beside the other consoles' demos. By element
   text, screenshots into `.impeccable/review/21d-t13-*` — **spec §10.4's list, item by item:** an SNES game next to
   the other consoles' games in one list, opened; a save surviving closing the app (force-stop); a state saved and
@@ -645,21 +645,23 @@ needs the user"; §5's post drafts and a new "Release notes and a short post for
   and `Super HiROM.sfc`; a homebrew game played by hand for a minute with sound; a backup made, an SNES save, state,
   `snes` layout edit, TV setting, cheat and the patch's "made for" choice deleted, then restored. Fix what is found,
   test-first.
-- [ ] **Step 2:** impeccable finish review (a fresh reviewer) of the changed screens — the TV row for SNES games, the
+- [x] **Step 2:** impeccable finish review (a fresh reviewer) of the changed screens — the TV row for SNES games, the
   `snes` layout upright and sideways with turbo on, its editor, the mark, the key table, the Skin page, the "Patch
   made for" row, the first-start text, About → `ship`, or fix and repeat; `DESIGN.md` + `.impeccable/design.json`
   through the documenter (the description, the mark list, the X / Y buttons and four turbo buttons).
-- [ ] **Step 3:** `ponytail-review` of the whole branch by a fresh reviewer (`git diff main...HEAD`: 21a's and 21b's
+- [x] **Step 3:** `ponytail-review` of the whole branch by a fresh reviewer (`git diff main...HEAD`: 21a's and 21b's
   core were reviewed at their exits; this review's weight is on 21d's app and native diff, `146b0a7..HEAD`, read with
   the connected code, against this plan's Review Focus and spec §6–§8). Fix what it finds (a core fix keeps every
   fingerprint and lock unchanged).
-- [ ] **Step 4:** All tests on a calm emulator (`adb shell uptime` first): `unit`, `test` (background), `jvmtest`,
+  *(Ruling, 2026-12-23: the review ran while Task 11's tests did, over `146b0a7..22fc87a`; Task 12's words, the
+  fixes and the dark-mode fix from Step 1 were not read by a second reviewer, their tests hold them.)*
+- [x] **Step 4:** All tests on a calm emulator (`adb shell uptime` first): `unit`, `test` (background), `jvmtest`,
   `androidtest`, `games --check`, and — **on mains power on a quiet machine** (21b Task 13's open point; check the
   power status first and, on battery, ask the user to plug in or record it as still open for Task 14) —
   `bash tools/dev.sh bench --runs 3 --check`: every hash ok, the GBA scenes above their 97 % floors, the other cores
   within 97 % of the 21b baseline, `snes_dsp1` at 97 % or above, clean numbers for the four chip scenes. Record the
   counts and numbers in `docs/PROGRESS.md`.
-- [ ] **Step 5:** Commit `milestone 21d: Claude's check on the emulator, the reviews`.
+- [x] **Step 5:** Commit `milestone 21d: Claude's check on the emulator, the reviews`.
 
 ### Task 14: Phone B — the speed gate and the real-phone check
 

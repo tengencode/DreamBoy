@@ -25,7 +25,7 @@ object Patch {
     const val MADE_HEADERED = 2
 
     private const val COPIER = 512 // the bytes of an SNES copier header
-    private val CHECKSUMS = listOf(0x7FDC, 0xFFDC, 0x40FFDC) // where an SNES ROM keeps its checksum's complement and checksum
+    private val CHECKSUMS = listOf(0x7FDC, 0xFFDC, 0x40FFDC, 0x407FDC) // where an SNES ROM keeps its checksum's complement and checksum
 
     class Refused(val reason: Reason) : Exception(reason.name)
 

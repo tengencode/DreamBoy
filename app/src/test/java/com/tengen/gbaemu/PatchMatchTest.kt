@@ -207,4 +207,14 @@ class PatchMatchTest {
         assertEquals("33333333", PatchMatch.keep(game, game, game.copy(id = "33333333")).id)
         assertEquals("55555555", PatchMatch.keep(game.copy(id = "55555555"), game, game.copy(id = "33333333")).id)
     }
+
+    /** 21d: the player picks the original: a UPS / BPS patch's own word counts, not the id of the file it was once matched with
+     *  (that one had another copier header and is gone). */
+    @Test
+    fun aPickedOriginalIsCheckedAgainstThePatchItself() {
+        val matched = patch("hack", PatchKind.UPS, "33333333")
+        assertEquals("cccccccc", PatchMatch.wanted(matched) { "cccccccc" })
+        assertEquals("33333333", PatchMatch.wanted(matched) { null }) // the patch can't be read just now
+        assertEquals("", PatchMatch.wanted(patch("hack", PatchKind.IPS, "33333333")) { error("an IPS patch names no game") })
+    }
 }

@@ -74,6 +74,24 @@ class KeyBindingsTest {
         assertEquals(KeyEvent.KEYCODE_D, k.key(KeyMap.X, KeyBindings.KEYBOARD))
     }
 
+    /** The two columns are read as one ([KeyMap.bitFor]): a gamepad that sends letters, set up in the Controller column. */
+    @Test
+    fun aKeyGivenAwayInTheOtherColumnStaysWhereItIsToo() {
+        val store = MemoryStore()
+        store.put("pad.${KeyMap.UP}", KeyEvent.KEYCODE_C)
+        store.put("pad.${KeyMap.DOWN}", KeyEvent.KEYCODE_D)
+        store.put("kbd.${KeyMap.FAST}", KeyEvent.KEYCODE_BUTTON_X)
+        val k = KeyBindings(store)
+        k.use()
+        assertEquals(KeyMap.UP, KeyMap.bitFor(KeyEvent.KEYCODE_C))
+        assertEquals(KeyMap.DOWN, KeyMap.bitFor(KeyEvent.KEYCODE_D))
+        assertEquals(KeyMap.FAST, KeyMap.bitFor(KeyEvent.KEYCODE_BUTTON_X))
+        assertEquals(KeyBindings.NONE, k.key(KeyMap.Y, KeyBindings.KEYBOARD))
+        assertEquals(KeyMap.Y, KeyMap.bitFor(KeyEvent.KEYCODE_BUTTON_Y)) // free
+        store.put("pad.${KeyMap.UP}", KeyEvent.KEYCODE_X) // the older buttons keep to their own column, as in 1.6
+        assertEquals(KeyEvent.KEYCODE_X, k.key(KeyMap.A, KeyBindings.KEYBOARD))
+    }
+
     @Test
     fun assigningXMovesTheKeyAsForAnyButton() {
         val k = KeyBindings(MemoryStore())

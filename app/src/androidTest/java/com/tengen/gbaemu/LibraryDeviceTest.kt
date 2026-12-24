@@ -127,7 +127,7 @@ class LibraryDeviceTest {
         val exported = SaveFiles.export(dir, id)
         assertNotNull("the game wrote no save", exported)
         val other = File(dir, "other")
-        assertEquals(SaveFiles.Import.OK, SaveFiles.import(other, id, exported!!))
+        assertEquals(SaveFiles.Import.OK, SaveFiles.import(other, id, exported!!, Console.GBA))
         assertArrayEquals(exported, SaveFiles.file(other, id).readBytes())
         // and the game takes it: loaded again with the imported file, its save RAM is those bytes
         assertEquals(0, NativeBridge.loadRom(direct(game), SaveFiles.file(other, id).path))

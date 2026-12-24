@@ -383,7 +383,7 @@ class PatchTest {
         byteArrayOf(not.toByte(), (not shr 8).toByte(), sum.toByte(), (sum shr 8).toByte()).copyInto(image, at)
         return image
     }
-    private fun game(at: Int) = signed(ByteArray(0x10000) { (it * 11 + (it shr 8) * 7).toByte() }, at)
+    private fun game(at: Int, size: Int = 0x10000) = signed(ByteArray(size) { (it * 11 + (it shr 8) * 7).toByte() }, at)
     private fun changed(rom: ByteArray, vararg bytes: Pair<Int, Int>) = rom.copyOf().also { for ((at, by) in bytes) it[at] = (it[at] + by).toByte() }
 
     /** An IPS writing [target]'s bytes at [places] (each a first byte and a length); [shift] 512: made for the file with a header. */
@@ -396,8 +396,8 @@ class PatchTest {
 
     @Test
     fun autoReadsTheChecksumRecord() {
-        for (at in listOf(0x7FDC, 0xFFDC)) {
-            val rom = game(at)
+        for (at in listOf(0x7FDC, 0xFFDC, 0x40FFDC, 0x407FDC)) { // the four places core_snes' cart.c knows
+            val rom = game(at, if (at > 0x400000) 0x500000 else 0x10000)
             val hacked = signed(changed(rom, 0x4321 to 1), at)
             for (file in listOf(rom, bytes(copier, rom))) {
                 assertEquals(Patch.MADE_BARE, Patch.ipsMadeFor(file, ipsOf(hacked, 0, 0x4321 to 1, at to 4)))

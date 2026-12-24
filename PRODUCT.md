@@ -15,7 +15,7 @@ A Game Boy Advance, Game Boy, Game Boy Color, NES, SNES, Master System, Game Gea
 ## Positioning
 - The core is written in C with hand-written ARM64 assembly and NEON; it runs games at 3.4–6.4× real speed on a 2018 phone's small core (phone B, measured in milestone 7b), so it suits cheap and old phones.
 - Nothing leaves the phone except box-art downloads and, for players who sign in, RetroAchievements: no cloud, no app keys (user decision 2026-10-04). The one sign-in is the player's own retroachievements.org account (user decision 2026-10-05, milestone 14): the login token is kept, never the password. Users keep their saves with the built-in backup `.zip`.
-- Imports Delta emulator skins (`.deltaskin`, for GBA, Game Boy, Game Boy Color and NES games; Delta has no skin type for the Sega consoles) and libretro `.cht` cheat files; 13 built-in console skins in the colours of special-edition handhelds.
+- Imports Delta emulator skins (`.deltaskin`, for GBA, Game Boy, Game Boy Color, NES and SNES games; Delta has no skin type for the Sega consoles) and libretro `.cht` cheat files; 13 built-in console skins in the colours of special-edition handhelds.
 - Plays ROM patches (`.ips` / `.ups` / `.bps`) as games of their own, applied in memory: the original file is never changed (milestone 18); NES UPS / BPS patches made for headerless ROMs fit the headered file too (1.5.0).
 
 ## Operating Context

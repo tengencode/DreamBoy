@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
     private var orientationBeforeEditor = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     private var editGame by mutableStateOf<Triple<String, String, GameSettings.Game>?>(null) // name, id, its settings
     private var editEntry by mutableStateOf<GameEntry?>(null) // … its entry, the console filled in (it says which settings there are)
+    private var editReading = false // … its files are being read
     private var editMadeAuto: Int? = null // … an SNES game's IPS patch: what Auto takes it to be made for
     /** Each look's four background colours, in [Looks.CHOICES]' order (none for Automatic), for the lists. */
     private val lookStrips by lazy {
@@ -527,7 +528,7 @@ class MainActivity : ComponentActivity() {
             val id = game.id.ifEmpty { bytes?.let(GameId::of) }
             // what a UPS / BPS patch says its original is (an IPS patch says nothing); an NES or SNES game also
             // fits by its bytes without the header, or with one (19b, 21d)
-            val wanted = if (patch.patch == PatchKind.IPS) "" else patch.original.ifEmpty { sourceIdOf(patch) ?: "" }
+            val wanted = PatchMatch.wanted(patch, ::sourceIdOf)
             val fits = wanted.isEmpty() || id == wanted || bytes?.let { Patch.fits(it, wanted, game.console ?: Console.of(it, null)) } == true
             runOnUiThread {
                 when {
@@ -802,18 +803,39 @@ class MainActivity : ComponentActivity() {
         return id
     }
 
-    /** Opens [g]'s Game settings. A patch cartridge not opened yet has its original's console. */
+    /** [g]'s console; a patch cartridge not opened yet has its original's. */
+    private fun consoleOf(g: GameEntry): Console =
+        g.console ?: (PatchMatch.state(g, library.games) as? PatchMatch.State.Ready)?.original?.console ?: Console.GBA
+
+    /** Opens [g]'s Game settings, its files read off the UI thread (as in [open]); taps while they are read are ignored. */
     private fun editSettings(g: GameEntry) {
-        val id = idOf(g) ?: return
+        if (editReading) return
+        editReading = true
         val games = library.games
-        val console = g.console ?: (PatchMatch.state(g, games) as? PatchMatch.State.Ready)?.original?.console ?: Console.GBA
-        editMadeAuto = if (console != Console.SNES || g.patch != PatchKind.IPS) null else try {
-            GameBytes.autoMade(g, games, ::openUri)
-        } catch (e: Exception) {
-            null // its file went away just now
+        val console = consoleOf(g)
+        thread(name = "game-settings") {
+            val id = g.id.ifEmpty { readEntry(g, games)?.let(GameId::of) }
+            val auto = if (console != Console.SNES || g.patch != PatchKind.IPS) null else try {
+                GameBytes.autoMade(g, games, ::openUri)
+            } catch (e: Exception) {
+                null // its file went away just now
+            }
+            runOnUiThread {
+                editReading = false
+                if (id == null) {
+                    toast("Can't open ${g.name}.")
+                    return@runOnUiThread
+                }
+                if (g.id.isEmpty()) {
+                    library.played((library.games.find { it.key == g.key } ?: g).copy(id = id, made = g.made))
+                    library.save()
+                    rows = library.rows()
+                }
+                editMadeAuto = auto
+                editEntry = g.copy(console = console)
+                editGame = Triple(g.name, id, gameSettings.of(id))
+            }
         }
-        editEntry = g.copy(console = console)
-        editGame = Triple(g.name, id, gameSettings.of(id))
     }
 
     private fun removeGame(g: GameEntry) {
@@ -855,7 +877,7 @@ class MainActivity : ComponentActivity() {
         val g = saveGame ?: return
         saveGame = null
         val bytes = readPicked(uri, SaveFiles::read) ?: run { toast("Could not read that file."); return }
-        if (!SaveFiles.validSize(bytes.size)) {
+        if (!SaveFiles.validSize(bytes.size, consoleOf(g))) {
             toast("That file isn't a save for this game.")
             return
         }
@@ -865,7 +887,7 @@ class MainActivity : ComponentActivity() {
 
     private fun importSave(g: GameEntry, bytes: ByteArray) {
         val id = idOf(g) ?: return
-        when (SaveFiles.import(filesDir, id, bytes)) {
+        when (SaveFiles.import(filesDir, id, bytes, consoleOf(g))) {
             SaveFiles.Import.OK -> toast("Save imported. ${g.name} will start from the title screen.")
             SaveFiles.Import.WRONG_SIZE -> toast("That file isn't a save for this game.")
             SaveFiles.Import.FAILED -> toast("Couldn't write the save.")
