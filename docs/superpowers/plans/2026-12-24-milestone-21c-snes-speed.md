@@ -4,7 +4,7 @@
 > (inline, never subagent-driven; **Tasks 2–9 in one session**, the user's decision 2026-12-24 ("All in one session")). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–7 done 2026-12-24. Next: Task 8.
+**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–8 done 2026-12-24. Next: Task 9.
 
 **Goal:** every plain and DSP-1 bench scene runs at 3× and every Super FX and SA-1 scene at 2× its console's frame rate
 on the phone's small core (floors 2× and 1.3×), with every picture, sound, test and state unchanged.
@@ -378,13 +378,15 @@ aim less the 12 % that phone B may differ. Otherwise tick it as "not needed", wi
 **Files:** Create `core_snes/arch/arm64/ppu_neon.c` and `ppu_neon.h`; modify `core_snes/CMakeLists.txt` (the switch as in
 `core/CMakeLists.txt:15-19`: on for arm64, off with `GBA_FORCE_GENERIC`), `core_snes/src/ppu_draw.c`.
 
-- [ ] **Step 1:** Profile the scene over its line with `bash tools/dev.sh phone-profile <scene>`. The candidate is the picture
+- [x] **Step 1:** Profile the scene over its line with `bash tools/dev.sh phone-profile <scene>`. The candidate is the picture
   function with the largest share among `tile_row`, `screen`, the compose loop and `snes_mode7_line`. If the largest is under
   10 % of the scene, stop: no further step is worth its work (§10.3); write that down.
-- [ ] **Step 2:** Write that one function with intrinsics; the C version stays as its twin. `snes_fast_matches_reference` must pass
+- [x] **Step 2:** Write that one function with intrinsics; the C version stays as its twin. `snes_fast_matches_reference` must pass
   on the phone with it on and off: `bash tools/dev.sh phone-unit snes_`, then `GENERIC=1 bash tools/dev.sh phone-unit snes_`.
-- [ ] **Step 3:** Measure, keep or revert; repeat from Step 1 until no scene is over its line or Step 1 stops.
-- [ ] **Step 4:** Commit `snes: NEON for the picture`.
+- [x] **Step 3:** Measure, keep or revert; repeat from Step 1 until no scene is over its line or Step 1 stops.
+- [x] **Step 4:** Commit `snes: NEON for the picture`.
+
+*Not needed (2026-12-24). Mcycles on phone A: snes_demo 3.75, snes_dsp1 6.82, snes_gothicvania 3.99, snes_bot_manager 5.13, snes_pinkwall 4.92, snes_240p_pal 3.86, snes_superfx 5.60, snes_superfx_busy 14.71, snes_sa1 10.40, snes_sa1_busy 7.23. The slowest plain or DSP-1 scene is at 6.82 (line 7.2), snes_240p_pal at 3.86 (line 8.7), the slowest SA-1 scene at 10.40 (line 10.8). Its steps are ticked as decided, not as done: no NEON file was written.*
 
 ### Task 9: 21c's exit
 
