@@ -1,10 +1,10 @@
 # Milestone 21c — SNES Speed on a Real Phone — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task
-> (inline, each task in its own new session as `CLAUDE.md` says; never subagent-driven). Steps use checkbox
+> (inline, never subagent-driven; **Tasks 2–9 in one session**, the user's decision 2026-12-24 ("All in one session")). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Task 1 done 2026-12-24. Next: Task 2.
+**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–2 done 2026-12-24. Next: Task 3.
 
 **Goal:** every plain and DSP-1 bench scene runs at 3× and every Super FX and SA-1 scene at 2× its console's frame rate
 on the phone's small core (floors 2× and 1.3×), with every picture, sound, test and state unchanged.
@@ -165,16 +165,18 @@ with `-ffp-contract=off` gave the right hash in all five NES scenes on the phone
 
 **Files:** Modify `core_nes/CMakeLists.txt`.
 
-- [ ] **Step 1 (the failing check):** `bash tools/dev.sh phone-bench --runs 1 --cycles --only
+- [x] **Step 1 (the failing check):** `bash tools/dev.sh phone-bench --runs 1 --cycles --only
   nes_demo,nes_twin_dragons,game_e,game_f,game_g`. Expected: `sound … DIFFERENT` four times (all but nes_demo). Note the
   cycles.
-- [ ] **Step 2:** Add `target_compile_options(nescore PRIVATE -ffp-contract=off)` with a one-line comment saying why.
-- [ ] **Step 3:** The same command: ten times `ok`. Cycles may not rise by more than 3 %.
-- [ ] **Step 4:** `bash tools/dev.sh unit nes_` passes; `bash tools/dev.sh bench --runs 3 --check --only
+- [x] **Step 2:** Add `target_compile_options(nescore PRIVATE -ffp-contract=off)` with a one-line comment saying why.
+- [x] **Step 3:** The same command: ten times `ok`. Cycles may not rise by more than 3 %.
+- [x] **Step 4:** `bash tools/dev.sh unit nes_` passes; `bash tools/dev.sh bench --runs 3 --check --only
   nes_demo,nes_twin_dragons` on the PC: `ok`, within 3 % of 2,145 and 2,161 fps.
-- [ ] **Step 5:** Write game F's new speed (1,459 / Mcycles / 60.0988) against milestone 19's 4× into PROGRESS.md's "Phone
+- [x] **Step 5:** Write game F's new speed (1,459 / Mcycles / 60.0988) against milestone 19's 4× into PROGRESS.md's "Phone
   checks still open". Still under 4×: tell the user in the task's report and ask whether they want NES work after 21c.
-- [ ] **Step 6:** Commit `nes: the sound is the same on arm64 as on the PC`.
+- [x] **Step 6:** Commit `nes: the sound is the same on arm64 as on the PC`.
+
+*Result: ten hashes `ok` on the phone. Mcycles before → after: nes_demo 5.14 → 5.17, Twin Dragons 5.45 → 5.52, game E 6.00 → 6.07, game F 6.97 → 6.97, game G 5.92 → 5.95. Game F runs at 3.48×, under the 4×. The PC bench read about 7 % under the 2,145 / 2,161 fps, on battery; a build without the new option read the same in turns with it, so the option costs nothing there.*
 
 ### Task 3: Windows as spans
 
