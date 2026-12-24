@@ -4,7 +4,7 @@
 > (inline, never subagent-driven; **Tasks 2–9 in one session**, the user's decision 2026-12-24 ("All in one session")). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–6 done 2026-12-24. Next: Task 7.
+**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–7 done 2026-12-24. Next: Task 8.
 
 **Goal:** every plain and DSP-1 bench scene runs at 3× and every Super FX and SA-1 scene at 2× its console's frame rate
 on the phone's small core (floors 2× and 1.3×), with every picture, sound, test and state unchanged.
@@ -352,7 +352,7 @@ sa1 from the chip's own bus.
   speeds and still ask `speed()`. It depends on nothing else, so it can never be stale. `sa1_cost` becomes
   `const uint8_t *sa1_cost`, a pointer to one of the constant rows below.
 
-- [ ] **Step 1:** Write the test; it fails to compile until `cost` exists:
+- [x] **Step 1:** Write the test; it fails to compile until `cost` exists:
 
 ```c
 /* Both MEMSEL values, every page, offsets 0, 1, 0x1FF, 0x200 and 0x1FFF in it: the clocks one read takes against the
@@ -360,13 +360,15 @@ sa1 from the chip's own bus.
 TEST(snes_bus_cost_table) { CHECK_EQ(s->clock - before, expected_speed(bank, off, memsel)); }
 ```
 
-- [ ] **Step 2:** Fill the table and use it in `snes_bus_read` and `snes_bus_write`. Test, measure
+- [x] **Step 2:** Fill the table and use it in `snes_bus_read` and `snes_bus_write`. Test, measure
   (`--only snes_dsp1,snes_superfx,snes_superfx_busy,snes_sa1,snes_sa1_busy`), keep or revert.
-- [ ] **Step 3:** SA-1: `look()` picks one of five constant rows (nothing, ROM, BW-RAM, I-RAM, and the CPU stopped, which equals
+- [x] **Step 3:** SA-1: `look()` picks one of five constant rows (nothing, ROM, BW-RAM, I-RAM, and the CPU stopped, which equals
   "nothing") in place of a `memset` and writes at every catch-up. Test, measure, keep or revert.
-- [ ] **Step 4:** SA-1: `cpu_rd` and `cpu_wr` find the page once for both the time and the data. Test, measure, keep or revert.
-- [ ] **Step 5:** `bash tools/dev.sh unit snes_` passes, `snes_sa1_timing` and the state tests among them.
-- [ ] **Step 6:** Commit `snes: the 65816 buses look their access times up`.
+- [x] **Step 4:** SA-1: `cpu_rd` and `cpu_wr` find the page once for both the time and the data. Test, measure, keep or revert.
+- [x] **Step 5:** `bash tools/dev.sh unit snes_` passes, `snes_sa1_timing` and the state tests among them.
+- [x] **Step 6:** Commit `snes: the 65816 buses look their access times up`.
+
+*Result: nothing kept, by the 2 % rule. Mcycles on phone A (hashes `ok`) before / Step 2 as written / Step 2 with the two times inside `snes_page_t` / Step 3 / Steps 3 and 4: snes_dsp1 6.68 / 6.85 / 6.71 / 6.66 / 6.80, snes_superfx 5.62 / 5.80 / 5.69 / – / –, snes_superfx_busy 14.60 / 15.03 / 14.96 / – / –, snes_sa1 10.35 / 10.53 / 10.38 / 10.30 / 10.23, snes_sa1_busy 7.22 / 7.48 / 7.25 / 7.23 / 7.26. The table costs one or two more loads that wait for each other at every access, where `speed()` is a few compares the processor guesses right. Steps 3 and 4 together gave snes_sa1 −1.2 %, under the 2 % a step has to bring. What stays is the timing part of Step 1's test, as `snes_bus_time_of_every_page` (it does not need the table; seen to fail with a wrong speed in `speed()`).*
 
 ### Task 8: Only if the numbers ask for it — hand-written NEON for the picture
 

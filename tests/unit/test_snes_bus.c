@@ -192,3 +192,43 @@ TEST(snes_reset_state) {
     CHECK_EQ(snes_debug_cpu(s)->pc, 0x8010);
     snes_destroy(s);
 }
+
+/* SNESdev wiki, "Timing": banks $00-$3F and $80-$BF by offset, their upper halves and the banks above as memory; with
+ * MEMSEL the banks from $80 on are fast there. */
+static unsigned expected_speed(unsigned bank, unsigned off, bool memsel) {
+    unsigned rom = bank >= 0x80 && memsel ? 6 : 8;
+    if (bank % 0x80 >= 0x40 || off >= 0x8000) return rom;
+    if (off < 0x2000 || off >= 0x6000) return 8;
+    return off >= 0x4000 && off <= 0x41FF ? 12 : 6;
+}
+
+/* The clocks a read takes on every page, with both MEMSEL values, and after a state load that changes MEMSEL. */
+TEST(snes_bus_time_of_every_page) {
+    static const unsigned offs[] = {0x0000, 0x0001, 0x01FF, 0x0200, 0x1FFF};
+    snes_t *s = snestu_machine(SNES_MAP_LOROM, 256, 0, 0);
+    int bad = 0;
+    for (int memsel = 0; memsel < 2; memsel++)
+        for (unsigned page = 0; page < 2048; page++)
+            for (int i = 0; i < 5; i++) {
+                uint32_t a = page << 13 | offs[i];
+                unsigned want = expected_speed(a >> 16, a & 0xFFFF, memsel);
+                s->memsel = memsel, s->io.next_event = UINT64_MAX; /* no line event takes clocks of its own */
+                uint64_t before = s->clock;
+                snes_bus_read(s, a);
+                bad += s->clock - before != want;
+            }
+    CHECK_EQ(bad, 0);
+    snes_reset(s);
+    size_t n = snes_state_size(s);
+    uint8_t *state = malloc(n);
+    s->memsel = true;
+    CHECK_EQ(snes_state_save(s, state, n), n);
+    s->memsel = false;
+    CHECK_EQ(snes_state_load(s, state, n), SNES_OK);
+    s->io.next_event = UINT64_MAX;
+    uint64_t before = s->clock;
+    snes_bus_read(s, 0x808000);
+    CHECK_EQ(s->clock - before, 6);
+    free(state);
+    snes_destroy(s);
+}
