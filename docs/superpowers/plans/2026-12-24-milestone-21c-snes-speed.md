@@ -4,7 +4,7 @@
 > (inline, never subagent-driven; **Tasks 2–9 in one session**, the user's decision 2026-12-24 ("All in one session")). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–5 done 2026-12-24. Next: Task 6.
+**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–6 done 2026-12-24. Next: Task 7.
 
 **Goal:** every plain and DSP-1 bench scene runs at 3× and every Super FX and SA-1 scene at 2× its console's frame rate
 on the phone's small core (floors 2× and 1.3×), with every picture, sound, test and state unchanged.
@@ -309,7 +309,7 @@ TEST(snes_fast_sub_screen_skip) {
 **Files:** Modify `core_snes/src/gsu.c` (`fetch`, `code_bus`, `data_bus`, `step`, `snes_gsu_run`),
 `core_snes/src/gsu_plot.c` (`snes_gsu_pixel_flush`), `tests/unit/test_snes_gsu_bus.c`, `tests/unit/test_snes_gsu_plot.c`.
 
-- [ ] **Step 1:** Add the tests; they pass on the old code. Take the pinned numbers from the old code before any change:
+- [x] **Step 1:** Add the tests; they pass on the old code. Take the pinned numbers from the old code before any change:
 
 ```c
 /* A cached loop that loads and stores RAM; after each of 64 different run lengths the CPU clears SCMR's RAN, then RON,
@@ -321,19 +321,21 @@ TEST(snes_gsu_bus_taken_midway) {
 TEST(snes_gsu_flush_matches_bitwise) { CHECK(!memcmp(ram_new, ram_ref, size)); } /* ref_: today's loop, copied */
 ```
 
-- [ ] **Step 2:** In `snes_gsu_run`, test the buses only when SCMR lacks RON or RAN. Only the CPU writes SCMR, and the run ends
+- [x] **Step 2:** In `snes_gsu_run`, test the buses only when SCMR lacks RON or RAN. Only the CPU writes SCMR, and the run ends
   before it can. With both granted `code_bus` and `data_bus` are not called at all. Test, measure
   (`--only snes_superfx,snes_superfx_busy`), keep or revert.
-- [ ] **Step 3:** `step` takes `mem`, `mc` and `fast` as parameters and is inlined twice, for CLSR 0 and 1, so that they are
+- [x] **Step 3:** `step` takes `mem`, `mc` and `fast` as parameters and is inlined twice, for CLSR 0 and 1, so that they are
   constants in the loop (only the CPU writes CLSR and CFGR). Test, measure, keep or revert.
-- [ ] **Step 4:** One `switch (op)` over the 256 opcodes in place of `switch (op >> 4)` with tests inside, and the prefix state
+- [x] **Step 4:** One `switch (op)` over the 256 opcodes in place of `switch (op >> 4)` with tests inside, and the prefix state
   (`F_PREFIX`, `sreg`, `dreg`) reset only when one of them is set. Test, measure, keep or revert.
-- [ ] **Step 5:** `snes_gsu_pixel_flush`: gather each plane's byte from the eight pixels with a 64-bit multiply in place of the
+- [x] **Step 5:** `snes_gsu_pixel_flush`: gather each plane's byte from the eight pixels with a 64-bit multiply in place of the
   bit loop. Test, measure, keep or revert.
-- [ ] **Step 6:** `bash tools/dev.sh unit snes_gsu_` and `unit snes_fx_` pass; the CTest Super FX programs pass
+- [x] **Step 6:** `bash tools/dev.sh unit snes_gsu_` and `unit snes_fx_` pass; the CTest Super FX programs pass
   (`ctest --test-dir build/host -R "gsu|superfx|GSU"` lists 62 tests).
-- [ ] **Step 7:** `bash tools/dev.sh phone-profile snes_superfx_busy`: write the new profile down.
-- [ ] **Step 8:** Commit `snes: the Super FX's loop without per-instruction checks`.
+- [x] **Step 7:** `bash tools/dev.sh phone-profile snes_superfx_busy`: write the new profile down.
+- [x] **Step 8:** Commit `snes: the Super FX's loop without per-instruction checks`.
+
+*Result (phone A, hashes `ok`), snes_superfx_busy Mcycles after each step: 23.95 before; Step 2 19.90; Step 3 18.40; Step 4 15.45 (one switch over the opcode byte, and the prefixes, flags, pipeline, R15 and clock in local variables); Step 5 14.60 (the planes by the bit-matrix turn `tile_row` uses, `snes_turn_bits`, in place of a multiply). snes_superfx: 5.89 → 5.62. All steps kept; over the floor (18.67), short of the aim (12.14). A sixth try, telling the compiler that the switch covers every byte, gave −0.7 % and was taken out again. A third test, `snes_gsu_random_programs`, runs random bytes as programs against a digest pinned on the old code. New profile of snes_superfx_busy: run loop 49 %, `PLOT` 9 %, the CPU's bus reads 7 %, the 65816 5 %, the pixel cache to the RAM 4 %, backgrounds 4 %, S-DSP 4 %, code bytes from ROM 3 %.*
 
 ### Task 7: The 65816 buses look their access times up
 

@@ -328,3 +328,35 @@ TEST(snes_gsu_plot_cycles) {
     CHECK_EQ(snes_debug_gsu_cycles(s) - c0, 15 * 3 + 4 * 3 + 2 * 3);
     snes_destroy(s);
 }
+
+/* Milestone 21c: every depth and all 256 combinations of plotted pixels, random pixels over random RAM, against the
+ * bit-by-bit loop the flush had before. */
+TEST(snes_gsu_flush_matches_bitwise) {
+    static const uint8_t depth[4] = {2, 4, 4, 8};
+    snes_t *s = snestu_fx_machine(32, 0x15, 5);
+    size_t size = s->sram_mask + 1;
+    uint8_t *ref = malloc(size);
+    uint32_t x = 0xF1;
+    int bad = 0;
+#define RND (x ^= x << 13, x ^= x >> 17, x ^= x << 5, (uint8_t)(x >> 7))
+    for (size_t i = 0; i < size; i++) s->sram[i] = RND;
+    memcpy(ref, s->sram, size);
+    for (unsigned md = 0; md < 4; md++)
+        for (unsigned flags = 0; flags < 256; flags++) {
+            snes_gsu_t *g = &s->gsu;
+            g->r.scmr = (uint8_t)md, g->px_flags = (uint8_t)flags, g->px_x = RND & 0xF8, g->px_y = RND & 0x7F;
+            for (int i = 0; i < 8; i++) g->px[i] = RND;
+            uint32_t a = ((g->px_x >> 3) * 16u + (g->px_y >> 3)) * depth[md] * 8u + (g->px_y & 7) * 2u; /* height 128 */
+            for (unsigned p = 0; flags && p < depth[md]; p++) {
+                uint8_t v = 0, *m = &ref[(a + (p >> 1) * 16 + (p & 1)) & (size - 1)];
+                for (unsigned i = 0; i < 8; i++) v |= (uint8_t)((g->px[i] >> p & 1) << (7 - i));
+                *m = (uint8_t)((*m & ~flags) | (v & flags));
+            }
+            bad += snes_gsu_pixel_flush(s) != (flags == 0 ? 0u : flags == 0xFF ? depth[md] : depth[md] * 2u) || g->px_flags;
+        }
+#undef RND
+    CHECK_EQ(bad, 0);
+    CHECK(!memcmp(s->sram, ref, size));
+    free(ref);
+    snes_destroy(s);
+}

@@ -59,30 +59,27 @@ static inline void cache_flush(snes_gsu_t *g) {
     memset(g->cache_valid, 0, sizeof g->cache_valid);
 }
 
-/* One code byte into the pipeline, and its cycles: 1 from the cache, `mem` from the bank (the byte then stays in the
- * cache when it is one of its 512). */
-static inline uint8_t fetch(snes_t *s, uint8_t pbr, uint16_t a, unsigned mem, unsigned *cycles) {
+/* A code byte of the running program: the byte, its cycles x 256 (1 from the cache, `mem` from the bank: the byte then
+ * stays in the cache when it is one of its 512), and + 65,536 when the whole cache line it is in is loaded. The run loop
+ * takes the rest of such a line from the cache without asking again. */
+enum { NO_LINE = 0x10000 };
+static unsigned fetch(snes_t *s, uint16_t a, unsigned mem) {
     snes_gsu_t *g = &s->gsu;
-    if ((uint16_t)(a - g->r.cbr) >= 0x200) {
-        *cycles += mem;
-        return gsu_read(s, pbr, a);
+    if ((uint16_t)(a - g->r.cbr) >= 0x200) return mem << 8 | gsu_read(s, g->r.pbr, a);
+    unsigned i = a & 0x1FF, cycles = 1;
+    uint16_t *valid = &g->cache_valid[i >> 4];
+    if (!(*valid >> (i & 15) & 1)) {
+        cycles = mem;
+        g->cache[i] = gsu_read(s, g->r.pbr, a);
+        *valid |= (uint16_t)(1u << (i & 15));
     }
-    unsigned i = a & 0x1FF;
-    if (g->cache_valid[i >> 4] >> (i & 15) & 1) {
-        *cycles += 1;
-    } else {
-        *cycles += mem;
-        g->cache[i] = gsu_read(s, pbr, a);
-        g->cache_valid[i >> 4] |= (uint16_t)(1u << (i & 15));
-    }
-    return g->cache[i];
+    return (*valid == 0xFFFF) << 16 | cycles << 8 | g->cache[i];
 }
 
 /* The bus the next instruction's code bytes are on (its operands and the byte behind it): none when the cache has
  * them all. */
-static uint8_t code_bus(const snes_t *s) {
+static uint8_t code_bus(const snes_t *s, unsigned op) {
     const snes_gsu_t *g = &s->gsu;
-    uint8_t op = g->pipe;
     unsigned n = (op >= 0x05 && op <= 0x0F) || op >> 4 == 0xA ? 1 : op >> 4 == 0xF ? 2 : 0;
     for (unsigned i = 0; i <= n; i++)
         if (!in_cache(g, (uint16_t)(g->r.r[15] + i))) return bank_bus(g->r.pbr);
@@ -118,13 +115,9 @@ static inline void ram_write16(snes_t *s, uint16_t a, uint16_t v) {
     ram_write(s, a ^ 1, (uint8_t)(v >> 8));
 }
 
-static inline void set_sz(snes_gsu_t *g, uint16_t v) {
-    g->r.sfr = (uint16_t)((g->r.sfr & ~(F_S | F_Z)) | (v & 0x8000 ? F_S : 0) | (v ? 0 : F_Z));
-}
-
 /* The bus an opcode's data is on, by its byte and the ALT bits: the RAM for loads, stores, SBK, PLOT and RPIX, the
  * ROM for GETB / GETC (the ROM buffer). */
-static uint8_t data_bus(uint8_t op, unsigned alt) {
+static uint8_t data_bus(unsigned op, unsigned alt) {
     unsigned n = op & 15;
     switch (op >> 4) {
     case 0x3: return n < 12 ? SCMR_RAN : 0;
@@ -145,173 +138,236 @@ static void set_colour(snes_gsu_t *g, uint8_t v) {
     g->r.colr = g->r.por & 0x08 ? (uint8_t)((g->r.colr & 0xF0) | (v & 0x0F)) : v;
 }
 
-/* One instruction, a prefix byte included: its GSU cycles. The byte behind it is already in the pipeline, so the byte
- * after a jump runs before the jump's target, and R15 is the address of the byte after the opcode (fullsnes, "GSU
- * CPU JMP and Prefix Opcodes"). An ALT prefix an opcode has no form for is ignored, ALT3 falling back to ALT1.
- * The opcode byte's own fetch was counted when it entered the pipeline. */
-static unsigned step(snes_t *s) {
+/* GO, RON or RAN changed: the CPU's ROM and RAM pages change hands. */
+static void owner_changed(snes_t *s, uint8_t before) {
+    if (snes_gsu_owns(s) != before) snes_bus_map(s);
+}
+
+/* The program at one clock speed: whole instructions, a prefix byte being one, while the clock is behind `until`. mem:
+ * an uncached byte's cycles; mc: a cycle's master clocks (both constants in each copy); fast: the fast multiplier;
+ * held: the buses the CPU has, SCMR's RON and RAN bits. Only the CPU writes SCMR, CLSR and CFGR, and never while this
+ * runs. The byte behind an instruction is already in the pipeline, so the byte after a jump runs before the jump's
+ * target, and R15 is the address of the byte after the opcode (fullsnes, "GSU CPU JMP and Prefix Opcodes"). An ALT
+ * prefix an opcode has no form for is ignored, ALT3 falling back to ALT1. An opcode byte's own fetch was counted when
+ * it entered the pipeline. What every instruction needs is in local variables; the machine gets it back at the end. */
+static __attribute__((always_inline)) inline void run(snes_t *s, uint64_t until, uint8_t held, unsigned mem, unsigned mc,
+                                                      bool fast) {
+    enum { P_ALT1 = 1, P_ALT2 = 2, P_B = 0x10, NEW_R14 = 1, JUMP = 2 };
     snes_gsu_t *g = &s->gsu;
-    uint16_t *r = g->r.r, target = 0;
-    uint8_t op = g->pipe, pbr = g->r.pbr, n = op & 15;
-    unsigned cycles = 0, f = g->r.sfr, alt = f >> 8 & 3;
-    unsigned mem = g->r.clsr ? 5 : 3, mc = g->r.clsr ? 1 : 2; /* an uncached byte's cycles; a cycle's master clocks */
-    /* The fast multiplier: CFGR's MS0 on the second generation, and only at 10.74 MHz. */
-    bool fast = (g->r.cfgr & 0x20) && s->cart.gsu2 && !g->r.clsr;
-    uint16_t sv = r[g->sreg];
-    bool jump = false, prefix = false, r14 = false, far = false;
-#define OPERAND() fetch(s, pbr, r[15]++, mem, &cycles)
-#define NOW (g->clock + (uint64_t)cycles * mc)
+    uint16_t *r = g->r.r, pc = r[15];
+    uint64_t clock = g->clock, begun = clock;
+    unsigned op = g->pipe, sreg = g->sreg, dreg = g->dreg, line = NO_LINE;
+    unsigned sfr = g->r.sfr, pre = sfr >> 8 & 0x13; /* pre: the prefixes, SFR's bits 8, 9 and 12 */
+    unsigned zf = !(sfr & F_Z), sf = sfr & F_S ? 0x8000 : 0; /* Z is set when zf is 0; S is sf's bit 15 */
+    unsigned cy = !!(sfr & F_CY), ov = !!(sfr & F_OV);
+    while (clock < until) {
+        if (held && ((code_bus(s, op) | data_bus(op, pre & 3)) & held)) break;
+        unsigned n = op & 15, alt = pre & 3, cycles = 0, after = 0;
+        uint16_t sv = r[sreg], target = 0;
+#define FETCH(to)                                                              \
+    do {                                                                       \
+        if (pc >> 4 == line) {                                                 \
+            cycles += 1, (to) = g->cache[pc & 0x1FF];                          \
+        } else {                                                               \
+            unsigned got_ = fetch(s, pc, mem);                                 \
+            (to) = (uint8_t)got_, cycles += got_ >> 8 & 0xFF;                  \
+            if (got_ >> 16) line = pc >> 4;                                    \
+        }                                                                      \
+        r[15] = ++pc;                                                          \
+    } while (0)
+#define NOW (clock + (uint64_t)cycles * mc)
 /* A RAM read waits for the store buffer, then takes its bytes' time; a store waits, then fills the buffer. */
 #define RAM_LOAD(bytes) (cycles += buffer_wait(g->ram_ready, NOW, mc) + (bytes) * mem)
 #define RAM_STORE(bytes) \
     (cycles += buffer_wait(g->ram_ready, NOW, mc), g->ram_ready = NOW + (uint64_t)(bytes) * mem * mc)
-#define SET(reg, v) \
-    ((reg) == 15 ? (void)(jump = true, target = (v)) : (void)(r[reg] = (v), r14 |= (reg) == 14))
-#define DST(v) SET(g->dreg, (uint16_t)(v))
-#define FLAGS(mask, bits) (g->r.sfr = (uint16_t)((g->r.sfr & ~(mask)) | (bits)))
-    switch (op >> 4) {
-    case 0x0:
-        if (op == 0x00) { /* STOP: the IRQ flag is set even when CFGR masks the line */
-            g->r.sfr = (uint16_t)((g->r.sfr & ~F_GO) | F_IRQ);
-            g->irq_at = g->clock;
-        } else if (op == 0x02) { /* CACHE: the cache moves to the next opcode's line, empty, unless it is there */
-            if (g->r.cbr != (r[15] & 0xFFF0)) g->r.cbr = r[15] & 0xFFF0, cache_flush(g);
-        } else if (op == 0x03) { /* LSR: S is cleared */
+#define SET(reg, v)                                              \
+    do {                                                         \
+        unsigned to_ = (reg);                                    \
+        uint16_t v_ = (uint16_t)(v);                             \
+        if (to_ == 15) after |= JUMP, target = v_;               \
+        else r[to_] = v_, after |= to_ == 14 ? NEW_R14 : 0;      \
+    } while (0)
+#define DST(v) SET(dreg, v)
+#define SZ(v) (zf = sf = (uint16_t)(v))
+/* The branches: the prefixes stay. */
+#define BRANCH(taken)                                                          \
+    do {                                                                       \
+        uint8_t e_;                                                            \
+        FETCH(e_);                                                             \
+        if (taken) after = JUMP, target = (uint16_t)(pc + (int8_t)e_);         \
+        goto prefixes_stay;                                                    \
+    } while (0)
+        switch (op) {
+        case 0x00: /* STOP: the IRQ flag is set even when CFGR masks the line */
+            sfr = (sfr & ~F_GO) | F_IRQ;
+            g->irq_at = clock;
+            until = 0;
+            break;
+        case 0x01: break; /* NOP */
+        case 0x02: /* CACHE: the cache moves to the next opcode's line, empty, unless it is there */
+            if (g->r.cbr != (pc & 0xFFF0)) g->r.cbr = pc & 0xFFF0, cache_flush(g), line = NO_LINE;
+            break;
+        case 0x03: /* LSR: S is cleared */
             DST(sv >> 1);
-            FLAGS(F_S | F_CY | F_Z, (sv & 1 ? F_CY : 0) | (sv >> 1 ? 0 : F_Z));
-        } else if (op == 0x04) { /* ROL through the carry */
-            uint16_t v = (uint16_t)(sv << 1 | (f & F_CY ? 1 : 0));
+            cy = sv & 1, zf = sv >> 1, sf = 0;
+            break;
+        case 0x04: { /* ROL through the carry */
+            uint16_t v = (uint16_t)(sv << 1 | cy);
             DST(v);
-            FLAGS(F_CY, sv & 0x8000 ? F_CY : 0);
-            set_sz(g, v);
-        } else if (op >= 0x05) { /* BRA BGE BLT BNE BEQ BPL BMI BCC BCS BVC BVS: the prefixes stay */
-            /* Each pair tests one bit, the even opcode for 0 and the odd one for 1: S ^ OV, Z, S, CY, OV. */
-            static const uint8_t flag[8] = {0, 0, 0, 0, F_Z, F_S, F_CY, F_OV};
-            int8_t e = (int8_t)OPERAND();
-            unsigned bit = op < 0x08 ? (f >> 3 ^ f >> 4) & 1 : !!(f & flag[op >> 1]);
-            if (op == 0x05 || bit == (op & 1u)) jump = true, target = (uint16_t)(r[15] + e);
-            prefix = true;
+            cy = sv >> 15, SZ(v);
+            break;
         }
-        break; /* $01 NOP */
-    case 0x1: /* TO Rn; after WITH: MOVE Rn,Sreg */
-        if (f & F_B) SET(n, sv);
-        else g->dreg = n, prefix = true;
-        break;
-    case 0x2: g->sreg = g->dreg = n, g->r.sfr |= F_B, prefix = true; break; /* WITH Rn */
-    case 0x3:
-        if (n < 12) { /* STW (Rn); ALT1: STB (Rn) */
+        case 0x05: BRANCH(true);              /* BRA */
+        case 0x06: BRANCH((sf >> 15) == ov);  /* BGE */
+        case 0x07: BRANCH((sf >> 15) != ov);  /* BLT */
+        case 0x08: BRANCH(zf);                /* BNE */
+        case 0x09: BRANCH(!zf);               /* BEQ */
+        case 0x0A: BRANCH(!(sf >> 15));       /* BPL */
+        case 0x0B: BRANCH(sf >> 15);          /* BMI */
+        case 0x0C: BRANCH(!cy);               /* BCC */
+        case 0x0D: BRANCH(cy);                /* BCS */
+        case 0x0E: BRANCH(!ov);               /* BVC */
+        case 0x0F: BRANCH(ov);                /* BVS */
+        case 0x10 ... 0x1F: /* TO Rn; after WITH: MOVE Rn,Sreg */
+            if (pre & P_B) {
+                SET(n, sv);
+                break;
+            }
+            dreg = n;
+            goto prefixes_stay;
+        case 0x20 ... 0x2F: sreg = dreg = n, pre |= P_B; goto prefixes_stay; /* WITH Rn */
+        case 0x30 ... 0x3B: /* STW (Rn); ALT1: STB (Rn) */
             g->ram_addr = r[n];
             RAM_STORE(alt & 1 ? 1 : 2);
             if (alt & 1) ram_write(s, r[n], (uint8_t)sv);
             else ram_write16(s, r[n], sv);
-        } else if (n == 12) { /* LOOP: R12 counts down, R13 is the loop's start */
-            set_sz(g, --r[12]);
-            if (r[12]) jump = true, target = r[13];
-        } else {
-            g->r.sfr |= (uint16_t)((op - 0x3C) << 8), prefix = true; /* ALT1, ALT2, ALT3 = both */
-        }
-        break;
-    case 0x4:
-        if (n < 12) { /* LDW (Rn); ALT1: LDB (Rn) */
+            break;
+        case 0x3C: /* LOOP: R12 counts down, R13 is the loop's start */
+            SZ(--r[12]);
+            if (zf) after = JUMP, target = r[13];
+            break;
+        case 0x3D ... 0x3F: pre |= op - 0x3C; goto prefixes_stay; /* ALT1, ALT2, ALT3 = both */
+        case 0x40 ... 0x4B: /* LDW (Rn); ALT1: LDB (Rn) */
             g->ram_addr = r[n];
             RAM_LOAD(alt & 1 ? 1 : 2);
             DST(alt & 1 ? ram_read(s, r[n]) : ram_read16(s, r[n]));
-        } else if (n == 13) { /* SWAP */
-            uint16_t v = (uint16_t)(sv << 8 | sv >> 8);
-            DST(v);
-            set_sz(g, v);
-        } else if (n == 14) { /* COLOR; ALT1: CMODE */
-            if (alt & 1) g->r.por = sv & 0x1F;
-            else set_colour(g, (uint8_t)sv);
-        } else if (n == 15) { /* NOT */
-            DST(~sv);
-            set_sz(g, (uint16_t)~sv);
-        } else { /* PLOT; ALT1: RPIX. Each RAM byte they move takes a RAM byte's time. */
+            break;
+        case 0x4C: { /* PLOT; ALT1: RPIX. Each RAM byte they move takes a RAM byte's time. */
             unsigned bytes;
             if (alt & 1) {
                 uint16_t v;
                 bytes = snes_gsu_rpix(s, &v);
                 DST(v);
-                set_sz(g, v);
+                SZ(v);
             } else {
                 bytes = snes_gsu_plot(s);
             }
             if (bytes) RAM_LOAD(bytes);
+            break;
         }
-        break;
-    case 0x5:   /* ADD Rn; ALT1 ADC Rn; ALT2 ADD #n; ALT3 ADC #n */
-    case 0x6: { /* SUB Rn; ALT1 SBC Rn; ALT2 SUB #n; ALT3 CMP Rn */
-        bool sub = op & 0x20, cmp = sub && alt == 3;
-        uint16_t v = (alt & 2) && !cmp ? n : r[n];
-        unsigned c = (alt & 1) && !cmp ? !!(f & F_CY) : sub;
-        /* A - B - (1 - C) is A + ~B + C: the carry out is "no borrow". */
-        uint32_t sum = (uint32_t)sv + (sub ? (uint16_t)~v : v) + c;
-        unsigned ov = (sub ? sv ^ v : ~(sv ^ v)) & (sv ^ sum) & 0x8000;
-        if (!cmp) DST(sum);
-        FLAGS(F_OV | F_CY, (ov ? F_OV : 0) | (sum > 0xFFFF ? F_CY : 0));
-        set_sz(g, (uint16_t)sum);
-        break;
-    }
-    case 0x7:
-        if (n == 0) { /* MERGE: R7's high byte over R8's; Z is set when its bits are not 0 (fullsnes) */
+        case 0x4D: { /* SWAP */
+            uint16_t v = (uint16_t)(sv << 8 | sv >> 8);
+            DST(v);
+            SZ(v);
+            break;
+        }
+        case 0x4E: /* COLOR; ALT1: CMODE */
+            if (alt & 1) g->r.por = sv & 0x1F;
+            else set_colour(g, (uint8_t)sv);
+            break;
+        case 0x4F: /* NOT */
+            DST(~sv);
+            SZ(~sv);
+            break;
+        case 0x50 ... 0x5F: { /* ADD Rn; ALT1 ADC Rn; ALT2 ADD #n; ALT3 ADC #n */
+            uint16_t v = alt & 2 ? n : r[n];
+            uint32_t sum = (uint32_t)sv + v + (alt & 1 & cy);
+            DST(sum);
+            ov = (~(sv ^ v) & (sv ^ sum)) >> 15 & 1, cy = sum >> 16, SZ(sum);
+            break;
+        }
+        case 0x60 ... 0x6F: { /* SUB Rn; ALT1 SBC Rn; ALT2 SUB #n; ALT3 CMP Rn */
+            uint16_t v = alt == 2 ? n : r[n];
+            /* A - B - (1 - C) is A + ~B + C: the carry out is "no borrow". */
+            uint32_t sum = (uint32_t)sv + (uint16_t)~v + (alt == 1 ? cy : 1);
+            if (alt != 3) DST(sum);
+            ov = ((sv ^ v) & (sv ^ sum)) >> 15 & 1, cy = sum >> 16, SZ(sum);
+            break;
+        }
+        case 0x70: { /* MERGE: R7's high byte over R8's; Z is set when its bits are not 0 (fullsnes) */
             uint16_t v = (uint16_t)((r[7] & 0xFF00) | r[8] >> 8);
             DST(v);
-            FLAGS(F_S | F_OV | F_CY | F_Z, (v & 0x8080 ? F_S : 0) | (v & 0xC0C0 ? F_OV : 0) | (v & 0xE0E0 ? F_CY : 0) |
-                                               (v & 0xF0F0 ? F_Z : 0));
+            sf = v & 0x8080 ? 0x8000 : 0, ov = !!(v & 0xC0C0), cy = !!(v & 0xE0E0), zf = !(v & 0xF0F0);
             break;
-        } /* fallthrough: AND Rn; ALT1 BIC Rn; ALT2 AND #n; ALT3 BIC #n */
-    case 0xC: { /* OR Rn; ALT1 XOR Rn; ALT2 OR #n; ALT3 XOR #n */
-        uint16_t v = alt & 2 ? n : r[n];
-        if (op == 0xC0) v = sv >> 8; /* HIB: S from bit 7 */
-        else if (op < 0x80) v = sv & (alt & 1 ? (uint16_t)~v : v);
-        else v = alt & 1 ? sv ^ v : sv | v;
-        DST(v);
-        set_sz(g, op == 0xC0 ? (uint16_t)(v << 8) : v);
-        break;
-    }
-    case 0x8: { /* MULT Rn; ALT1 UMULT Rn; ALT2 MULT #n; ALT3 UMULT #n: 8 x 8 bits */
-        uint16_t v = alt & 2 ? n : r[n];
-        v = alt & 1 ? (uint16_t)((sv & 0xFF) * (v & 0xFF)) : (uint16_t)((int8_t)sv * (int8_t)v);
-        cycles += fast ? 0 : 1;
-        DST(v);
-        set_sz(g, v);
-        break;
-    }
-    case 0x9:
-        if (n == 0) { /* SBK: the source to the last RAM address used */
+        }
+        case 0x71 ... 0x7F: { /* AND Rn; ALT1 BIC Rn; ALT2 AND #n; ALT3 BIC #n */
+            uint16_t v = alt & 2 ? n : r[n];
+            v = sv & (alt & 1 ? (uint16_t)~v : v);
+            DST(v);
+            SZ(v);
+            break;
+        }
+        case 0x80 ... 0x8F: { /* MULT Rn; ALT1 UMULT Rn; ALT2 MULT #n; ALT3 UMULT #n: 8 x 8 bits */
+            uint16_t v = alt & 2 ? n : r[n];
+            v = alt & 1 ? (uint16_t)((sv & 0xFF) * (v & 0xFF)) : (uint16_t)((int8_t)sv * (int8_t)v);
+            cycles += fast ? 0 : 1;
+            DST(v);
+            SZ(v);
+            break;
+        }
+        case 0x90: /* SBK: the source to the last RAM address used */
             RAM_STORE(2);
             ram_write16(s, g->ram_addr, sv);
-        } else if (n <= 4) { /* LINK #n */
-            r[11] = (uint16_t)(r[15] + n);
-        } else if (n == 5 || n == 14) { /* SEX; LOB: S from bit 7 */
-            uint16_t v = n == 5 ? (uint16_t)(int8_t)sv : sv & 0xFF;
-            DST(v);
-            set_sz(g, (uint16_t)(int8_t)sv);
-        } else if (n == 6) { /* ASR; ALT1: DIV2, where -1 gives 0 */
+            break;
+        case 0x91 ... 0x94: r[11] = (uint16_t)(pc + n); break; /* LINK #n */
+        case 0x95: /* SEX */
+            DST((int8_t)sv);
+            SZ((int8_t)sv);
+            break;
+        case 0x96: { /* ASR; ALT1: DIV2, where -1 gives 0 */
             uint16_t v = (alt & 1) && sv == 0xFFFF ? 0 : (uint16_t)(sv >> 1 | (sv & 0x8000));
             DST(v);
-            FLAGS(F_CY, sv & 1 ? F_CY : 0);
-            set_sz(g, v);
-        } else if (n == 7) { /* ROR through the carry */
-            uint16_t v = (uint16_t)(sv >> 1 | (f & F_CY ? 0x8000 : 0));
+            cy = sv & 1, SZ(v);
+            break;
+        }
+        case 0x97: { /* ROR through the carry */
+            uint16_t v = (uint16_t)(sv >> 1 | cy << 15);
             DST(v);
-            FLAGS(F_CY, sv & 1 ? F_CY : 0);
-            set_sz(g, v);
-        } else if (n <= 13) { /* JMP Rn; ALT1: LJMP Rn, the bank from Rn and the address from the source */
-            jump = true, target = r[n];
-            if (alt & 1) g->r.pbr = (uint8_t)r[n], target = sv, g->r.cbr = sv & 0xFFF0, cache_flush(g), far = true;
-        } else { /* FMULT; ALT1: LMULT, the low word into R4 (16 x 16 bits signed, R6 the multiplier) */
+            cy = sv & 1, SZ(v);
+            break;
+        }
+        case 0x98 ... 0x9D: /* JMP Rn; ALT1: LJMP Rn, the bank from Rn and the address from the source */
+            after = JUMP, target = r[n];
+            if (alt & 1) {
+                /* The byte behind an LJMP is the old bank's: it must not go into the new bank's cache. */
+                op = gsu_read(s, g->r.pbr, pc), cycles += mem;
+                g->r.pbr = (uint8_t)r[n], g->r.cbr = sv & 0xFFF0, cache_flush(g), line = NO_LINE;
+                r[15] = pc = sv;
+                pre = 0, sreg = dreg = 0;
+                clock += cycles * mc;
+                continue;
+            }
+            break;
+        case 0x9E: /* LOB: S from bit 7 */
+            DST(sv & 0xFF);
+            SZ((int8_t)sv);
+            break;
+        case 0x9F: { /* FMULT; ALT1: LMULT, the low word into R4 (16 x 16 bits signed, R6 the multiplier) */
             uint32_t p = (uint32_t)((int16_t)sv * (int16_t)r[6]);
             cycles += fast ? 3 : 7;
             if (alt & 1) r[4] = (uint16_t)p;
             DST(p >> 16); /* into R4 too: LMULT's low word is lost then */
-            FLAGS(F_CY, p & 0x8000 ? F_CY : 0);
-            set_sz(g, (uint16_t)(p >> 16));
+            cy = p >> 15 & 1, SZ(p >> 16);
+            break;
         }
-        break;
-    case 0xA: /* IBT Rn,#pp; ALT1: LMS Rn,(yy); ALT2: SMS (yy),Rn — yy = the byte x 2 */
-        if (alt) {
-            g->ram_addr = (uint16_t)(OPERAND() << 1);
+        case 0xA0 ... 0xAF: { /* IBT Rn,#pp; ALT1: LMS Rn,(yy); ALT2: SMS (yy),Rn — yy = the byte x 2 */
+            uint8_t b;
+            FETCH(b);
+            if (!alt) {
+                SET(n, (int8_t)b);
+                break;
+            }
+            g->ram_addr = (uint16_t)(b << 1);
             if (alt & 1) {
                 RAM_LOAD(2);
                 SET(n, ram_read16(s, g->ram_addr));
@@ -319,94 +375,99 @@ static unsigned step(snes_t *s) {
                 RAM_STORE(2);
                 ram_write16(s, g->ram_addr, r[n]);
             }
-        } else {
-            SET(n, (uint16_t)(int8_t)OPERAND());
+            break;
         }
-        break;
-    case 0xB: /* FROM Rn; after WITH: MOVES Dreg,Rn with Z, S and OV = bit 7 */
-        if (f & F_B) {
-            DST(r[n]);
-            FLAGS(F_OV, r[n] & 0x80 ? F_OV : 0);
-            set_sz(g, r[n]);
-        } else {
-            g->sreg = n, prefix = true;
+        case 0xB0 ... 0xBF: /* FROM Rn; after WITH: MOVES Dreg,Rn with Z, S and OV = bit 7 */
+            if (pre & P_B) {
+                uint16_t v = r[n];
+                DST(v);
+                ov = v >> 7 & 1, SZ(v);
+                break;
+            }
+            sreg = n;
+            goto prefixes_stay;
+        case 0xC0: /* HIB: S from bit 7 */
+            DST(sv >> 8);
+            SZ(sv & 0xFF00);
+            break;
+        case 0xC1 ... 0xCF: { /* OR Rn; ALT1 XOR Rn; ALT2 OR #n; ALT3 XOR #n */
+            uint16_t v = alt & 2 ? n : r[n];
+            v = alt & 1 ? sv ^ v : sv | v;
+            DST(v);
+            SZ(v);
+            break;
         }
-        break;
-    case 0xD:
-        if (n < 15) { /* INC Rn */
-            r14 |= n == 14;
-            set_sz(g, ++r[n]);
-        } else if (alt == 2) { /* RAMB */
-            g->r.rambr = sv & 1;
-        } else if (alt == 3) { /* ROMB: the ROM buffer keeps the old bank's byte */
-            g->r.rombr = (uint8_t)sv;
-        } else { /* GETC */
-            cycles += buffer_wait(g->rom_ready, NOW, mc);
-            set_colour(g, g->rom_buf);
-        }
-        break;
-    case 0xE:
-        if (n < 15) { /* DEC Rn */
-            r14 |= n == 14;
-            set_sz(g, --r[n]);
-        } else { /* GETB; ALT1 GETBH; ALT2 GETBL; ALT3 GETBS */
+        case 0xD0 ... 0xDE: SZ(++r[n]), after = n == 14 ? NEW_R14 : 0; break; /* INC Rn */
+        case 0xDF: /* GETC; ALT2: RAMB; ALT3: ROMB, where the ROM buffer keeps the old bank's byte */
+            if (alt == 2) {
+                g->r.rambr = sv & 1;
+            } else if (alt == 3) {
+                g->r.rombr = (uint8_t)sv;
+            } else {
+                cycles += buffer_wait(g->rom_ready, NOW, mc);
+                set_colour(g, g->rom_buf);
+            }
+            break;
+        case 0xE0 ... 0xEE: SZ(--r[n]), after = n == 14 ? NEW_R14 : 0; break; /* DEC Rn */
+        case 0xEF: { /* GETB; ALT1 GETBH; ALT2 GETBL; ALT3 GETBS */
             uint8_t b = g->rom_buf;
             cycles += buffer_wait(g->rom_ready, NOW, mc);
-            DST(alt == 0 ? b : alt == 1 ? (sv & 0x00FF) | b << 8 : alt == 2 ? (sv & 0xFF00) | b : (uint16_t)(int8_t)b);
+            DST(alt == 0 ? b : alt == 1 ? (sv & 0x00FF) | b << 8 : alt == 2 ? (sv & 0xFF00) | b : (int8_t)b);
+            break;
         }
-        break;
-    case 0xF: { /* IWT Rn,#yyxx; ALT1: LM Rn,(yyxx); ALT2: SM (yyxx),Rn */
-        uint8_t lo = OPERAND();
-        uint16_t v = (uint16_t)(lo | OPERAND() << 8);
-        if (alt) g->ram_addr = v;
-        if (alt & 1) {
-            RAM_LOAD(2);
-            v = ram_read16(s, v);
+        case 0xF0 ... 0xFF: { /* IWT Rn,#yyxx; ALT1: LM Rn,(yyxx); ALT2: SM (yyxx),Rn */
+            uint8_t lo, hi;
+            FETCH(lo);
+            FETCH(hi);
+            uint16_t v = (uint16_t)(lo | hi << 8);
+            if (alt) g->ram_addr = v;
+            if (alt & 1) {
+                RAM_LOAD(2);
+                v = ram_read16(s, v);
+            }
+            if (alt == 2) {
+                RAM_STORE(2);
+                ram_write16(s, v, r[n]);
+            } else {
+                SET(n, v);
+            }
+            break;
         }
-        if (alt == 2) {
-            RAM_STORE(2);
-            ram_write16(s, v, r[n]);
-        } else {
-            SET(n, v);
         }
-        break;
+        pre = 0, sreg = dreg = 0; /* after every opcode but a prefix or a branch */
+    prefixes_stay:
+        FETCH(op);
+        if (after & JUMP) r[15] = pc = target;
+        if (after & NEW_R14) { /* the ROM buffer reads ahead */
+            g->rom_buf = gsu_read(s, g->r.rombr, r[14]);
+            g->rom_ready = NOW + (uint64_t)mem * mc;
+        }
+        clock += cycles * mc;
     }
-    default: break;
-    }
-#undef SET
-#undef DST
-#undef FLAGS
+#undef FETCH
+#undef NOW
 #undef RAM_LOAD
 #undef RAM_STORE
-    if (!prefix) g->r.sfr &= ~F_PREFIX, g->sreg = g->dreg = 0; /* every opcode but a prefix or a branch */
-    /* The byte behind an LJMP is the old bank's: it must not go into the new bank's cache. */
-    g->pipe = far ? (cycles += mem, gsu_read(s, pbr, r[15]++)) : OPERAND();
-    r[15] = jump ? target : r[15];
-    if (r14) { /* a new R14: the ROM buffer reads ahead */
-        g->rom_buf = gsu_read(s, g->r.rombr, r[14]);
-        g->rom_ready = NOW + (uint64_t)mem * mc;
-    }
-#undef OPERAND
-#undef NOW
-    return cycles;
-}
-
-/* GO, RON or RAN changed: the CPU's ROM and RAM pages change hands. */
-static void owner_changed(snes_t *s, uint8_t before) {
-    if (snes_gsu_owns(s) != before) snes_bus_map(s);
+#undef SET
+#undef DST
+#undef SZ
+#undef BRANCH
+    g->pipe = (uint8_t)op, g->sreg = (uint8_t)sreg, g->dreg = (uint8_t)dreg;
+    g->r.sfr = (uint16_t)((sfr & ~(F_Z | F_CY | F_S | F_OV | F_PREFIX)) | (zf ? 0 : F_Z) | (cy ? F_CY : 0) |
+                          (sf >> 15 ? F_S : 0) | (ov ? F_OV : 0) | pre << 8);
+    g->clock = clock;
+    g->cycles += (clock - begun) / mc;
 }
 
 /* Whole instructions while GO is set and its clock is behind `until`; a GSU cycle is 2 master clocks at 10.74 MHz,
  * 1 at 21.48 MHz (CLSR). Stopped, or waiting for a bus the CPU holds, its clock follows the CPU's. */
 void snes_gsu_run(snes_t *s, uint64_t until) {
     snes_gsu_t *g = &s->gsu;
-    uint8_t before = snes_gsu_owns(s);
-    while ((g->r.sfr & F_GO) && g->clock < until) {
-        uint8_t bus = code_bus(s) | data_bus(g->pipe, g->r.sfr >> 8 & 3);
-        if (bus & ~g->r.scmr) break;
-        unsigned n = step(s);
-        g->cycles += n;
-        g->clock += g->r.clsr ? n : n * 2;
+    uint8_t before = snes_gsu_owns(s), held = ~g->r.scmr & (SCMR_RON | SCMR_RAN);
+    if (g->r.sfr & F_GO) {
+        /* The fast multiplier: CFGR's MS0 on the second generation, and only at 10.74 MHz. */
+        if (g->r.clsr) run(s, until, held, 5, 1, false);
+        else run(s, until, held, 3, 2, (g->r.cfgr & 0x20) && s->cart.gsu2);
     }
     if (g->clock < until) g->clock = until;
     owner_changed(s, before);

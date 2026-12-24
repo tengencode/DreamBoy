@@ -515,3 +515,79 @@ TEST(snes_gsu_cpu_meets_running) {
     free(a);
     free(b);
 }
+
+/* Milestone 21c: the run loop checks the buses only when the CPU holds one. The digests below were taken from the code
+ * that checked them before every instruction. */
+static uint32_t digest(const snes_t *s, uint32_t crc, size_t ram) {
+    return crc * 31 + snestu_crc32((const uint8_t *)&s->gsu, sizeof s->gsu) * 7 + snestu_crc32(s->sram, ram);
+}
+
+/* A loop that loads and stores RAM, from the code cache (even i) and from ROM (odd i): after each of 64 run lengths the
+ * CPU takes the RAM, then the ROM too, waits 1,000 clocks each time, and gives both back. */
+TEST(snes_gsu_bus_taken_midway) {
+    static const uint8_t code[] = {0x02,             /* 8100 CACHE */
+                                   0xF1, 0x00, 0x01, /* 8101 IWT R1,#$0100 */
+                                   0xF2, 0x00, 0x02, /* 8104 IWT R2,#$0200 */
+                                   0xFC, 0xFF, 0x7F, /* 8107 IWT R12,#$7FFF */
+                                   0xFD, 0x0D, 0x81, /* 810A IWT R13,#$810D */
+                                   0x41, 0xD0, 0x32, /* 810D LDW (R1); INC R0; STW (R2) */
+                                   0xD1, 0xD3, 0x23, 0x54, 0x3C, 0x01}; /* INC R1; INC R3; WITH R3; ADD R4; LOOP; NOP */
+    uint32_t crc = 0;
+    for (unsigned i = 0; i < 64; i++) {
+        snes_t *s = snestu_fx_machine(32, 0x15, 5);
+        snestu_gsu_code(s, 0x8100, code, sizeof code);
+        for (unsigned k = 0; k < 0x400; k++) s->sram[k] = (uint8_t)(k * 37);
+        W(0x3039, i >> 1 & 1); /* both clock speeds */
+        start(s, RON | RAN, 0x00, i & 1 ? 0x8101 : 0x8100);
+        uint64_t t = s->gsu.clock + 700 + i * 5;
+        snes_gsu_run(s, t);
+        static const uint8_t scmr[4] = {RON, 0, RAN, RON | RAN};
+        for (int k = 0; k < 4; k++) {
+            snes_gsu_reg_write(s, 0x303A, scmr[k]);
+            snes_gsu_run(s, t += 1000);
+            crc = digest(s, crc, 0x400);
+        }
+        CHECK(s->gsu.r.sfr & GO);
+        snes_destroy(s);
+    }
+    CHECK_EQ(crc, 0x35747B61);
+}
+
+static uint32_t seed;
+
+static uint32_t rnd(void) {
+    seed ^= seed << 13, seed ^= seed >> 17, seed ^= seed << 5;
+    return seed >> 7;
+}
+
+/* Random bytes as programs: every opcode behind every prefix, both generations and speeds, the CPU stepping in with
+ * SCMR now and then. */
+TEST(snes_gsu_random_programs) {
+    uint32_t crc = 0;
+    uint64_t cycles = 0;
+    seed = 0x6502;
+    for (unsigned i = 0; i < 40; i++) {
+        snes_t *s = snestu_fx_machine(64, i & 1 ? 0x15 : 0x14, 7);
+        for (unsigned k = 0; k < 0x10000; k++) s->rom[k] = (uint8_t)rnd();
+        for (unsigned k = 0; k < 0x20000; k++) s->sram[k] = (uint8_t)rnd();
+        uint64_t t = s->clock;
+        for (int k = 0; k < 400; k++) {
+            if (!(s->gsu.r.sfr & GO)) {
+                for (uint16_t a = 0x3000; a < 0x301E; a++) snes_gsu_reg_write(s, a, (uint8_t)rnd());
+                snes_gsu_reg_write(s, 0x3037, (uint8_t)rnd()), snes_gsu_reg_write(s, 0x3038, (uint8_t)rnd());
+                snes_gsu_reg_write(s, 0x3039, (uint8_t)rnd());
+                s->clock = t;
+                uint8_t scmr = (uint8_t)(RON | RAN | rnd()), bank = rnd() & 3 ? 0x00 : (uint8_t)rnd();
+                start(s, scmr, bank, (uint16_t)rnd());
+                t = s->gsu.clock > t ? s->gsu.clock : t;
+            }
+            if (rnd() % 16 == 0) snes_gsu_reg_write(s, 0x303A, (uint8_t)rnd());
+            else if (snes_gsu_owns(s) != (RON | RAN)) snes_gsu_reg_write(s, 0x303A, (uint8_t)(RON | RAN | rnd()));
+            snes_gsu_run(s, t += rnd() % 512);
+        }
+        crc = digest(s, crc, 0x20000), cycles += s->gsu.cycles;
+        snes_destroy(s);
+    }
+    CHECK(cycles > 1000000);
+    CHECK_EQ(crc, 0xFAD966E9);
+}

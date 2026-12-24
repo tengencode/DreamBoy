@@ -43,16 +43,12 @@ static inline unsigned map_addr(uint8_t sc, unsigned tx, unsigned ty) {
 /* One row of a tile: a byte a pixel, its colour number (0 = transparent), the left pixel in the low byte. */
 static uint64_t tile_row(snes_ppu_t *p, unsigned base, unsigned tile, unsigned row, int bpp) {
     unsigned a = base + tile * (unsigned)bpp * 4 + row; /* 8, 16 or 32 words a tile; planes in pairs, 8 words apart */
-    uint64_t x = 0, t;
+    uint64_t x = 0; /* byte k: plane k, bit 7 the left pixel */
     for (int k = 0; k < bpp; k += 2) x |= (uint64_t)vword(p, a + (unsigned)k * 4) << k * 8;
-    /* Byte k is plane k, a bit a pixel: the 8 x 8 bits turned over their diagonal make byte i pixel i, a bit a plane. */
-    t = (x ^ x >> 7) & 0x00AA00AA00AA00AAu, x ^= t ^ t << 7;
-    t = (x ^ x >> 14) & 0x0000CCCC0000CCCCu, x ^= t ^ t << 14;
-    t = (x ^ x >> 28) & 0x00000000F0F0F0F0u, x ^= t ^ t << 28;
 #ifndef NDEBUG
     p->tile_rows++;
 #endif
-    return __builtin_bswap64(x); /* bit 7 is the left pixel */
+    return __builtin_bswap64(snes_turn_bits(x));
 }
 
 /* Offset-per-tile (modes 2, 4 and 6, BG1 and BG2): the scroll of screen column col. The columns after the first take

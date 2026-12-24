@@ -6,6 +6,8 @@
  * comes, when all 8 are plotted, at RPIX and when the CPU changes the screen mode; fewer than 8 pixels are merged
  * with the bytes the RAM holds. The hardware's second cache (a copy on its way to the RAM) is only its time here:
  * each function returns the RAM bytes it moved, and gsu.c charges a RAM byte's time for each. */
+#include <string.h>
+
 #include "snes_internal.h"
 
 /* SCMR bits 0-1: 4, 16, (reserved, taken as 16) and 256 colours. */
@@ -38,10 +40,12 @@ unsigned snes_gsu_pixel_flush(snes_t *s) {
     g->px_flags = 0;
     if (s->sram) {
         uint32_t a = row_addr(s, g->px_x, g->px_y);
-        for (unsigned p = 0; p < bpp; p++) {
-            uint8_t v = 0, *m = &s->sram[plane_at(s, a, p)];
-            for (unsigned i = 0; i < 8; i++) v |= (uint8_t)((g->px[i] >> p & 1) << (7 - i));
-            *m = (uint8_t)((*m & ~flags) | (v & flags));
+        uint64_t planes;
+        memcpy(&planes, g->px, 8);
+        planes = snes_turn_bits(__builtin_bswap64(planes)); /* byte p: plane p, bit 7 the left pixel */
+        for (unsigned p = 0; p < bpp; p++, planes >>= 8) {
+            uint8_t *m = &s->sram[plane_at(s, a, p)];
+            *m = (uint8_t)((*m & ~flags) | (planes & flags));
         }
         s->save_dirty = true;
     }

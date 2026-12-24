@@ -338,6 +338,15 @@ static inline uint16_t snes_cgram(const snes_ppu_t *p, unsigned i) {
     return (uint16_t)((p->cgram[i * 2] | p->cgram[i * 2 + 1] << 8) & 0x7FFF);
 }
 
+/* 8 x 8 bits turned over their diagonal: bit j of byte i becomes bit i of byte j (bit planes to pixels and back). */
+static inline uint64_t snes_turn_bits(uint64_t x) {
+    uint64_t t = (x ^ x >> 7) & 0x00AA00AA00AA00AAu;
+    x ^= t ^ t << 7;
+    t = (x ^ x >> 14) & 0x0000CCCC0000CCCCu, x ^= t ^ t << 14;
+    t = (x ^ x >> 28) & 0x00000000F0F0F0F0u, x ^= t ^ t << 28;
+    return x;
+}
+
 /* Direct colour (CGWSEL bit 0, 8 bpp): the colour number is BBGGGRRR, the palette bits add one more bit each. */
 static inline uint16_t snes_direct_colour(unsigned c, unsigned pal) {
     return (uint16_t)(((c & 7) << 2 | (pal & 1) << 1) | ((c >> 3 & 7) << 2 | (pal & 2)) << 5 |
