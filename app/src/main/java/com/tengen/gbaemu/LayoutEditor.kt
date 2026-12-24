@@ -79,7 +79,7 @@ fun LayoutEditor(sideways: Boolean, start: Map<LayoutItem, Place>, picture: Bitm
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 val item = selected
                 if (item == null) {
-                    Text("Drag anything to move it. Tap one to change its size.", fontSize = 13.sp)
+                    Text("Drag to move. Tap to resize.", fontSize = 13.sp)
                 } else {
                     val scale = layout.place(item).scale
                     Row(verticalAlignment = Alignment.CenterVertically) {

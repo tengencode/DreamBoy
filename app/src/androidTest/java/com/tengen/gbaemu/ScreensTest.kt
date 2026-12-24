@@ -3,10 +3,17 @@ package com.tengen.gbaemu
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.MotionEvent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
@@ -31,6 +38,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -215,15 +223,37 @@ class ScreensTest {
                 LayoutEditor(false, emptyMap(), null, Settings.LOOK_NORMAL, onSave = {}, onCancel = {}, console = console.value)
             }
         }
-        val dp = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
         for (c in listOf(Console.GBA, Console.SNES)) { // the lowest picture and one of the tallest
             console.value = c
-            val barEnd = compose.onNodeWithText("${c.familyName} upright layout").fetchSemanticsNode().boundsInRoot.bottom + 8 * dp
-            val image = compose.onRoot().captureToImage().toPixelMap()
-            val name = (0 until image.height).filter { y -> (0 until image.width).any { x -> image[x, y] == Color(0xFF9C998F) } }
-            assertTrue("$c: the name is covered", name.isNotEmpty())
-            assertTrue("$c: the name starts at ${name.first()}, the bar ends at $barEnd", name.first() > barEnd + 2 * dp)
+            assertThePicturesNameIsFree(c)
         }
+    }
+
+    /** The same on a small phone with large text (320 dp, font 1.3): the hint took two lines, the bar covered the name. */
+    @Test
+    fun theLayoutEditorsBarLeavesThePicturesNameFreeOnASmallPhone() {
+        compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current.density
+            val cutout = WindowInsets.safeDrawing.exclude(WindowInsets(top = 42.dp)) // as the emulator's camera at 320 dp
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density, 1.3f)) {
+                AppTheme {
+                    Box(Modifier.requiredSize(320.dp, 640.dp).consumeWindowInsets(cutout)) {
+                        LayoutEditor(false, emptyMap(), null, Settings.LOOK_NORMAL, onSave = {}, onCancel = {})
+                    }
+                }
+            }
+        }
+        assertThePicturesNameIsFree(Console.GBA)
+    }
+
+    private fun assertThePicturesNameIsFree(c: Console) {
+        val dp = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        val barEnd = compose.onNodeWithText("${c.familyName} upright layout").fetchSemanticsNode().boundsInRoot.bottom + 8 * dp
+        val image = compose.onRoot().captureToImage().toPixelMap()
+        val name = (0 until image.height).filter { y -> (0 until image.width).any { x -> image[x, y] == Color(0xFF9C998F) } }
+        assertTrue("$c: the name is covered", name.isNotEmpty())
+        assertTrue("$c: the name starts at ${name.first()}, the bar ends at $barEnd", name.first() > barEnd + 2 * dp)
     }
 
     /** 21d: a see-through bar matches no colour of the theme, so its words fell back to black, unreadable in dark mode. */
@@ -237,7 +267,7 @@ class ScreensTest {
             }
         }
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        compose.onNodeWithText("Drag anything", substring = true)
+        compose.onNodeWithText("Drag to move. Tap to resize.")
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals(words, layouts.single().layoutInput.style.color)
     }
