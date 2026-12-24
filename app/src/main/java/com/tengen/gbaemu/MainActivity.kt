@@ -314,7 +314,8 @@ class MainActivity : ComponentActivity() {
                             holdGame = null
                             idOf(g)?.let { boxArt.remove(it) }
                             libraryRefresh++
-                        })
+                        },
+                        console = consoleOf(g))
                 }
                 pickOriginal?.let { (p, missing) ->
                     PickOriginalDialog(missing, PatchMatch.choices(rows), onPick = { pickOriginal = null; useOriginal(p, it) },
@@ -1610,6 +1611,7 @@ class MainActivity : ComponentActivity() {
         } else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         requestedOrientation = if (sideways) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         editLayout = sideways
+        setFullScreen(true) // as in play: the phone's bars would cover L and R
     }
 
     /**
@@ -1618,6 +1620,7 @@ class MainActivity : ComponentActivity() {
      */
     private fun closeLayoutEditor() {
         editLayout = null
+        setFullScreen(playing)
         editPicture = null
         requestedOrientation = orientationBeforeEditor
         handler.postDelayed({

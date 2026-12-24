@@ -352,7 +352,8 @@ class TouchControlsView(context: Context) : View(context) {
             canvas.drawRect(box.left, box.top, box.right, box.bottom, fill)
             text.color = 0xFF9C998F.toInt()
             text.textSize = 16 * density
-            canvas.drawText("Game picture", box.cx, box.cy, text)
+            // upright at the block's foot: the editor's bar lies over its middle
+            canvas.drawText("Game picture", box.cx, if (sideways) box.cy else box.bottom - 16 * density, text)
         }
     }
 

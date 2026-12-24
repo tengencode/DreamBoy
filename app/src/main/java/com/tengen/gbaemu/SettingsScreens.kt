@@ -209,9 +209,9 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                     }
                     SettingsPage.PICTURE -> Group {
                         ChoiceRow("Pixels", listOf("Sharp", "Smooth"), if (s.smooth) 1 else 0, { onChange(s.copy(smooth = it == 1)) },
-                            help = "Sharp keeps every GBA pixel crisp; Smooth softens the edges.")
+                            help = "Sharp keeps every pixel of the game crisp; Smooth softens the edges.")
                         ChoiceRow("Size", SIZE_SHORT, s.size, { onChange(s.copy(size = it)) },
-                            help = "Whole steps: every GBA pixel the same size (crisper, a little smaller). Sideways, the size matters most.")
+                            help = "Whole steps: every pixel of the game the same size (crisper, a little smaller). Sideways, the size matters most.")
                         ChoiceRow("Screen filter", Settings.FILTER_NAMES, s.filter, { onChange(s.copy(filter = it)) },
                             help = "A faint grid between pixels, or lines like a TV. Shows best with large pixels.")
                         SwitchRow("Show speed", s.showSpeed, { onChange(s.copy(showSpeed = it)) },
@@ -627,8 +627,9 @@ private fun KeyTable(keys: KeyBindings, keysChanged: Int, onPickKey: (Int, Int) 
     Help("Tap a key, then press the new one. A key already used moves here; its old button shows \"—\". The phone's touch buttons stay as they are. X and Y are for SNES games. In Sega games, A is button 2 and B is button 1.")
     Group(Modifier.padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {
-            for (h in listOf("Button", "Keyboard", "Controller")) {
-                Text(h, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            for (h in listOf("Button", "Keyboard", "Controller")) { // the keys' heads centred, as the keys are
+                Text(h, Modifier.weight(1f), textAlign = if (h == "Button") TextAlign.Start else TextAlign.Center,
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         rows.forEachIndexed { i, (b, kbd, pad) ->
@@ -737,7 +738,7 @@ fun GameSettingsDialog(name: String, game: GameSettings.Game, detected: Pair<Int
             onDismissRequest = onDone,
             title = { Text("Game settings") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                     ValueRow("Colours", Looks.name(game.look)) { picking = true }
                     Help("Used the next time this game opens.")
@@ -763,7 +764,7 @@ fun GameSettingsDialog(name: String, game: GameSettings.Game, detected: Pair<Int
         onDismissRequest = onDone,
         title = { Text("Game settings") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                 ValueRow("Save type", saveOptions[saveIndex]) {
                     choosing = Choice("Save type", saveOptions, saveIndex) {

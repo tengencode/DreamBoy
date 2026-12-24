@@ -440,10 +440,10 @@ private fun GameCartridge(game: GameEntry, note: String?, refresh: Int, picture:
         }
         Row(Modifier.fillMaxWidth().gripRidges(LocalPak.current.shade).padding(start = 2.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            // up to three lines, so a long line ("GBA · IPS patch · Today", a patch's state, "SG-1000 · …") is not cut with large text
+            // as many lines as it needs: a long one ("SG-1000 · IPS patch · Today · outside the folder") is not cut with large text
             Text(gripLine(game.console, note ?: playedDay(game.lastPlayed), game.outside, game.patch),
                 style = MaterialTheme.typography.bodySmall.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                modifier = Modifier.weight(1f))
             IconButton(onClick = { onHold(game) }) {
                 Icon(Icons.Filled.MoreVert, contentDescription = "${game.name}: more", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -472,11 +472,12 @@ private fun BlankLabel(big: Boolean) {
 }
 
 /** A game's sheet (holding it, or its ⋮). [onRemove] only for games from outside the folder; Play with a patch only on a
- *  plain game. */
+ *  plain game. [console]: a patch not opened yet doesn't know its own, so the caller gives its original's. */
 @Composable
 fun GameHoldMenu(game: GameEntry, onStartFresh: () -> Unit, onImport: () -> Unit, onExport: () -> Unit,
                  onGameSettings: () -> Unit, onRemove: (() -> Unit)?, onClose: () -> Unit, hasBox: Boolean = false,
-                 onChooseBox: () -> Unit = {}, onRemoveBox: () -> Unit = {}, onPlayWithPatch: () -> Unit = {}) {
+                 onChooseBox: () -> Unit = {}, onRemoveBox: () -> Unit = {}, onPlayWithPatch: () -> Unit = {},
+                 console: Console? = game.console) {
     ActionSheet(game.name, listOfNotNull(
         SheetItem(Icons.Filled.Replay, "Start fresh (from the title screen)", onClick = onStartFresh),
         if (game.patch == null) SheetItem(Icons.Filled.Extension, "Play with a patch", onClick = onPlayWithPatch) else null,
@@ -485,7 +486,7 @@ fun GameHoldMenu(game: GameEntry, onStartFresh: () -> Unit, onImport: () -> Unit
         // (a Game Boy cartridge says itself what it saves with, and its clock is always on: a grey game has its
         // colours to set, a Game Boy Color game nothing; an NES, SNES or Master System game its TV system, and an SNES
         // game's IPS patch what it was made for; a Game Gear or SG-1000 game nothing)
-        if (game.console !in listOf(Console.GBC, Console.GG, Console.SG)) SheetItem(Icons.Filled.Tune, "Game settings", onClick = onGameSettings) else null,
+        if (console !in listOf(Console.GBC, Console.GG, Console.SG)) SheetItem(Icons.Filled.Tune, "Game settings", onClick = onGameSettings) else null,
         SheetItem(Icons.Filled.Image, "Choose box art", onClick = onChooseBox),
         if (hasBox) SheetItem(Icons.Filled.HideImage, "Remove box art", onClick = onRemoveBox) else null,
         onRemove?.let { SheetItem(Icons.Filled.RemoveCircleOutline, "Remove from list", danger = true, onClick = it) },

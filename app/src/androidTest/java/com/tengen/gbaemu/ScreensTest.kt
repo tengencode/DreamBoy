@@ -8,12 +8,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -33,6 +35,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -98,6 +101,19 @@ class ScreensTest {
         assertEquals(NativeBridge.FILTER_SCANLINES, changed.filter)
     }
 
+    /** The Picture page is for every console's games, so its help names none. */
+    @Test
+    fun thePicturePagesPixelHelpNamesNoConsole() {
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.PICTURE, Settings(), KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {}, onChooseBios = {}, onBuiltInBios = {})
+            }
+        }
+        compose.onAllNodesWithText("GBA pixel", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("every pixel of the game", substring = true).assertCountEquals(2)
+    }
+
     @Test
     fun theTouchPageHasTheTurboGroup() { // 18
         val s = mutableStateOf(Settings())
@@ -157,6 +173,23 @@ class ScreensTest {
         assertEquals(listOf(KeyMap.X to KeyBindings.KEYBOARD, KeyMap.Y to KeyBindings.KEYBOARD, KeyMap.Y to KeyBindings.CONTROLLER), picked)
     }
 
+    /** The heads of the two key columns stand over their keys, which are centred. */
+    @Test
+    fun theKeyTablesHeadsAreCentredLikeItsKeys() {
+        compose.setContent {
+            AppTheme {
+                SettingsScreen(SettingsPage.KEYS, Settings(), KeyBindings(MemoryStore()), 0, "Built-in",
+                    onPage = {}, onBack = {}, onChange = {}, onPickKey = { _, _ -> }, onResetKeys = {}, onChooseBios = {}, onBuiltInBios = {})
+            }
+        }
+        for (head in listOf("Keyboard", "Controller")) {
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            compose.onNodeWithText(head).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val line = layouts.single()
+            assertEquals(head, line.size.width / 2f, (line.getLineLeft(0) + line.getLineRight(0)) / 2, 2f)
+        }
+    }
+
     /** 20b: with five families, the editor says whose layout it is, in the settings rows' words. */
     @Test
     fun theLayoutEditorNamesTheConsole() {
@@ -170,6 +203,26 @@ class ScreensTest {
             Console.SMS to "Master System", Console.GG to "Game Gear")) {
             console.value = c
             compose.onNodeWithText("$name upright layout").assertIsDisplayed()
+        }
+    }
+
+    /** With nothing picked the bar is at the top, over the picture's block: the block's name shows whole below it. */
+    @Test
+    fun theLayoutEditorsBarLeavesThePicturesNameFree() {
+        val console = mutableStateOf(Console.GBA)
+        compose.setContent {
+            AppTheme {
+                LayoutEditor(false, emptyMap(), null, Settings.LOOK_NORMAL, onSave = {}, onCancel = {}, console = console.value)
+            }
+        }
+        val dp = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
+        for (c in listOf(Console.GBA, Console.SNES)) { // the lowest picture and one of the tallest
+            console.value = c
+            val barEnd = compose.onNodeWithText("${c.familyName} upright layout").fetchSemanticsNode().boundsInRoot.bottom + 8 * dp
+            val image = compose.onRoot().captureToImage().toPixelMap()
+            val name = (0 until image.height).filter { y -> (0 until image.width).any { x -> image[x, y] == Color(0xFF9C998F) } }
+            assertTrue("$c: the name is covered", name.isNotEmpty())
+            assertTrue("$c: the name starts at ${name.first()}, the bar ends at $barEnd", name.first() > barEnd + 2 * dp)
         }
     }
 
@@ -750,6 +803,28 @@ class ScreensTest {
         assertEquals("the line is cut off: ${line.layoutInput.text}", false, line.hasVisualOverflow)
     }
 
+    /** The longest line there is, a patch from outside the folder, is not cut either. */
+    @Test
+    fun aCartsLineIsNeverCutOffWithLargeText() {
+        val seated = GameEntry("s", "u:s", "Sky Dig", lastPlayed = 2_000_000_000)
+        val game = GameEntry("g", "u:g", "Moon Dig", console = Console.SG, patch = PatchKind.IPS, lastPlayed = 1_000_000_000, outside = true)
+        compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current.density
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density, 1.3f)) {
+                AppTheme {
+                    LibraryScreen(listOf(seated, game), "Games", scanning = false, message = null, refresh = 0,
+                        picture = { null }, onPlay = {}, onHold = {}, onOpenGame = {}, onChangeFolder = {}, onSettings = {})
+                }
+            }
+        }
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNodeWithText("outside the folder", substring = true, useUnmergedTree = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val line = layouts.single()
+        assertEquals("the line is cut off: ${line.layoutInput.text}", false, line.hasVisualOverflow)
+    }
+
     @Test
     fun aCartridgeWithoutItsOriginalSaysSo() {
         val pick = GameEntry("p", "u:p", "Hack One", patch = PatchKind.IPS)
@@ -903,6 +978,21 @@ class ScreensTest {
         compose.onNodeWithText("TV system").assertDoesNotExist()
     }
 
+    /** With large text or sideways the dialog is taller than the screen: what is in it scrolls. */
+    @Test
+    fun everyConsolesGameSettingsScroll() {
+        var console by mutableStateOf(Console.GBA)
+        compose.setContent {
+            AppTheme {
+                GameSettingsDialog("Sun Quest", GameSettings.Game(), null, onChange = {}, onDone = {}, console = console)
+            }
+        }
+        for (c in listOf(Console.GBA, Console.GB, Console.SNES)) {
+            console = c
+            compose.onNodeWithText("Used the next time this game opens.", substring = true).performScrollTo() // fails where nothing scrolls
+        }
+    }
+
     @Test
     fun anNesGamesSheetOffersGameSettings() {
         var opened = 0
@@ -928,6 +1018,25 @@ class ScreensTest {
         }
         compose.onNodeWithText("Game settings").assertExists()
         for (c in listOf(Console.GG, Console.SG, Console.GBC)) {
+            console = c
+            compose.waitForIdle()
+            compose.onNodeWithText("Game settings").assertDoesNotExist()
+        }
+    }
+
+    /** A patch not opened yet has no console of its own: its sheet goes by the original's. */
+    @Test
+    fun anUnopenedPatchsSheetGoesByItsOriginalsConsole() {
+        val patch = GameEntry("p", "u:p", "Colour Plus", patch = PatchKind.UPS, original = "aaaaaaaa")
+        var console by mutableStateOf(Console.SNES)
+        compose.setContent {
+            AppTheme {
+                GameHoldMenu(patch, onStartFresh = {}, onImport = {}, onExport = {}, onGameSettings = {}, onRemove = null, onClose = {},
+                    console = console)
+            }
+        }
+        compose.onNodeWithText("Game settings").assertExists()
+        for (c in listOf(Console.GBC, Console.GG, Console.SG)) {
             console = c
             compose.waitForIdle()
             compose.onNodeWithText("Game settings").assertDoesNotExist()

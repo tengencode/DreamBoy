@@ -352,6 +352,31 @@ class TouchLayoutTest {
         assertFalse(long.dpadOverGame)
     }
 
+    /** An upright screen narrower than 360 dp: the D-pad gives way, the face buttons keep a finger's 48 dp. */
+    @Test
+    fun aNarrowScreenKeepsTheSnesFaceButtonsAFingersSize() {
+        val diamond = listOf(LayoutItem.A, LayoutItem.B, LayoutItem.X, LayoutItem.Y, LayoutItem.TURBO_A, LayoutItem.TURBO_B, LayoutItem.TURBO_X, LayoutItem.TURBO_Y)
+        for (width in 320..360) {
+            val l = TouchLayout(width * 2f, 1280f, 2f, sideways = false, console = Console.SNES, turbo = true)
+            val dpad = l.box(LayoutItem.DPAD)
+            for (item in diamond) {
+                val b = l.box(item)
+                assertTrue("$width dp: $item is ${(b.right - b.left) / 2} dp", b.right - b.left >= 48 * 2 - 0.01f)
+                assertTrue("$width dp: $item", b.right <= width * 2f && !b.overlaps(dpad))
+            }
+            assertTrue("$width dp: the D-pad is ${(dpad.right - dpad.left) / 2} dp", dpad.right - dpad.left >= 120 * 2) // as big as sideways
+        }
+    }
+
+    /** The editor lays an upright layout out once on the still sideways screen: it threw, the squares came out negative. */
+    @Test
+    fun anUprightLayoutOnAStillSidewaysScreenDoesNotCrash() {
+        for (console in Console.entries) {
+            val l = TouchLayout(2424f, 1080f, density, sideways = false, console = console, turbo = true)
+            for (item in l.items) assertTrue("$console $item", l.box(item).right > l.box(item).left)
+        }
+    }
+
     @Test
     fun theFaceButtonsAreTheConsolesDiamond() {
         for ((w, h, d) in snesScreens) {
