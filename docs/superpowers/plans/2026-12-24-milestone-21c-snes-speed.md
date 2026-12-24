@@ -4,7 +4,7 @@
 > (inline, never subagent-driven; **Tasks 2–9 in one session**, the user's decision 2026-12-24 ("All in one session")). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–3 done 2026-12-24. Next: Task 4.
+**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–4 done 2026-12-24. Next: Task 5.
 
 **Goal:** every plain and DSP-1 bench scene runs at 3× and every Super FX and SA-1 scene at 2× its console's frame rate
 on the phone's small core (floors 2× and 1.3×), with every picture, sound, test and state unchanged.
@@ -236,7 +236,7 @@ Expected: the background part falls to about a third: −3.3 Mcycles in demo, �
 - Produces: `tile_row` with the same result for `out[8]`; `bg_line` and `obj_line` take `const uint16_t pal[256]` (the
   line's 15-bit palette) in place of reading CGRAM.
 
-- [ ] **Step 1:** Add the tests; they pass on the old code:
+- [x] **Step 1:** Add the tests; they pass on the old code:
 
 ```c
 /* Modes 0-4, tiles 8 x 8 and 16 x 16, both flips, map sizes 0-3: hofs 0-1023 with vofs = hofs * 7 & 0x3FF, one line each. */
@@ -245,19 +245,21 @@ TEST(snes_fast_scroll_wrap) { CHECK(!memcmp(row_new, row_ref, 512)); }
 TEST(snes_fast_line_by_line_changes) { CHECK(!memcmp(a->fb, b->fb, sizeof a->fb)); }
 ```
 
-- [ ] **Step 2:** `tile_row` without the bit loops: a plane byte `b` becomes eight pixel bytes with
+- [x] **Step 2:** `tile_row` without the bit loops: a plane byte `b` becomes eight pixel bytes with
   `x = (b * 0x0101010101010101u) & 0x0102040810204080u; x = ((x + 0x7F7F7F7F7F7F7F7Fu) >> 7) & 0x0101010101010101u`
   (byte 0 is the left pixel on a little-endian machine, which every target is), shifted left by its plane number and ORed;
   `memcpy` the result to `out`. Keep the debug counter `tile_rows`.
-- [ ] **Step 3:** At the start of a drawn line, decode CGRAM into a local `uint16_t pal[256]` (one loop, `& 0x7FFF`) and pass it
+- [x] **Step 3:** At the start of a drawn line, decode CGRAM into a local `uint16_t pal[256]` (one loop, `& 0x7FFF`) and pass it
   on. It is local to the line on purpose (Review Focus 2).
-- [ ] **Step 4:** In `bg_line`, when `msize == 1` and the mode is not 5 or 6: loop over tiles, not pixels. The first tile starts
+- [x] **Step 4:** In `bg_line`, when `msize == 1` and the mode is not 5 or 6: loop over tiles, not pixels. The first tile starts
   at `-(hofs & 7)`; per tile work out the map entry, tile and row once (offset-per-tile columns start exactly at these
   borders, because an offset keeps `hofs`'s low three bits), then write up to eight ranks and colours. An all-zero row only
   clears its ranks. Mosaic and modes 5 / 6 keep today's per-pixel loop.
-- [ ] **Step 5:** `bash tools/dev.sh unit snes_` passes (`snes_fast_*`, and `test_snes_ppu_bg.c`'s count of tile rows).
-- [ ] **Step 6:** Measure on the phone: all ten SNES scenes. Hashes `ok`; write the table into the ledger.
-- [ ] **Step 7:** Commit `snes: backgrounds by whole tile rows`.
+- [x] **Step 5:** `bash tools/dev.sh unit snes_` passes (`snes_fast_*`, and `test_snes_ppu_bg.c`'s count of tile rows).
+- [x] **Step 6:** Measure on the phone: all ten SNES scenes. Hashes `ok`; write the table into the ledger.
+- [x] **Step 7:** Commit `snes: backgrounds by whole tile rows`.
+
+*Result (phone A, hashes `ok`), Mcycles before → after: snes_demo 11.04 → 6.81, snes_dsp1 8.55 → 8.64, snes_gothicvania 10.33 → 6.18, snes_bot_manager 9.32 → 7.01, snes_pinkwall 10.83 → 6.80, snes_240p_pal 10.79 → 6.01, snes_superfx 9.96 → 7.76, snes_superfx_busy 28.08 → 25.76, snes_sa1 14.25 → 12.38, snes_sa1_busy 11.10 → 9.28 (a mode 7 scene: +1 %, code layout). `tile_row` turns the 8 × 8 bits of a row over their diagonal, the same dozen operations for every depth, in place of Step 2's multiply per plane, and returns the eight pixels in a `uint64_t` instead of `out[8]`. A row equal to the one before it is not decoded again: faster (snes_demo 7.47 → 6.81), and the debug build's row counter, which is part of the pinned states there, stays as it was.*
 
 ### Task 5: Layers and colour math over whole lines
 

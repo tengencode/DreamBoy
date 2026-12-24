@@ -32,8 +32,6 @@ static inline uint16_t vword(const snes_ppu_t *p, unsigned a) {
     return (uint16_t)(p->vram[a * 2] | p->vram[a * 2 + 1] << 8);
 }
 
-#define cgram snes_cgram
-
 /* The map entry for tile column tx, row ty (in map entries) of a BGnSC map: 32 x 32 screens, side by side. */
 static inline unsigned map_addr(uint8_t sc, unsigned tx, unsigned ty) {
     unsigned a = (unsigned)(sc & 0xFC) << 8 | (ty & 31) << 5 | (tx & 31);
@@ -42,85 +40,106 @@ static inline unsigned map_addr(uint8_t sc, unsigned tx, unsigned ty) {
     return a;
 }
 
-/* One row of a tile, 8 pixels at once: each a colour number (0 = transparent), left to right. */
-static void tile_row(snes_ppu_t *p, unsigned base, unsigned tile, unsigned row, int bpp, uint8_t out[8]) {
+/* One row of a tile: a byte a pixel, its colour number (0 = transparent), the left pixel in the low byte. */
+static uint64_t tile_row(snes_ppu_t *p, unsigned base, unsigned tile, unsigned row, int bpp) {
     unsigned a = base + tile * (unsigned)bpp * 4 + row; /* 8, 16 or 32 words a tile; planes in pairs, 8 words apart */
-    for (int i = 0; i < 8; i++) out[i] = 0;
-    for (int k = 0; k < bpp; k += 2) {
-        uint16_t wd = vword(p, a + (unsigned)k * 4);
-        for (int i = 0; i < 8; i++) out[i] |= (uint8_t)(((wd >> (7 - i)) & 1) << k | ((wd >> (15 - i)) & 1) << (k + 1));
-    }
+    uint64_t x = 0, t;
+    for (int k = 0; k < bpp; k += 2) x |= (uint64_t)vword(p, a + (unsigned)k * 4) << k * 8;
+    /* Byte k is plane k, a bit a pixel: the 8 x 8 bits turned over their diagonal make byte i pixel i, a bit a plane. */
+    t = (x ^ x >> 7) & 0x00AA00AA00AA00AAu, x ^= t ^ t << 7;
+    t = (x ^ x >> 14) & 0x0000CCCC0000CCCCu, x ^= t ^ t << 14;
+    t = (x ^ x >> 28) & 0x00000000F0F0F0F0u, x ^= t ^ t << 28;
 #ifndef NDEBUG
     p->tile_rows++;
 #endif
+    return __builtin_bswap64(x); /* bit 7 is the left pixel */
 }
 
-
-/* Layer bg's line. half: in modes 5 / 6 the half-pixel taken (1 odd: the main screen, 0 even: the sub screen).
- * field: >= 0 for modes 5 / 6 with interlace (BG row 2 x line + field), else -1. */
-static void bg_line(snes_ppu_t *p, int bg, int line, int half, int field, const uint8_t ranks[2], layer_t *out) {
-    int mode = p->bgmode & 7, bpp = depth[mode][bg];
-    bool hires = mode == 5 || mode == 6, big = p->bgmode >> (4 + bg) & 1;
-    bool opt = (mode == 2 || mode == 4 || mode == 6) && bg < 2;
-    unsigned base = (unsigned)(p->bgnba[bg >> 1] >> (bg & 1) * 4 & 15) << 12;
-    unsigned pal_base = mode == 0 ? (unsigned)bg * 32 : 0, pal_shift = (unsigned)bpp == 2 ? 2 : 4;
-    uint8_t sc = p->bgsc[bg];
-    unsigned msize = (p->mosaic & 1 << bg) ? (p->mosaic >> 4) + 1u : 1u;
-    if (msize > 1) line -= (line - p->mos_start) % (int)msize;
-    unsigned hofs0 = p->hofs[bg] & 0x3FF, vofs0 = p->vofs[bg] & 0x3FF, hofs = hofs0, vofs = vofs0;
-    int col_now = -1;
-    unsigned last_a = ~0u, last_key = ~0u; /* the map entry read last; the tile row decoded last */
-    uint8_t row_px[8] = {0};
-    uint16_t entry = 0;
-    for (int x = 0; x < 256; x++) {
-        int sx = x - x % (int)msize;
-        if (opt) {
-            /* Offset-per-tile: the column after the first takes BG3's map entries (row 0: H, row 1: V; mode 4: one
-             * row, bit 15 = V) when bit 13 (BG1) or 14 (BG2) is set. */
-            int col = (sx + (int)(hofs0 & 7)) >> 3;
-            if (col != col_now) {
-                col_now = col;
-                hofs = hofs0, vofs = vofs0;
-                if (col > 0) {
-                    unsigned tx = (unsigned)(col - 1) + (p->hofs[2] >> 3 & 0x7F), ty = p->vofs[2] >> 3 & 0x7F;
-                    uint16_t eh = vword(p, map_addr(p->bgsc[2], tx, ty));
-                    if (mode == 4) {
-                        if (eh & 0x2000 << bg) {
-                            if (eh & 0x8000) vofs = eh & 0x3FF;
-                            else hofs = (eh & 0x3F8) | (hofs0 & 7);
-                        }
-                    } else {
-                        uint16_t ev = vword(p, map_addr(p->bgsc[2], tx, ty + 1));
-                        if (eh & 0x2000 << bg) hofs = (eh & 0x3F8) | (hofs0 & 7);
-                        if (ev & 0x2000 << bg) vofs = ev & 0x3FF;
-                    }
-                }
-            }
+/* Offset-per-tile (modes 2, 4 and 6, BG1 and BG2): the scroll of screen column col. The columns after the first take
+ * BG3's map entries (row 0: H, row 1: V; mode 4: one row, bit 15 = V) when bit 13 (BG1) or 14 (BG2) is set. */
+static inline void tile_offset(const snes_ppu_t *p, int mode, int bg, int col, unsigned *hofs, unsigned *vofs) {
+    *hofs = p->hofs[bg] & 0x3FF, *vofs = p->vofs[bg] & 0x3FF;
+    if (col <= 0) return;
+    unsigned tx = (unsigned)(col - 1) + (p->hofs[2] >> 3 & 0x7F), ty = p->vofs[2] >> 3 & 0x7F, fine = *hofs & 7;
+    uint16_t eh = vword(p, map_addr(p->bgsc[2], tx, ty));
+    if (mode == 4) {
+        if (eh & 0x2000 << bg) {
+            if (eh & 0x8000) *vofs = eh & 0x3FF;
+            else *hofs = (eh & 0x3F8) | fine;
         }
-        unsigned X = hires ? (unsigned)sx * 2 + (unsigned)half + (hofs << 1) : (unsigned)sx + hofs;
-        unsigned Y = (field < 0 ? (unsigned)line : (unsigned)line * 2 + (unsigned)field) + vofs;
-        unsigned tw = hires || big ? 4 : 3, th = big ? 4 : 3; /* log2 of a map entry's size in pixels */
-        X &= (1u << (tw + 6)) - 1, Y &= (1u << (th + 6)) - 1; /* the 64-entry map's end */
-        unsigned a = map_addr(sc, X >> tw, Y >> th);
-        if (a != last_a) last_a = a, entry = vword(p, a);
-        bool hflip = entry & 0x4000, vflip = entry & 0x8000;
-        unsigned px_x = X & ((1u << tw) - 1), px_y = Y & ((1u << th) - 1);
-        if (hflip) px_x = ((1u << tw) - 1) - px_x;
-        if (vflip) px_y = ((1u << th) - 1) - px_y;
-        unsigned tile = ((entry & 0x3FF) + (px_x >> 3) + (px_y >> 3) * 16) & 0x3FF;
-        unsigned key = tile << 3 | (px_y & 7);
-        if (key != last_key) last_key = key, tile_row(p, base, tile, px_y & 7, bpp, row_px);
-        unsigned c = row_px[px_x & 7];
-        if (!c) {
-            out->rank[x] = 0;
-            continue;
-        }
-        unsigned pal = entry >> 10 & 7;
-        out->rank[x] = ranks[entry >> 13 & 1];
-        out->col[x] = bpp == 8 ? ((p->cgwsel & 1) ? snes_direct_colour(c, pal) : cgram(p, c)) : cgram(p, pal_base + (pal << pal_shift) + c);
+    } else {
+        uint16_t ev = vword(p, map_addr(p->bgsc[2], tx, ty + 1));
+        if (eh & 0x2000 << bg) *hofs = (eh & 0x3F8) | fine;
+        if (ev & 0x2000 << bg) *vofs = ev & 0x3FF;
     }
 }
 
+/* Layer bg's line, pal = the line's palette. half: in modes 5 / 6 the half-pixel taken (1 odd: the main screen, 0 even:
+ * the sub screen). field: >= 0 for modes 5 / 6 with interlace (BG row 2 x line + field), else -1. */
+static void bg_line(snes_ppu_t *p, const uint16_t pal[256], int bg, int line, int half, int field, const uint8_t ranks[2],
+                    layer_t *out) {
+    int mode = p->bgmode & 7, bpp = depth[mode][bg];
+    bool hires = mode == 5 || mode == 6, big = p->bgmode >> (4 + bg) & 1;
+    bool opt = (mode == 2 || mode == 4 || mode == 6) && bg < 2, direct = bpp == 8 && (p->cgwsel & 1);
+    unsigned base = (unsigned)(p->bgnba[bg >> 1] >> (bg & 1) * 4 & 15) << 12;
+    unsigned pal_base = mode == 0 ? (unsigned)bg * 32 : 0, pal_shift = bpp == 2 ? 2 : 4, pal_mask = bpp == 8 ? 0 : 7;
+    uint8_t sc = p->bgsc[bg];
+    unsigned msize = (p->mosaic & 1 << bg) ? (p->mosaic >> 4) + 1u : 1u;
+    unsigned hofs = p->hofs[bg] & 0x3FF, vofs = p->vofs[bg] & 0x3FF, fine = hofs & 7;
+    unsigned tw = hires || big ? 4 : 3, th = big ? 4 : 3; /* log2 of a map entry's size in pixels */
+    if (msize == 1 && !hires) { /* whole tile rows; the first and the last may stand over the line's ends */
+        uint16_t col[8 + 256 + 8];
+        uint8_t rank[8 + 256 + 8];
+        uint64_t row = 0;
+        unsigned last = ~0u; /* the tile row decoded last */
+        for (unsigned n = 0, at = 8 - fine; at < 8 + 256; n++, at += 8) {
+            if (opt) tile_offset(p, mode, bg, (int)n, &hofs, &vofs);
+            unsigned tx = n + (hofs >> 3), Y = (unsigned)line + vofs; /* tx: in 8-pixel columns */
+            uint16_t entry = vword(p, map_addr(sc, tx >> (tw - 3), Y >> th));
+            if (entry & 0x8000) Y = ~Y;
+            if (entry & 0x4000) tx = ~tx;
+            unsigned tile = (entry + (big ? (tx & 1) + (Y & 8) * 2 : 0)) & 0x3FF, key = tile << 3 | (Y & 7);
+            if (key != last) last = key, row = tile_row(p, base, tile, Y & 7, bpp);
+            uint64_t px = row;
+            if (!px) {
+                memset(rank + at, 0, 8);
+                continue;
+            }
+            if (entry & 0x4000) px = __builtin_bswap64(px);
+            const uint64_t low7 = 0x7F7F7F7F7F7F7F7Fu;
+            uint64_t r = ((((px & low7) + low7) | px) >> 7 & 0x0101010101010101u) * ranks[entry >> 13 & 1];
+            memcpy(rank + at, &r, 8);
+            unsigned group = entry >> 10 & 7;
+            const uint16_t *colours = pal + pal_base + ((group & pal_mask) << pal_shift);
+            for (int i = 0; i < 8; i++, px >>= 8)
+                col[at + (unsigned)i] = direct ? snes_direct_colour(px & 255, group) : colours[px & 255];
+        }
+        memcpy(out->rank, rank + 8, sizeof out->rank);
+        memcpy(out->col, col + 8, sizeof out->col);
+        return;
+    }
+    if (msize > 1) line -= (line - p->mos_start) % (int)msize;
+    int col_now = -1;
+    unsigned last_a = ~0u, last_key = ~0u; /* the map entry read last; the tile row decoded last */
+    uint64_t row_px = 0;
+    uint16_t entry = 0;
+    for (int x = 0; x < 256; x++) {
+        int sx = x - x % (int)msize, col = (sx + (int)fine) >> 3;
+        if (opt && col != col_now) col_now = col, tile_offset(p, mode, bg, col, &hofs, &vofs);
+        unsigned X = hires ? (unsigned)sx * 2 + (unsigned)half + (hofs << 1) : (unsigned)sx + hofs;
+        unsigned Y = (field < 0 ? (unsigned)line : (unsigned)line * 2 + (unsigned)field) + vofs;
+        unsigned a = map_addr(sc, X >> tw, Y >> th);
+        if (a != last_a) last_a = a, entry = vword(p, a);
+        if (entry & 0x4000) X = ~X;
+        if (entry & 0x8000) Y = ~Y;
+        unsigned tile = (entry + (tw == 4 ? X >> 3 & 1 : 0) + (big ? (Y & 8) * 2 : 0)) & 0x3FF;
+        unsigned key = tile << 3 | (Y & 7);
+        if (key != last_key) last_key = key, row_px = tile_row(p, base, tile, Y & 7, bpp);
+        unsigned c = row_px >> (X & 7) * 8 & 255, group = entry >> 10 & 7;
+        out->rank[x] = c ? ranks[entry >> 13 & 1] : 0;
+        out->col[x] = direct ? snes_direct_colour(c, group) : pal[pal_base + ((group & pal_mask) << pal_shift) + c];
+    }
+}
 
 /* The OBSEL size pairs: width and height of the small and the large sprite. */
 static const uint8_t obj_size[8][2][2] = {{{8, 8}, {16, 16}},   {{8, 8}, {32, 32}},   {{8, 8}, {64, 64}},
@@ -129,7 +148,7 @@ static const uint8_t obj_size[8][2][2] = {{{8, 8}, {16, 16}},   {{8, 8}, {32, 32
 
 /* The sprites of one line into o; pal4[x] is set where the sprite pixel's palette is 4-7 (only those take colour
  * math). Sets STAT77's range-over and time-over flags. */
-static void obj_line(snes_t *s, int line, const uint8_t ranks[4], layer_t *o, uint8_t pal4[256]) {
+static void obj_line(snes_t *s, const uint16_t pal[256], int line, const uint8_t ranks[4], layer_t *o, uint8_t pal4[256]) {
     snes_ppu_t *p = &s->ppu;
     memset(o->rank, 0, sizeof o->rank);
     int sz = p->obsel >> 5, field = (p->setini & 2) ? s->io.field : -1;
@@ -177,20 +196,19 @@ draw:
         int wd = obj_size[sz][big][0], ht = obj_size[sz][big][1], r = rows[j];
         bool hflip = e[3] & 0x40;
         if (e[3] & 0x80) r = ht - 1 - r;
-        unsigned pal = e[3] >> 1 & 7, name = (unsigned)e[2] | (e[3] & 1u) << 8;
+        unsigned group = e[3] >> 1 & 7, name = (unsigned)e[2] | (e[3] & 1u) << 8;
         uint8_t rank = ranks[e[3] >> 4 & 3];
         for (int c = 0; c < wd / 8; c++) {
             if (!(cols[j] & 1 << c)) continue;
             int tc = hflip ? wd / 8 - 1 - c : c;
             /* The tile grid is 16 wide: column and row add to the name's low and high nibbles separately. */
             unsigned t = ((name + (unsigned)tc) & 0x0F) | ((name + ((unsigned)r >> 3 << 4)) & 0xF0);
-            uint8_t px[8];
-            tile_row(p, base + (name & 0x100 ? gap : 0), t, (unsigned)r & 7, 4, px);
+            uint64_t px = tile_row(p, base + (name & 0x100 ? gap : 0), t, (unsigned)r & 7, 4);
             for (int k = 0; k < 8; k++) {
                 int X = x + c * 8 + k;
-                unsigned v = px[hflip ? 7 - k : k];
+                unsigned v = px >> (hflip ? 7 - k : k) * 8 & 255;
                 if (X < 0 || X > 255 || !v || o->rank[X]) continue;
-                o->rank[X] = rank, o->col[X] = cgram(p, 128 + pal * 16 + v), pal4[X] = pal >= 4;
+                o->rank[X] = rank, o->col[X] = pal[128 + group * 16 + v], pal4[X] = group >= 4;
             }
         }
     }
@@ -290,6 +308,8 @@ void snes_ppu_draw_line(snes_t *s, int line) {
                                         : obj_m2;
     int field = hires && (p->setini & 1) ? s->io.field : -1;
     uint8_t on = p->tm | p->ts;
+    uint16_t pal[256]; /* the palette as it is on this line */
+    for (unsigned i = 0; i < 256; i++) pal[i] = snes_cgram(p, i);
     layer_t lm[5], ls[4], none;
     const layer_t *main_l[5], *sub_l[5];
     uint8_t pal4[256];
@@ -302,20 +322,20 @@ void snes_ppu_draw_line(snes_t *s, int line) {
             continue;
         }
         if (!depth[mode][bg]) continue;
-        if (p->tm & 1 << bg) bg_line(p, bg, line, 1, field, ranks[bg], &lm[bg]), main_l[bg] = &lm[bg];
+        if (p->tm & 1 << bg) bg_line(p, pal, bg, line, 1, field, ranks[bg], &lm[bg]), main_l[bg] = &lm[bg];
         if (p->ts & 1 << bg) {
-            if (hires || !(p->tm & 1 << bg)) bg_line(p, bg, line, 0, field, ranks[bg], &ls[bg]), sub_l[bg] = &ls[bg];
+            if (hires || !(p->tm & 1 << bg)) bg_line(p, pal, bg, line, 0, field, ranks[bg], &ls[bg]), sub_l[bg] = &ls[bg];
             else sub_l[bg] = &lm[bg];
         }
     }
     main_l[SRC_OBJ] = sub_l[SRC_OBJ] = &none;
-    if (on & 0x10) obj_line(s, line, oranks, &lm[SRC_OBJ], pal4), main_l[SRC_OBJ] = sub_l[SRC_OBJ] = &lm[SRC_OBJ];
+    if (on & 0x10) obj_line(s, pal, line, oranks, &lm[SRC_OBJ], pal4), main_l[SRC_OBJ] = sub_l[SRC_OBJ] = &lm[SRC_OBJ];
     uint8_t win[256];
     snes_window_line(p, win);
     uint8_t msrc[256], ssrc[256];
     screen(main_l, p->tm, p->tmw, win, msrc);
     screen(sub_l, p->ts, p->tsw, win, ssrc);
-    uint16_t back = cgram(p, 0), fixed = (uint16_t)(p->coldata[0] | p->coldata[1] << 5 | p->coldata[2] << 10);
+    uint16_t back = pal[0], fixed = (uint16_t)(p->coldata[0] | p->coldata[1] << 5 | p->coldata[2] << 10);
     unsigned clip_v = p->cgwsel >> 6, stop_v = p->cgwsel >> 4 & 3;
     for (int x = 0; x < 256; x++) {
         unsigned m = msrc[x], sb = ssrc[x];

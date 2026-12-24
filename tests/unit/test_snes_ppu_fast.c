@@ -309,6 +309,16 @@ static uint32_t rnd(void) {
     return seed;
 }
 
+/* The picture registers a game can change between two lines. */
+enum { REGS = 26 };
+static uint8_t *reg(snes_ppu_t *p, unsigned i) {
+    uint8_t *const regs[REGS] = {&p->obsel,  &p->bgmode, &p->bgsc[0], &p->bgsc[1],  &p->bgsc[2], &p->bgsc[3], &p->bgnba[0],
+                                 &p->bgnba[1], &p->m7sel, &p->w12sel, &p->w34sel,   &p->wobjsel, &p->wh[0],   &p->wh[1],
+                                 &p->wh[2],  &p->wh[3],  &p->wbglog,  &p->wobjlog,  &p->tm,      &p->ts,      &p->setini,
+                                 &p->mosaic, &p->tmw,    &p->tsw,     &p->cgwsel,   &p->cgadsub};
+    return regs[i];
+}
+
 /* Random memories and picture registers: transparent pixels common, the features that switch whole steps off (mosaic,
  * windows, colour math, clipping) off often enough, never forced blank. */
 static void random_ppu(snes_t *s) {
@@ -319,10 +329,7 @@ static void random_ppu(snes_t *s) {
     }
     for (size_t i = 0; i < sizeof p->cgram; i++) p->cgram[i] = (uint8_t)(rnd() >> 8);
     for (size_t i = 0; i < sizeof p->oam; i++) p->oam[i] = (uint8_t)(rnd() >> 8);
-    uint8_t *const regs[] = {&p->obsel,   &p->bgmode,  &p->bgsc[0], &p->bgsc[1], &p->bgsc[2], &p->bgsc[3], &p->bgnba[0],
-                             &p->bgnba[1], &p->m7sel,  &p->w12sel,  &p->w34sel,  &p->wobjsel, &p->wh[0],   &p->wh[1],
-                             &p->wh[2],   &p->wh[3],   &p->wbglog,  &p->wobjlog, &p->tm,      &p->ts,      &p->setini};
-    for (size_t i = 0; i < sizeof regs / sizeof regs[0]; i++) *regs[i] = (uint8_t)(rnd() >> 8);
+    for (unsigned i = 0; i < REGS; i++) *reg(p, i) = (uint8_t)(rnd() >> 8);
     p->inidisp = rnd() & 256 ? 15 : rnd() >> 8 & 15;
     p->mosaic = rnd() >> 8 & 3 ? 0 : (uint8_t)(rnd() >> 8);
     p->tmw = rnd() & 256 ? 0 : (uint8_t)(rnd() >> 8);
@@ -396,4 +403,55 @@ TEST(snes_fast_window_edges) {
     p.tmw = p.tsw = 0xE0, p.cgwsel = 0x0F; /* no layer uses a window: nothing is covered */
     snes_window_line(&p, win);
     CHECK(!memcmp(win, none, 256));
+}
+
+/* Modes 0-4, both tile sizes, every map size and every horizontal scroll, the vertical one moving with it: random maps
+ * hold every flip. One layer a line, each at every fine position. */
+TEST(snes_fast_scroll_wrap) {
+    snes_t *a = machine(), *b = machine();
+    seed = 0x5C2011;
+    int bad = 0;
+    for (unsigned c = 0; c < 40; c++) {
+        random_ppu(a);
+        snes_ppu_t *p = &a->ppu;
+        p->inidisp = 15, p->mosaic = p->tmw = p->cgwsel = p->cgadsub = p->ts = p->setini = 0, a->io.overscan = false;
+        p->bgmode = (uint8_t)(c % 5 | (c / 5 & 1 ? 0xF0 : 0));
+        for (int bg = 0; bg < 4; bg++) p->bgsc[bg] = (uint8_t)((p->bgsc[bg] & 0xFC) | (c / 10));
+        same(b, a);
+        for (unsigned h = 0; h < 1024; h++) {
+            int line = 1 + (int)(h % 224);
+            unsigned at = (unsigned)(line - 1) * SNES_WIDTH;
+            for (int k = 0; k < 2; k++) {
+                snes_ppu_t *q = k ? &b->ppu : &a->ppu;
+                q->tm = (uint8_t)(1 << ((h ^ h >> 3 ^ h >> 6) & 3));
+                for (int bg = 0; bg < 4; bg++) q->hofs[bg] = (uint16_t)h, q->vofs[bg] = h * 7 & 0x3FF;
+            }
+            snes_ppu_draw_line(a, line), ref_draw_line(b, line);
+            bad += memcmp(a->fb + at, b->fb + at, SNES_WIDTH * 2) != 0;
+        }
+    }
+    CHECK_EQ(bad, 0);
+    snes_destroy(a), snes_destroy(b);
+}
+
+/* A game that changes one thing before every line (HDMA): nothing worked out for one line may live on into the next. */
+TEST(snes_fast_line_by_line_changes) {
+    snes_t *a = machine(), *b = machine();
+    seed = 0x11E5;
+    for (int n = 0; n < 20; n++) {
+        random_ppu(a), same(b, a);
+        for (int line = 1; line <= 224; line++) {
+            snes_ppu_t *p = &a->ppu;
+            unsigned what = rnd() >> 8 & 3, i = rnd() >> 8;
+            uint8_t v = (uint8_t)(rnd() >> 8);
+            if (what == 0) *reg(p, i % REGS) = v;
+            else if (what == 1) p->cgram[i & 511] = v;
+            else if (what == 2) p->vram[i & 0xFFFF] = v;
+            else p->hofs[i & 3] = v, p->vofs[i >> 2 & 3] = v;
+            b->ppu = a->ppu;
+            snes_ppu_draw_line(a, line), ref_draw_line(b, line);
+        }
+        CHECK(!memcmp(a->fb, b->fb, sizeof a->fb));
+    }
+    snes_destroy(a), snes_destroy(b);
 }
