@@ -59,7 +59,7 @@ Spec §3: "If it is not connected when 21b is done, 21d goes ahead and 21c is do
 | Speed below the floor | Task 14, if it happens | decision (spec §2) |
 | The laptop on mains power for one `bench --runs 3 --check` | Task 13 (else it stays open and Task 14 asks again) | the user's step; 21b Task 13 left it open |
 | OK to restart the phone emulator | only if it hangs | asked at that moment (`CLAUDE.md`) |
-| 1.6.1, unreleased on `main` | Task 15 | decision: release 1.6.1 first, or let 1.7.0 carry its fix (then 1.7.0's notes name it) |
+| 1.6.1 | Task 15 | settled: released first, on 2026-12-24 (`v1.6.1`), so 1.7.0's notes need not name its fix |
 | The 20-topic limit on GitHub (`snes`, `snes-emulator` need two old topics dropped) | Task 15 | decision; this plan proposes dropping `gameboy-advance-emulator` and `gbc-emulator` |
 | OK to push, tag and publish 1.7.0 | Task 15 | the user's word at that moment (spec §13 step 5) |
 
@@ -697,8 +697,9 @@ needs the user"; §5's post drafts and a new "Release notes and a short post for
   "Open one game", a controller's X bound to another button, then 1.7.0 over it with the data kept: the card says
   SNES, the game plays, the binding is kept, the other consoles' games and saves open; the release app removed
   again); `python tools/public_scan.py --history` says `clean`.
-- [ ] **Step 2:** **Stop for the user's word**, with the two open decisions of "What needs the user" (1.6.1 first or
-  folded in; the two topics to drop). Then `git checkout main && git merge --no-ff refs/heads/milestone-21`, the
+- [ ] **Step 2:** **Stop for the user's word**, with the one open decision of "What needs the user" (the two topics to drop;
+  1.6.1 was released first, on 2026-12-24). `main` has one commit the branch lacks, `docs: DreamBoy 1.6.1 is released`;
+  the branch says the same in its own documents, so on a conflict keep the branch's side. Then `git checkout main && git merge --no-ff refs/heads/milestone-21`, the
   history scan again, tag `v1.7.0`, `git push origin main` and `git push origin v1.7.0`, `gh release create v1.7.0`
   with the APK and the 1.7.0 notes from `docs/RELEASE.md` §5, `gh repo edit` with §4's description and topics.
 - [ ] **Step 3:** Milestone exit: `docs/PROGRESS.md` (milestone 21 done, the counts, Next = milestone 22's
