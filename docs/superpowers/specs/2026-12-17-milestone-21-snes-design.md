@@ -3,7 +3,7 @@
 **Date:** 2026-12-17
 **Status:** **Approved by the user 2026-12-17** ("Approve, downloads OK"), after brainstorming with them the same day.
 With the approval the user also gave **the OK for the test-ROM and homebrew downloads** (§13 step 2); publishing 1.7.0
-still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); building on branch `milestone-21` (**21a done 2026-12-19**, all 18 tasks). **21b's plan:** `docs/superpowers/plans/2026-12-19-milestone-21b-snes-chips.md` (written 2026-12-19, 13 tasks; **approved by the user 2026-12-19 with the OK for §10.2's downloads**; built on the same branch, **21b done 2026-12-21**, all 13 tasks: both chips are complete on the PC with their own test ROMs; §10.2's result is below it and in `docs/PROGRESS.md`, 21b Task 13). **21d's plan:** `docs/superpowers/plans/2026-12-21-milestone-21d-snes-app.md` (written 2026-12-21, 15 tasks, one plan — §3's split was not used; **approved by the user 2026-12-22**, Tasks 1–13 done 2026-12-23; its Tasks 1–13 need no phone, Task 14 waits for phone B and 21c, Task 15 for the user's OK to publish). 21c has no plan yet: it starts when phone B is connected. Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
+still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); building on branch `milestone-21` (**21a done 2026-12-19**, all 18 tasks). **21b's plan:** `docs/superpowers/plans/2026-12-19-milestone-21b-snes-chips.md` (written 2026-12-19, 13 tasks; **approved by the user 2026-12-19 with the OK for §10.2's downloads**; built on the same branch, **21b done 2026-12-21**, all 13 tasks: both chips are complete on the PC with their own test ROMs; §10.2's result is below it and in `docs/PROGRESS.md`, 21b Task 13). **21d's plan:** `docs/superpowers/plans/2026-12-21-milestone-21d-snes-app.md` (written 2026-12-21, 15 tasks, one plan — §3's split was not used; **approved by the user 2026-12-22**, Tasks 1–13 done 2026-12-23; its Tasks 1–13 need no phone, Task 14 waits for 21c, Task 15 for the user's OK to publish). **21c's plan:** `docs/superpowers/plans/2026-12-24-milestone-21c-snes-speed.md` (written 2026-12-24, 9 tasks, waiting for the user's approval; measured on phone A, which the user chose that day in place of phone B). Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
 happens when a test game is missing, what DSP-1 may be built from, IPS patches and copier headers, the Super FX RAM
 size, the width of the key path).
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones, row 21).
@@ -420,6 +420,8 @@ fingerprints, states and rewind).
 
 ### 10.3 Part 21c — speed
 - Every core's scenes measured on phone B's small core, and the PC-to-phone ratio for plain C recorded.
+  *(2026-12-24: measured on phone A by the user's choice; ratio 7.3–9.3, about 8.2 on average; how phone A compares with
+  phone B is in 21c's plan, "The baseline".)*
 - The aim met: 3× for plain and DSP-1 scenes, 2× for Super FX and SA-1 scenes. Or, from the floor (2× / 1.3×) up, the
   profile shows no further step worth its work: then the reached numbers are reported and the release may ship. Below the
   floor: the user is asked.

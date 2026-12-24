@@ -34,6 +34,8 @@ in "Review Focus" below).
 
 21c is its own part with its own plan (spec §3, §5.10, §10.3); it needs phone B over USB and is **not** in this plan.
 Spec §3: "If it is not connected when 21b is done, 21d goes ahead and 21c is done before the release."
+**Since 2026-12-24:** 21c has its plan (`docs/superpowers/plans/2026-12-24-milestone-21c-snes-speed.md`), measured on **phone A**, which the
+user chose that day. Where this plan says phone B for 21c, read phone A; Task 14 starts when 21c is done.
 
 - **Tasks 1–13 need no phone.** They run on the PC and the phone emulator, one after another, without waiting.
 - **Before every task, `adb devices`.** If phone B is listed: finish the task in hand, then tell the user and start
