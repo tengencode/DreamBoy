@@ -72,7 +72,7 @@ needs anything else from the internet, it stops and asks.
 
 ## Global Constraints
 
-- Branch **`milestone-21`** (21a's and 21b's, unmerged, unpushed); merged into `main` with `--no-ff` in Task 15. Push,
+- Branch **`milestone-21`** (21a's and 21b's, unmerged; pushed 2026-12-24); merged into `main` with `--no-ff` in Task 15. Push,
   tag, release and `gh repo edit` only on the user's word at that moment.
 - Test-first; one commit per task; commit messages end with the Co-Authored-By trailer the session's attribution
   names. `ponytail` before code, `ponytail-review` on each finished task's diff; **every new or changed piece of UI
