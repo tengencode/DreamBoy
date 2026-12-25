@@ -3,7 +3,7 @@
 **Date:** 2026-12-17
 **Status:** **Approved by the user 2026-12-17** ("Approve, downloads OK"), after brainstorming with them the same day.
 With the approval the user also gave **the OK for the test-ROM and homebrew downloads** (§13 step 2); publishing 1.7.0
-still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); building on branch `milestone-21` (**21a done 2026-12-19**, all 18 tasks). **21b's plan:** `docs/superpowers/plans/2026-12-19-milestone-21b-snes-chips.md` (written 2026-12-19, 13 tasks; **approved by the user 2026-12-19 with the OK for §10.2's downloads**; built on the same branch, **21b done 2026-12-21**, all 13 tasks: both chips are complete on the PC with their own test ROMs; §10.2's result is below it and in `docs/PROGRESS.md`, 21b Task 13). **21d's plan:** `docs/superpowers/plans/2026-12-21-milestone-21d-snes-app.md` (written 2026-12-21, 15 tasks, one plan — §3's split was not used; **approved by the user 2026-12-22**, Tasks 1–13 done 2026-12-23; its Tasks 1–13 need no phone, Task 14 is next now that 21c is done, Task 15 for the user's OK to publish). **21c's plan:** `docs/superpowers/plans/2026-12-24-milestone-21c-snes-speed.md` (written 2026-12-24, 9 tasks, approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A); measured on phone A, which the user chose that day in place of phone B; **21c done 2026-12-24**, all 9 tasks, §10.3's result is below it). Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
+still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); building on branch `milestone-21` (**21a done 2026-12-19**, all 18 tasks). **21b's plan:** `docs/superpowers/plans/2026-12-19-milestone-21b-snes-chips.md` (written 2026-12-19, 13 tasks; **approved by the user 2026-12-19 with the OK for §10.2's downloads**; built on the same branch, **21b done 2026-12-21**, all 13 tasks: both chips are complete on the PC with their own test ROMs; §10.2's result is below it and in `docs/PROGRESS.md`, 21b Task 13). **21d's plan:** `docs/superpowers/plans/2026-12-21-milestone-21d-snes-app.md` (written 2026-12-21, 15 tasks, one plan — §3's split was not used; **approved by the user 2026-12-22**, Tasks 1–13 done 2026-12-23, Task 14 (the check on phone A) 2026-12-24; only Task 15, the release, is left, for the user's OK to publish). **21c's plan:** `docs/superpowers/plans/2026-12-24-milestone-21c-snes-speed.md` (written 2026-12-24, 9 tasks, approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A); measured on phone A, which the user chose that day in place of phone B; **21c done 2026-12-24**, all 9 tasks, §10.3's result is below it). Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
 happens when a test game is missing, what DSP-1 may be built from, IPS patches and copier headers, the Super FX RAM
 size, the width of the key path).
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones, row 21).
@@ -448,6 +448,10 @@ Game F (NES) runs at 3.48×, under milestone 19's 4×: the user was asked and wa
   other consoles still open and play.
 - §10.3 met. Release 1.7.0 built, checked and — on the user's OK — published.
 
+*Phone check (2026-12-24): met, on phone A by the user's choice.* "Show speed" at fast-forward's Max: plain 24–33×, HiROM 33–35×, European 42–44×, DSP-1 21×, Super FX 22–23×
+(8.6× in the scene where it never stops), SA-1 11×, all with our test programs or homebrew; the other consoles open and play. No real game has proven Super FX, SA-1, DSP-1, HiROM,
+ExLoROM, ExHiROM, battery RAM or European cartridges: the user chose to release with a note about it (§2). Publishing is 21d's Task 15.
+
 ## 11. Constraints
 - Everything in `CLAUDE.md`: test-first, one commit per task, one task per new session, ponytail for code, impeccable +
   `DESIGN.md` for UI, documents updated every task, Claude runs every test itself, the public-safe rule (test data uses
@@ -477,5 +481,5 @@ Game F (NES) runs at 3.48×, under milestone 19's 4×: the user was asked and wa
    VitorVilela7's SA-1 speed test, about 2.1 MB, free to download, none committed.
 3. **Put their own SNES games into the Downloads folder** (§2), before 21a's game check; the Super FX and SA-1 ones
    before 21b's.
-4. **Connect phone B over USB** for 21c, and again for the release check.
+4. ✅ **Connect a phone over USB** for 21c, and again for the release check (phone A, 2026-12-24).
 5. **The OK to push and publish 1.7.0**, when §10 is met.

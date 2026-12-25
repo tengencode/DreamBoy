@@ -35,14 +35,14 @@ in "Review Focus" below).
 21c is its own part with its own plan (spec §3, §5.10, §10.3); it needs phone B over USB and is **not** in this plan.
 Spec §3: "If it is not connected when 21b is done, 21d goes ahead and 21c is done before the release."
 **Since 2026-12-24:** 21c has its plan (`docs/superpowers/plans/2026-12-24-milestone-21c-snes-speed.md`), measured on **phone A**, which the
-user chose that day. Where this plan says phone B for 21c, read phone A. **21c is done (2026-12-24) and §10.3 is met, so Task 14 can start.**
+user chose that day. Where this plan says phone B for 21c and Task 14, read phone A. **21c is done (2026-12-24) and §10.3 is met; Task 14 was done the same day.**
 
 - **Tasks 1–13 need no phone.** They run on the PC and the phone emulator, one after another, without waiting.
 - **Before every task, `adb devices`.** If phone B is listed: finish the task in hand, then tell the user and start
   21c in its own session (measure first with `bash tools/dev.sh phone-bench --runs 3`, then write 21c's plan); 21d
   goes on after it. 21c may change `core_snes/`; 21d does not, so the two do not collide in files, but they must not
   run at the same time in this checkout.
-- **Task 14 is the gate.** It waits for phone B: 21c done (§10.3 met — the aim, or from the floor of 2× plain and
+- **Task 14 is the gate (passed 2026-12-24, on phone A).** It waited for: 21c done (§10.3 met — the aim, or from the floor of 2× plain and
   1.3× Super FX / SA-1 up with no further step worth its work) and §10.4's phone check. Below the floor, **the user is
   asked** (spec §2). Without a phone when Task 13 is done, the work stops there and says so: nothing is released on
   the PC estimate alone, unless the user decides that.
@@ -56,9 +56,9 @@ user chose that day. Where this plan says phone B for 21c, read phone A. **21c i
 |---|---|---|
 | Approve this plan | before Task 1 | approval |
 | Their own SNES games in `~/Downloads` (spec §13 step 3) | any time before Task 14 | optional; without them Task 14 names each cartridge type no real game has proven and the user chooses: wait, or release with a line in the notes (spec §2) |
-| Connect phone B over USB | for 21c and Task 14 | the user's step (spec §13 step 4) |
-| OK to install on phone B | Task 14 | asked at that moment |
-| Speed below the floor | Task 14, if it happens | decision (spec §2) |
+| Connect a phone over USB | for 21c and Task 14 | ✅ phone A, 2026-12-24 (spec §13 step 4) |
+| OK to install on the phone | Task 14 | ✅ given 2026-12-24 for phone A ("Yes, back up first") |
+| Speed below the floor | Task 14, if it happens | did not happen (2026-12-24) |
 | The laptop on mains power for one `bench --runs 3 --check` | Task 13 (else it stays open and Task 14 asks again) | the user's step; 21b Task 13 left it open |
 | OK to restart the phone emulator | only if it hangs | asked at that moment (`CLAUDE.md`) |
 | 1.6.1 | Task 15 | settled: released first, on 2026-12-24 (`v1.6.1`), so 1.7.0's notes need not name its fix |
@@ -668,27 +668,30 @@ needs the user"; §5's post drafts and a new "Release notes and a short post for
 ### Task 14: Phone B — the speed gate and the real-phone check
 
 **Waits for a phone over USB** (phone A since 2026-12-24). Nothing in this task runs on the PC estimate.
-**21c is done (2026-12-24, §10.3 met; numbers in its plan, Task 9): Step 2 is answered, start with Steps 1 and 3.**
+**Done 2026-12-24 on phone A** (21c was done the same day, §10.3 met; numbers in its plan, Task 9).
 
-- [ ] **Step 1:** `adb devices`. **No phone connected:** write into `docs/PROGRESS.md` (Next and Notes) that 21d
+- [x] **Step 1:** `adb devices`. **No phone connected:** write into `docs/PROGRESS.md` (Next and Notes) that 21d
   stands at Task 14 and what it waits for — phone B over USB for 21c and this task — commit `milestone 21d: waiting
   for phone B`, tell the user, and **stop**. Do not go to Task 15.
-- [ ] **Step 2 (phone B connected, 21c not done):** 21c first, in its own session with its own plan (spec §10.3:
+- [x] **Step 2 (phone B connected, 21c not done):** 21c first, in its own session with its own plan (spec §10.3:
   every core measured, the PC-to-phone ratio recorded, the SNES scenes made faster until the aim or the floor rule,
   every fingerprint the same with the fast pieces on and off, and the phone checks open from milestones 18 to 20).
   Come back here when 21c's exit says §10.3 is met, or the user has decided on numbers below the floor.
-- [ ] **Step 3 (21c done):** if 21c changed `core_snes/`, run Task 13 Step 4's tests again. Then **ask the user
+- [x] **Step 3 (21c done):** if 21c changed `core_snes/`, run Task 13 Step 4's tests again. Then **ask the user
   before installing anything on the phone**; on their OK install the release build over what is there (`adb install
   -r`, data kept) and check spec §10.4's phone list: "Show speed" while playing one game of each cartridge type —
   the user's own games where they have come, else our test programs (`snes_demo`, `snes_dsp1`, `snes_superfx`,
   `snes_sa1`, a homebrew game) — at or above 2× (plain, DSP-1) and 1.3× (Super FX, SA-1) through fast-forward's Max;
   the picture and sound right at normal speed; a GBA, a Game Boy, an NES and a Sega game still open and play.
-- [ ] **Step 4:** **The user's decisions before the release** (ask once, with the facts): each cartridge type no real
+  *(Done 2026-12-24 on phone A with the user's OK: 1.7.0 over 1.3.0, data kept. Every speed is far over its floor; the
+  table and the tests that were run or taken over are in `docs/PROGRESS.md`, 21d Task 14.)*
+- [x] **Step 4:** **The user's decisions before the release** (ask once, with the facts): each cartridge type no real
   game has proven (look in `~/Downloads` again for `.sfc` / `.smc` files; if some have come, play, check and lock
   them first as 21a's Task 18 did, names only in the gitignored local files) — wait, or release with the line in the
   notes; and, if any speed is under the floor, what to do. Write the answers into the 1.7.0 notes' placeholder
   paragraph (Task 12) and `docs/PROGRESS.md`.
-- [ ] **Step 5:** Commit `milestone 21d: the phone check`.
+  *(2026-12-24: no SNES game in `~/Downloads`. The user chose "Release with a note". No speed is under its floor.)*
+- [x] **Step 5:** Commit `milestone 21d: the phone check`.
 
 ### Task 15: The release
 

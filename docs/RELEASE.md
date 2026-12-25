@@ -172,8 +172,12 @@ A pull request to a list that has an Android-emulator or GBA-emulator section, o
 > each pair of pixels blended into one. SNES games have no rumble, tilt, clock or colour correction. Not supported: the
 > mouse, the light guns, a second player, and the rarer cartridge chips.
 >
-> _[Task 14 fills this in: cartridge types proven only by test programs so far, not by a real game (today: Super FX, SA-1,
-> DSP-1, HiROM, ExLoROM, ExHiROM, battery saves, European games), and the speed measured on a real phone.]_
+> **Tried only with test programs so far, not with a commercial game:** cartridges with the Super FX, SA-1 or DSP-1 chip,
+> the HiROM, ExLoROM and ExHiROM kinds, battery saves and European games. Free homebrew SNES games run. If one of your
+> games doesn't work, report it: https://github.com/tengencode/DreamBoy/issues
+>
+> **Speed:** on a recent phone with Android 16, every cartridge type ran at full speed, and fast-forward's Max reached 8
+> times that speed or more. An older or cheaper phone fast-forwards less.
 >
 > Nothing changes for your other games, saves and states. Update by installing the new APK over the old one (or let
 > Obtainium do it): https://github.com/tengencode/DreamBoy/releases/latest
