@@ -697,12 +697,14 @@ needs the user"; §5's post drafts and a new "Release notes and a short post for
 
 **Waits for Task 14 and for the user's word.**
 
-- [ ] **Step 1:** `bash tools/dev.sh apk-release` (the user's key, `docs/RELEASE.md` §3); check the APK as for 1.6.0
+- [x] **Step 1:** `bash tools/dev.sh apk-release` (the user's key, `docs/RELEASE.md` §3); check the APK as for 1.6.0
   (§3 steps 4–5: package, `versionCode` 9, `versionName` 1.7.0, not debuggable, the user's certificate; the public
   scan of the APK's files); the update test on the phone emulator (the released 1.6.0 APK, an `.sfc` opened with
   "Open one game", a controller's X bound to another button, then 1.7.0 over it with the data kept: the card says
   SNES, the game plays, the binding is kept, the other consoles' games and saves open; the release app removed
   again); `python tools/public_scan.py --history` says `clean`.
+  *(Done 2026-12-24. Ruling: 1.6.1 has been released since this was written, so the update was tried from 1.6.1 and from
+  1.6.0; both passed. Results in `docs/PROGRESS.md`, 21d Task 15.)*
 - [ ] **Step 2:** **Stop for the user's word**, with the one open decision of "What needs the user" (the two topics to drop;
   1.6.1 was released first, on 2026-12-24). `main` has one commit the branch lacks, `docs: DreamBoy 1.6.1 is released`;
   the branch says the same in its own documents, so on a conflict keep the branch's side. Then `git checkout main && git merge --no-ff refs/heads/milestone-21`, the

@@ -176,8 +176,8 @@ A pull request to a list that has an Android-emulator or GBA-emulator section, o
 > the HiROM, ExLoROM and ExHiROM kinds, battery saves and European games. Free homebrew SNES games run. If one of your
 > games doesn't work, report it: https://github.com/tengencode/DreamBoy/issues
 >
-> **Speed:** on a recent phone with Android 16, every cartridge type ran at full speed, and fast-forward's Max reached 8
-> times that speed or more. An older or cheaper phone fast-forwards less.
+> **Speed:** on a recent phone with Android 16, plain, HiROM, DSP-1, Super FX and SA-1 programs ran at full
+> speed, and fast-forward's Max reached 8 times that speed or more. An older or cheaper phone fast-forwards less.
 >
 > Nothing changes for your other games, saves and states. Update by installing the new APK over the old one (or let
 > Obtainium do it): https://github.com/tengencode/DreamBoy/releases/latest
