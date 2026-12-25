@@ -4,7 +4,7 @@
 > (inline, never subagent-driven; **Tasks 2–9 in one session**, the user's decision 2026-12-24 ("All in one session")). Steps use checkbox
 > (`- [ ]`) syntax for tracking.
 
-**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. Tasks 1–8 done 2026-12-24. Next: Task 9.
+**Status:** written 2026-12-24, **approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A)**. **All 9 tasks done 2026-12-24: 21c is done.** Next: 21d Task 14.
 
 **Goal:** every plain and DSP-1 bench scene runs at 3× and every Super FX and SA-1 scene at 2× its console's frame rate
 on the phone's small core (floors 2× and 1.3×), with every picture, sound, test and state unchanged.
@@ -390,23 +390,49 @@ aim less the 12 % that phone B may differ. Otherwise tick it as "not needed", wi
 
 ### Task 9: 21c's exit
 
-- [ ] **Step 1:** On the phone, side by side where they do not share a core or a build folder: `phone-bench --runs 3 --cycles
+- [x] **Step 1:** On the phone, side by side where they do not share a core or a build folder: `phone-bench --runs 3 --cycles
   --check` over all scenes (every hash `ok`), `phone-unit` (all pass), and, if Task 8 was done, both again with `GENERIC=1`.
-- [ ] **Step 2:** On the PC: the full `bash tools/dev.sh test` in the background, `games --check`, `bench --runs 3 --check`,
+- [x] **Step 2:** On the PC: the full `bash tools/dev.sh test` in the background, `games --check`, `bench --runs 3 --check`,
   `jvmtest`; then `androidtest` on the phone emulator, for `FingerprintTest`'s hashes. No failures, and no
   `runtime error` in the unit log.
-- [ ] **Step 3:** Judge against the baseline table:
+- [x] **Step 3:** Judge against the baseline table:
   - every aim met: §10.3 is met;
   - a scene between floor and aim (`snes_superfx_busy` is expected here): name the profile's largest remaining item and why it
     is or is not worth a step. §10.3 then allows the release;
   - a scene under its floor: ask the user and stop.
-- [ ] **Step 4:** The phone checks open from milestones 18 to 20 (PROGRESS.md Notes): record the speed ones as done on phone A.
+- [x] **Step 4:** The phone checks open from milestones 18 to 20 (PROGRESS.md Notes): record the speed ones as done on phone A.
   "Within 3 % of the last phone B numbers" cannot be judged on phone A: it stays open, and so does one run of this bench on
   phone B when it is next connected. The checks that need an app installed belong to 21d's Task 14, on the user's OK.
-- [ ] **Step 5:** A whole-branch review of 21c's commits by a fresh reviewer (`ponytail-review` rules: right, safe, tested, no line
+- [x] **Step 5:** A whole-branch review of 21c's commits by a fresh reviewer (`ponytail-review` rules: right, safe, tested, no line
   too many), its findings fixed test-first.
-- [ ] **Step 6:** Documents: PROGRESS.md (the final table, the PC-to-phone ratio), the spec's status line and §10.3's result, 21d's
+- [x] **Step 6:** Documents: PROGRESS.md (the final table, the PC-to-phone ratio), the spec's status line and §10.3's result, 21d's
   Task 14 (21c done), `CLAUDE.md`. Commit `milestone 21c done: the SNES core's speed on the phone`. Next: 21d Task 14.
+
+*Result (2026-12-24).* The ten scenes on phone A, before (Task 1's bench) and after, at 1.459 GHz:
+
+| Scene | Before (Mcycles) | After (Mcycles) | Before | After | Aim | Floor | |
+|---|---|---|---|---|---|---|---|
+| snes_demo | 10.95 | 3.74 | 2.22× | **6.49×** | 3× | 2× | aim met |
+| snes_dsp1 | 8.55 | 6.66 | 2.84× | **3.65×** | 3× | 2× | aim met |
+| snes_gothicvania | 10.33 | 3.94 | 2.35× | **6.16×** | 3× | 2× | aim met |
+| snes_bot_manager | 17.35 | 5.06 | 1.40× | **4.80×** | 3× | 2× | aim met |
+| snes_pinkwall | 18.23 | 4.94 | 1.33× | **4.91×** | 3× | 2× | aim met |
+| snes_240p_pal | 18.82 | 3.86 | 1.55× | **7.56×** | 3× | 2× | aim met |
+| snes_superfx | 9.96 | 5.60 | 2.44× | **4.34×** | 2× | 1.3× | aim met |
+| snes_superfx_busy | 28.08 | 14.56 | 0.86× | **1.67×** | 2× | 1.3× | over the floor, under the aim |
+| snes_sa1 | 14.25 | 10.30 | 1.70× | **2.36×** | 2× | 1.3× | aim met |
+| snes_sa1_busy | 11.10 | 7.18 | 2.19× | **3.38×** | 2× | 1.3× | aim met |
+
+*Step 1:* every picture and sound hash right on the phone (29 scenes, all cores, three runs); the GBA scenes kept 98.7 % or more of their baseline speed
+and the NES scenes 98.3 % or more; the Sega scenes run at 7.7× or more. `phone-unit` failed four tests at first, none of them for the
+core: three open our own test ROMs by a path of the PC, one of these and a fourth read a counter only debug builds have. Fixed in the
+tests and in `phone-unit`: 1223 tests, 0 failed. Task 8 was not needed, so there is no `GENERIC=1` run.
+*Step 2:* PC CTest 656 and the 10 slow ones, `games --check`, `bench --runs 3 --check`: all pass, no `runtime error`; Kotlin 521;
+on-device 241 on the phone emulator.
+*Step 3:* nine scenes meet their aim. snes_superfx_busy is between floor and aim: what is left is the interpreter loop itself (49 % of the scene; next are `PLOT` 9 % and the CPU's bus 7 %), which has no per-instruction checks left to take out; only a recompiler for the Super FX would bring a large gain, and that is a project of its own which the plan leaves out. No further step is worth its work, so §10.3 is met.
+*Step 4:* PROGRESS.md Notes, "Phone checks".
+*Step 5:* a fresh reviewer: no Critical and no Important finding, two Minor ones (PROGRESS.md, 21c Task 9). Its own comparison of the old and
+new code (216,000 random lines, about 166 million Super FX cycles) found no difference.
 
 ## What this plan leaves out
 

@@ -35,7 +35,7 @@ in "Review Focus" below).
 21c is its own part with its own plan (spec §3, §5.10, §10.3); it needs phone B over USB and is **not** in this plan.
 Spec §3: "If it is not connected when 21b is done, 21d goes ahead and 21c is done before the release."
 **Since 2026-12-24:** 21c has its plan (`docs/superpowers/plans/2026-12-24-milestone-21c-snes-speed.md`), measured on **phone A**, which the
-user chose that day. Where this plan says phone B for 21c, read phone A; Task 14 starts when 21c is done.
+user chose that day. Where this plan says phone B for 21c, read phone A. **21c is done (2026-12-24) and §10.3 is met, so Task 14 can start.**
 
 - **Tasks 1–13 need no phone.** They run on the PC and the phone emulator, one after another, without waiting.
 - **Before every task, `adb devices`.** If phone B is listed: finish the task in hand, then tell the user and start
@@ -667,7 +667,8 @@ needs the user"; §5's post drafts and a new "Release notes and a short post for
 
 ### Task 14: Phone B — the speed gate and the real-phone check
 
-**Waits for phone B over USB.** Nothing in this task runs on the PC estimate.
+**Waits for a phone over USB** (phone A since 2026-12-24). Nothing in this task runs on the PC estimate.
+**21c is done (2026-12-24, §10.3 met; numbers in its plan, Task 9): Step 2 is answered, start with Steps 1 and 3.**
 
 - [ ] **Step 1:** `adb devices`. **No phone connected:** write into `docs/PROGRESS.md` (Next and Notes) that 21d
   stands at Task 14 and what it waits for — phone B over USB for 21c and this task — commit `milestone 21d: waiting

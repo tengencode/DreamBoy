@@ -223,6 +223,7 @@ case "$cmd" in
         PHONE=$(phone_serial) && echo "unit tests on $(phone_name "$PHONE") (GBA_FORCE_GENERIC=$GENERIC_FLAG)" &&
             phone_bench_build && adb -s "$PHONE" shell mkdir -p "$PHONE_DIR" &&
             adb -s "$PHONE" push "$(cygpath -w "$PHONE_BUILD/tests/unit/unit_tests")" "$PHONE_DIR/unit_tests" >/dev/null 2>&1 &&
+            adb -s "$PHONE" push "$(cygpath -w "$ROOT/tests/own_roms")" "$PHONE_DIR/" >/dev/null 2>&1 &&
             adb -s "$PHONE" shell "chmod 755 $PHONE_DIR/unit_tests && cd $PHONE_DIR && ./unit_tests $*" ;; # cd: the save-file tests write in the current folder
     phone-androidtest) PHONE=$(phone_serial) && echo "on-device tests on $(phone_name "$PHONE")" && ANDROID_SERIAL="$PHONE" gradle_run :app:connectedDebugAndroidTest ;;
     phone-clean) PHONE=$(phone_serial) && adb -s "$PHONE" shell rm -rf "$PHONE_DIR" && echo "removed $PHONE_DIR" ;;
