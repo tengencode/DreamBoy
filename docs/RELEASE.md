@@ -64,8 +64,8 @@ gh repo edit tengencode/DreamBoy --add-topic android --add-topic emulator --add-
 ```
 
 That makes 20 topics, the most GitHub allows: a new one means dropping an old one. For 1.7.0, `snes` and
-`snes-emulator` take the places of `gameboy-advance-emulator` and `gbc-emulator` (proposed; the user decides at the
-release):
+`snes-emulator` took the places of `gameboy-advance-emulator` and `gbc-emulator` (the user's decision,
+2026-12-24; done):
 
 ```bash
 gh repo edit tengencode/DreamBoy --remove-topic gameboy-advance-emulator --remove-topic gbc-emulator --add-topic snes --add-topic snes-emulator

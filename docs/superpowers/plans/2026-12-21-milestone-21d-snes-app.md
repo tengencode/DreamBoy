@@ -46,7 +46,7 @@ user chose that day. Where this plan says phone B for 21c and Task 14, read phon
   1.3× Super FX / SA-1 up with no further step worth its work) and §10.4's phone check. Below the floor, **the user is
   asked** (spec §2). Without a phone when Task 13 is done, the work stops there and says so: nothing is released on
   the PC estimate alone, unless the user decides that.
-- **Task 15 (the release) waits for Task 14 and for the user's word.**
+- **Task 15 (the release) waits for Task 14 and for the user's word.** (Done 2026-12-24.)
 - For scale (PC, mains power, 2026-12-20): `snes_superfx_busy` 389.6 fps is under §5.10's PC floor of about 700; the
   plain game scenes sit near their floor of about 1,080. That is 21c's work, not a 21d task.
 
@@ -62,8 +62,8 @@ user chose that day. Where this plan says phone B for 21c and Task 14, read phon
 | The laptop on mains power for one `bench --runs 3 --check` | Task 13 (else it stays open and Task 14 asks again) | the user's step; 21b Task 13 left it open |
 | OK to restart the phone emulator | only if it hangs | asked at that moment (`CLAUDE.md`) |
 | 1.6.1 | Task 15 | settled: released first, on 2026-12-24 (`v1.6.1`), so 1.7.0's notes need not name its fix |
-| The 20-topic limit on GitHub (`snes`, `snes-emulator` need two old topics dropped) | Task 15 | decision; this plan proposes dropping `gameboy-advance-emulator` and `gbc-emulator` |
-| OK to push, tag and publish 1.7.0 | Task 15 | the user's word at that moment (spec §13 step 5) |
+| The 20-topic limit on GitHub (`snes`, `snes-emulator` need two old topics dropped) | Task 15 | ✅ decided 2026-12-24: `gameboy-advance-emulator` and `gbc-emulator` dropped, as this plan proposed |
+| OK to push, tag and publish 1.7.0 | Task 15 | ✅ "Yes, release it", 2026-12-24 (spec §13 step 5) |
 
 **Downloads and installs: none are planned.** Every test file is made from our own ROMs in `tests/own_roms/` or is
 21a's already-fetched material in `tests/roms/`. The test Delta skin is made from `tests/skins/Standard.deltaskin`.
@@ -74,7 +74,7 @@ needs anything else from the internet, it stops and asks.
 
 ## Global Constraints
 
-- Branch **`milestone-21`** (21a's and 21b's, unmerged; pushed 2026-12-24); merged into `main` with `--no-ff` in Task 15. Push,
+- Branch **`milestone-21`** (21a's and 21b's; pushed 2026-12-24); merged into `main` with `--no-ff` in Task 15 (2026-12-24). Push,
   tag, release and `gh repo edit` only on the user's word at that moment.
 - Test-first; one commit per task; commit messages end with the Co-Authored-By trailer the session's attribution
   names. `ponytail` before code, `ponytail-review` on each finished task's diff; **every new or changed piece of UI
@@ -695,7 +695,7 @@ needs the user"; §5's post drafts and a new "Release notes and a short post for
 
 ### Task 15: The release
 
-**Waits for Task 14 and for the user's word.**
+**Waits for Task 14 and for the user's word.** **Done 2026-12-24: DreamBoy 1.7.0 is released (`v1.7.0`).**
 
 - [x] **Step 1:** `bash tools/dev.sh apk-release` (the user's key, `docs/RELEASE.md` §3); check the APK as for 1.6.0
   (§3 steps 4–5: package, `versionCode` 9, `versionName` 1.7.0, not debuggable, the user's certificate; the public
@@ -705,12 +705,13 @@ needs the user"; §5's post drafts and a new "Release notes and a short post for
   again); `python tools/public_scan.py --history` says `clean`.
   *(Done 2026-12-24. Ruling: 1.6.1 has been released since this was written, so the update was tried from 1.6.1 and from
   1.6.0; both passed. Results in `docs/PROGRESS.md`, 21d Task 15.)*
-- [ ] **Step 2:** **Stop for the user's word**, with the one open decision of "What needs the user" (the two topics to drop;
+- [x] **Step 2:** **Stop for the user's word**, with the one open decision of "What needs the user" (the two topics to drop;
   1.6.1 was released first, on 2026-12-24). `main` has one commit the branch lacks, `docs: DreamBoy 1.6.1 is released`;
   the branch says the same in its own documents, so on a conflict keep the branch's side. Then `git checkout main && git merge --no-ff refs/heads/milestone-21`, the
   history scan again, tag `v1.7.0`, `git push origin main` and `git push origin v1.7.0`, `gh release create v1.7.0`
   with the APK and the 1.7.0 notes from `docs/RELEASE.md` §5, `gh repo edit` with §4's description and topics.
-- [ ] **Step 3:** Milestone exit: `docs/PROGRESS.md` (milestone 21 done, the counts, Next = milestone 22's
+  *(Done 2026-12-24 on the user's "Yes, release it"; the two topics dropped as proposed.)*
+- [x] **Step 3:** Milestone exit: `docs/PROGRESS.md` (milestone 21 done, the counts, Next = milestone 22's
   brainstorm, the hack maker's kit), `CLAUDE.md` ("Key files": the current / last milestone lines, the current plan,
   the released line), the spec's status line and §10.4's result, the parent spec's §10 row 21, the release memory
   note; confirm no document is stale. Commit `milestone 21 done: DreamBoy 1.7.0` on `main`; push it on the same word.
