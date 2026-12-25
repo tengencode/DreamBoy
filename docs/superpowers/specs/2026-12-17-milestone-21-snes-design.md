@@ -431,7 +431,7 @@ fingerprints, states and rewind).
 *Result (2026-12-24, phone A): met.* snes_demo 2.22 → 6.49×, snes_dsp1 2.84 → 3.65×, snes_gothicvania 2.35 → 6.16×, snes_bot_manager 1.40 → 4.80×, snes_pinkwall 1.33 → 4.91×, snes_240p_pal 1.55 → 7.56×, snes_superfx 2.44 → 4.34×, snes_superfx_busy 0.86 → 1.67×, snes_sa1 1.70 → 2.36×, snes_sa1_busy 2.19 → 3.38×. Nine scenes meet their aim; snes_superfx_busy is
 over its floor (1.3×), and the profile shows no further step worth its work short of a recompiler. Every fingerprint is the same on
 the PC, the emulator and phone A; there are no hand-written fast pieces to switch off. The ratio for plain C is now 7.5–9.1, about 8.1 on average.
-Game F (NES) runs at 3.48×, under milestone 19's 4×: the user is asked. One bench run on phone B stays open.
+Game F (NES) runs at 3.48×, under milestone 19's 4×: the user was asked and wants no NES speed work now (2026-12-24). One bench run on phone B stays open.
 
 ### 10.4 Part 21d — the app and the release
 - All tests pass (unit, CTest, Kotlin, on-device, `games --check`), with new ones for SNES.
