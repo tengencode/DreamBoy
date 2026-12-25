@@ -1,5 +1,6 @@
 package com.tengen.gbaemu
 
+import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -43,6 +44,31 @@ class KeyTest {
         NativeBridge.debugKeysSeen()
         Thread.sleep(100)
         assertEquals("released", 0, NativeBridge.debugKeysSeen())
+    }
+
+    /** What the running game sees while a keyboard key is held, by the app's own path from the key to the game. */
+    private fun seenWhileHeld(keyCode: Int): Int {
+        NativeBridge.setKeys(KeyMap.update(0, keyCode, true))
+        Thread.sleep(100)
+        NativeBridge.debugKeysSeen()
+        Thread.sleep(100)
+        return NativeBridge.debugKeysSeen().also { NativeBridge.setKeys(0) }
+    }
+
+    @Test
+    fun theDKeyReachesAnSnesGameAsX() { // 21d
+        assertEquals(0, NativeBridge.loadGame(TestRoms.rom("../own_roms/snes_demo.sfc"), null, NativeBridge.CONSOLE_SNES))
+        NativeBridge.start()
+        Thread.sleep(300)
+        assertEquals(1 shl 14, seenWhileHeld(KeyEvent.KEYCODE_D))
+        assertEquals(1 shl 15, seenWhileHeld(KeyEvent.KEYCODE_BUTTON_Y))
+    }
+
+    @Test
+    fun xDoesNothingInAGbaGame() { // 21d
+        startGame()
+        assertEquals(0, seenWhileHeld(KeyEvent.KEYCODE_D))
+        assertEquals("the game still gets its own", KeyMap.L, seenWhileHeld(KeyEvent.KEYCODE_A))
     }
 
     @Test

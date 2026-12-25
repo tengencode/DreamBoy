@@ -170,9 +170,12 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
     val chosenGba = chosen(Console.GBA.family)
     val chosenGb = chosen(Console.GB.family)
     val chosenNes = chosen(Console.NES.family)
+    val chosenSnes = chosen(Console.SNES.family)
+    val chosenSkins = listOfNotNull(chosenGba, chosenGb, chosenNes, chosenSnes)
     val builtIn = Skins.at(s.skin).name
-    val skinName = if (chosenGba == null && chosenGb == null && chosenNes == null) builtIn
-        else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn} · NES: ${chosenNes?.name ?: builtIn} · Sega: $builtIn"
+    val skinName = if (chosenSkins.isEmpty()) builtIn
+        else "GBA: ${chosenGba?.name ?: builtIn} · Game Boy: ${chosenGb?.name ?: builtIn} · NES: ${chosenNes?.name ?: builtIn} · " +
+            "SNES: ${chosenSnes?.name ?: builtIn} · Sega: $builtIn"
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) { // the sign-in fields stay above the keyboard
             ScreenHeader(page.title, onBack = onBack, subtitle = if (page == SettingsPage.LICENCE) Licences.SHIPPED[licence].part else null)
@@ -206,9 +209,9 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                     }
                     SettingsPage.PICTURE -> Group {
                         ChoiceRow("Pixels", listOf("Sharp", "Smooth"), if (s.smooth) 1 else 0, { onChange(s.copy(smooth = it == 1)) },
-                            help = "Sharp keeps every GBA pixel crisp; Smooth softens the edges.")
+                            help = "Sharp keeps every pixel of the game crisp; Smooth softens the edges.")
                         ChoiceRow("Size", SIZE_SHORT, s.size, { onChange(s.copy(size = it)) },
-                            help = "Whole steps: every GBA pixel the same size (crisper, a little smaller). Sideways, the size matters most.")
+                            help = "Whole steps: every pixel of the game the same size (crisper, a little smaller). Sideways, the size matters most.")
                         ChoiceRow("Screen filter", Settings.FILTER_NAMES, s.filter, { onChange(s.copy(filter = it)) },
                             help = "A faint grid between pixels, or lines like a TV. Shows best with large pixels.")
                         SwitchRow("Show speed", s.showSpeed, { onChange(s.copy(showSpeed = it)) },
@@ -241,7 +244,7 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         }
                         Group { // Turbo (18): the speed is here because the touch buttons are where most players meet it
                         SwitchRow("Turbo buttons", s.touchTurbo, { onChange(s.copy(touchTurbo = it)) },
-                            help = "Adds a Turbo button for A and for B (2 and 1 in Sega games) to the built-in touch layouts. Not on imported skins.")
+                            help = "Adds Turbo buttons for A and B (2 and 1 in Sega games), and for X and Y in SNES games, to the built-in touch layouts. Not on imported skins.")
                         ChoiceRow("Turbo speed", Settings.TURBO_NAMES, Settings.TURBO_FRAMES.indexOf(s.turboFrames),
                             { onChange(s.copy(turboFrames = Settings.TURBO_FRAMES[it])) },
                             help = "Presses a second while held. Also for the Turbo keys on a keyboard or controller.")
@@ -274,16 +277,22 @@ fun SettingsScreen(page: SettingsPage, settings: Settings, keys: KeyBindings, ke
                         NavRow(Icons.Filled.StayCurrentLandscape, "Edit Master System sideways layout", sms) { onEditLayout(true, "sms") }
                         val gg = "For Game Gear games"
                         NavRow(Icons.Filled.StayCurrentPortrait, "Edit Game Gear upright layout", gg) { onEditLayout(false, "gg") }
-                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit Game Gear sideways layout", gg, last = true) { onEditLayout(true, "gg") }
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit Game Gear sideways layout", gg) { onEditLayout(true, "gg") }
+                        // SNES games (21d): the NES's picture with L, R, X and Y.
+                        val snes = "For SNES games"
+                        NavRow(Icons.Filled.StayCurrentPortrait, "Edit SNES upright layout", if (chosenSnes?.upright == true) own else snes,
+                            enabled = chosenSnes?.upright != true) { onEditLayout(false, "snes") }
+                        NavRow(Icons.Filled.StayCurrentLandscape, "Edit SNES sideways layout", if (chosenSnes?.sideways == true) own else snes,
+                            enabled = chosenSnes?.sideways != true, last = true) { onEditLayout(true, "snes") }
                         }
                     }
                     SettingsPage.SKIN -> {
                         // The built-in skin is always in use: Sega games have no imported ones (20b).
                         SkinGrid(s.skin, importedSkins,
-                            setOfNotNull(chosenGba?.number, chosenGb?.number, chosenNes?.number), onPick = { onChange(s.withBuiltIn(it)) },
+                            chosenSkins.map { it.number }.toSet(), onPick = { onChange(s.withBuiltIn(it)) },
                             onPickImported = { n, family -> onChange(s.withImported(family, n)) }, onImport = onImportSkin,
                             onRemove = onRemoveSkin)
-                        Help("Import skins made for the Delta emulator (.deltaskin files) for NES, Game Boy, Game Boy Color or GBA. " +
+                        Help("Import skins made for the Delta emulator (.deltaskin files) for SNES, NES, Game Boy, Game Boy Color or GBA. " +
                             "Each console keeps its own imported skin; a built-in skin is for every console. " +
                             "Master System, Game Gear and SG-1000 games use the built-in skin. " +
                             "Press and hold an imported skin to remove it.")
@@ -575,7 +584,7 @@ private fun ValueRow(label: String, value: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyLarge)
-        Text(value, color = MaterialTheme.colorScheme.primary)
+        Text(value, Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End)
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
@@ -607,7 +616,7 @@ fun ChoiceDialog(title: String, options: List<String>, selected: Int, onPick: (I
     )
 }
 
-/** Each GBA button (and fast-forward, rewind, Turbo A and B) with its keyboard key and controller button; a tap waits for the new one. */
+/** Each button (and fast-forward, rewind and the turbo buttons) with its keyboard key and controller button; a tap waits for the new one. */
 @Composable
 private fun KeyTable(keys: KeyBindings, keysChanged: Int, onPickKey: (Int, Int) -> Unit, onReset: () -> Unit) {
     val rows = remember(keysChanged) {
@@ -615,11 +624,12 @@ private fun KeyTable(keys: KeyBindings, keysChanged: Int, onPickKey: (Int, Int) 
             Triple(b, KeyBindings.keyName(keys.key(b.bit, KeyBindings.KEYBOARD)), KeyBindings.keyName(keys.key(b.bit, KeyBindings.CONTROLLER)))
         }
     }
-    Help("Tap a key, then press the new one. A key already used moves here; its old button shows \"—\". The phone's touch buttons stay as they are. In Sega games, A is button 2 and B is button 1.")
+    Help("Tap a key, then press the new one. A key already used moves here; its old button shows \"—\". The phone's touch buttons stay as they are. X and Y are for SNES games. In Sega games, A is button 2 and B is button 1.")
     Group(Modifier.padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 6.dp)) {
-            for (h in listOf("GBA", "Keyboard", "Controller")) {
-                Text(h, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            for (h in listOf("Button", "Keyboard", "Controller")) { // the keys' heads centred, as the keys are
+                Text(h, Modifier.weight(1f), textAlign = if (h == "Button") TextAlign.Start else TextAlign.Center,
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         rows.forEachIndexed { i, (b, kbd, pad) ->
@@ -636,7 +646,7 @@ private fun KeyTable(keys: KeyBindings, keysChanged: Int, onPickKey: (Int, Int) 
 }
 
 /**
- * Waiting for the key for one GBA button; Back cancels (Back itself can't be a game key). A layer on the same window,
+ * Waiting for the key for one button; Back cancels (Back itself can't be a game key). A layer on the same window,
  * not a dialog: a dialog's window would get the key instead of MainActivity.dispatchKeyEvent.
  */
 @Composable
@@ -689,28 +699,37 @@ fun LookDialog(look: Int, strips: List<IntArray>, first: String?, onPick: (Int) 
 
 /**
  * Game settings (a game's sheet → Game settings). A GBA game: save type and clock, Auto showing what was detected.
- * A grey Game Boy game: its colours. An NES or Master System game: its TV system.
+ * A grey Game Boy game: its colours. An NES, Master System or SNES game: its TV system, and if [patch], its entry, is
+ * an SNES game's IPS patch, what that was made for (Auto = [madeAuto]).
  */
 @Composable
 fun GameSettingsDialog(name: String, game: GameSettings.Game, detected: Pair<Int, Boolean>?, onChange: (GameSettings.Game) -> Unit,
                        onDone: () -> Unit, console: Console = Console.GBA, lookStrips: List<IntArray> = emptyList(),
-                       detectedTv: Int? = null) {
-    if (console == Console.NES || console == Console.SMS) { // 19b, 20b: an NES or Master System game's one setting, its TV system
+                       detectedTv: Int? = null, patch: GameEntry? = null, madeAuto: Int? = null, onMade: (Int) -> Unit = {}) {
+    if (console == Console.NES || console == Console.SMS || console == Console.SNES) { // 19b, 20b, 21d: the one setting of these consoles' games, the TV system
         val tvs = listOf(GameSettings.AUTO, GameSettings.TV_NTSC, GameSettings.TV_PAL)
+        val mades = listOf(Patch.MADE_AUTO, Patch.MADE_BARE, Patch.MADE_HEADERED)
+        var picking by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = onDone,
             title = { Text("Game settings") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                     Text("TV system", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(bottom = 8.dp))
                     Choices(tvs.map(GameSettings::tvName), tvs.indexOf(game.tv).coerceAtLeast(0),
                         onPick = { onChange(game.copy(tv = tvs[it])) })
                     Help(GameSettings.tvHelp(detectedTv))
+                    if (console == Console.SNES && patch?.patch == PatchKind.IPS) {
+                        ValueRow("Patch made for", GameSettings.madeName(patch.made)) { picking = true }
+                        Help(GameSettings.madeHelp(madeAuto))
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = onDone) { Text("Done") } },
         )
+        if (picking && patch != null) ChoiceDialog("Patch made for", mades.map(GameSettings::madeName), mades.indexOf(patch.made),
+            onPick = { picking = false; onMade(mades[it]) }, onCancel = { picking = false })
         return
     }
     if (console == Console.GB) {
@@ -719,7 +738,7 @@ fun GameSettingsDialog(name: String, game: GameSettings.Game, detected: Pair<Int
             onDismissRequest = onDone,
             title = { Text("Game settings") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                     ValueRow("Colours", Looks.name(game.look)) { picking = true }
                     Help("Used the next time this game opens.")
@@ -745,7 +764,7 @@ fun GameSettingsDialog(name: String, game: GameSettings.Game, detected: Pair<Int
         onDismissRequest = onDone,
         title = { Text("Game settings") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(name, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                 ValueRow("Save type", saveOptions[saveIndex]) {
                     choosing = Choice("Save type", saveOptions, saveIndex) {

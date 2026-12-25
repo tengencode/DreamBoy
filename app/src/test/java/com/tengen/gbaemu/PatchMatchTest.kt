@@ -140,6 +140,43 @@ class PatchMatchTest {
         assertEquals(emptyList<String>(), asked) // every patch matches: nothing read
     }
 
+    // 21d: a UPS / BPS for an SNES game names the file without its copier header, or one behind 512 zeros.
+    private fun snesGame(name: String, id: String = "") =
+        GameEntry("docs/$name.sfc", "content://tree/$name.sfc", name, id, console = Console.SNES)
+
+    @Test
+    fun aHeaderlessUpsFindsItsHeaderedSnesOriginal() {
+        val games = listOf(nesGame("n", "11111111"), snesGame("s"), patch("hack", PatchKind.UPS))
+        val filled = PatchMatch.fill(games, { if (it.name == "s") "aaaaaaaa" else null }, { "bbbbbbbb" },
+            bareIdOf = { if (it.name == "s") "bbbbbbbb" else null })
+        assertEquals("aaaaaaaa", filled[2].original) // the game's whole-file id
+        assertEquals(PatchMatch.State.Ready(filled[1]), PatchMatch.state(filled[2], filled))
+    }
+
+    @Test
+    fun aHeaderedBpsFindsItsHeaderlessSnesOriginal() {
+        val games = listOf(snesGame("s", "aaaaaaaa"), patch("hack", PatchKind.BPS, "cccccccc"))
+        val filled = PatchMatch.fill(games, { null }, { null }, zeroHeaderIdOf = { if (it.name == "s") "cccccccc" else null })
+        assertEquals("aaaaaaaa", filled[1].original)
+        assertEquals(PatchMatch.State.Ready(filled[0]), PatchMatch.state(filled[1], filled))
+    }
+
+    @Test
+    fun theExtraIdsAreReadOnlyForSnesAndNesGamesAndOnlyWhenUnmatched() {
+        val bare = mutableListOf<String>()
+        val zero = mutableListOf<String>()
+        fun fill(games: List<GameEntry>) = PatchMatch.fill(games, { null }, { null }, bareIdOf = { bare += it.name; if (it.name == "headered") "dddddddd" else null },
+            zeroHeaderIdOf = { zero += it.name; null })
+        val games = listOf(game("a", "11111111"), nesGame("n", "22222222"), snesGame("s", "33333333"), snesGame("headered", "44444444"))
+        fill(games + patch("hack", PatchKind.BPS, "cccccccc") + patch("hack 2", PatchKind.UPS, "eeeeeeee"))
+        assertEquals(listOf("n", "s", "headered"), bare) // each once, for both patches
+        assertEquals(listOf("s"), zero) // only the SNES game without a header
+        bare.clear()
+        zero.clear()
+        fill(games + patch("hack", PatchKind.BPS, "33333333")) // matched: nothing read
+        assertEquals(emptyList<String>(), bare + zero)
+    }
+
     // 20b: Sega files have no header to leave out, so their patches name the whole file's CRC.
     @Test
     fun aUpsForAGameGearGameFindsItsOriginal() {
@@ -154,5 +191,30 @@ class PatchMatchTest {
         assertEquals(PatchMatch.State.Ready(filled[1]), PatchMatch.state(filled[3], filled))
         val unmatched = fill("cccccccc") // no such game: still no headerless ids asked for
         assertEquals(PatchMatch.State.Missing, PatchMatch.state(unmatched[3], unmatched))
+    }
+
+    /** 21d: a patch waited for its game under the id its footer names; the game came with another kind of header. */
+    @Test
+    fun aPatchThatWaitedForItsGameKeepsWhatTheScanFound() {
+        val waiting = patch("hack", PatchKind.UPS, "cccccccc")
+        val found = waiting.copy(original = "33333333")
+        assertEquals(found, PatchMatch.keep(waiting, waiting, found))
+        val read = waiting.copy(lastPlayed = 5) // played while the scan ran
+        assertEquals(found.copy(lastPlayed = 5), PatchMatch.keep(read, waiting, found))
+        val picked = waiting.copy(original = "44444444") // the player picked its game while the scan ran
+        assertEquals(picked, PatchMatch.keep(picked, waiting, found))
+        val game = snesGame("s", "")
+        assertEquals("33333333", PatchMatch.keep(game, game, game.copy(id = "33333333")).id)
+        assertEquals("55555555", PatchMatch.keep(game.copy(id = "55555555"), game, game.copy(id = "33333333")).id)
+    }
+
+    /** 21d: the player picks the original: a UPS / BPS patch's own word counts, not the id of the file it was once matched with
+     *  (that one had another copier header and is gone). */
+    @Test
+    fun aPickedOriginalIsCheckedAgainstThePatchItself() {
+        val matched = patch("hack", PatchKind.UPS, "33333333")
+        assertEquals("cccccccc", PatchMatch.wanted(matched) { "cccccccc" })
+        assertEquals("33333333", PatchMatch.wanted(matched) { null }) // the patch can't be read just now
+        assertEquals("", PatchMatch.wanted(patch("hack", PatchKind.IPS, "33333333")) { error("an IPS patch names no game") })
     }
 }

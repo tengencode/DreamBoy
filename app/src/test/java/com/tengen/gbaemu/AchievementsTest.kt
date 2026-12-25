@@ -169,6 +169,12 @@ class AchievementsTest {
     }
 
     @Test
+    fun theSnesConsoleReachesTheNativeSide() { // 21d: it picks the hash rule (a copier's header is left out)
+        assertTrue(signedIn().loadGame(rom, Console.SNES.native))
+        assertEquals(7, native.console)
+    }
+
+    @Test
     fun theConsoleNumberReachesTheNativeSide() { // 19b: it picks the hash rule (an NES file's header is left out)
         val a = signedIn()
         assertTrue(a.loadGame(rom, Console.NES.native))

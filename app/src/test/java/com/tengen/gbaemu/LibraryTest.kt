@@ -108,6 +108,35 @@ class LibraryTest {
     }
 
     @Test
+    fun snesFilesAreListedAndNamed() {
+        assertTrue(Library.isGameFile("x.SFC") && Library.isGameFile("y.smc"))
+        assertFalse(Library.isGameFile(".sfc") || Library.isGameFile("x.sf"))
+        assertEquals("Super Demo (Europe)", Library.nameOf("Super Demo (Europe).sfc"))
+        assertEquals("Super Headered", Library.nameOf("Super Headered.SMC"))
+    }
+
+    /** 21d, review focus 1: the same trap for 1.6.x and an SNES file. */
+    @Test
+    fun anSnesFileOnceOpenedAsGbaBecomesSnes() {
+        val old = """
+            {
+              "folder": null,
+              "games": [
+                {"key": "docs/quest.sfc", "uri": "content://one/1", "name": "quest.sfc", "id": "aaaa0001", "lastPlayed": 5, "outside": true, "size": 65536, "console": "gba"},
+                {"key": "docs/Moon.SMC", "uri": "content://one/2", "name": "Moon.SMC", "id": "aaaa0002", "lastPlayed": 6, "outside": true, "size": 66048, "console": "gba"}
+              ]
+            }
+        """.trimIndent()
+        val dir = Files.createTempDirectory("library").toFile()
+        File(dir, "library.json").writeText(old)
+        val lib = Library(dir).apply { assertTrue(load()) }
+        assertEquals(listOf("quest" to Console.SNES, "Moon" to Console.SNES), lib.games.map { it.name to it.console })
+        assertEquals("aaaa0001", lib.games[0].id)
+        assertTrue(lib.save()) // … and it is kept as one
+        assertEquals(Console.SNES, Library(dir).apply { assertTrue(load()) }.games[0].console)
+    }
+
+    @Test
     fun patchFilesAreListedAndNamed() {
         assertTrue(Library.isGameFile("x.UPS") && Library.isGameFile("y.ips") && Library.isGameFile("z.Bps"))
         assertFalse(Library.isGameFile(".ips"))
@@ -145,6 +174,36 @@ class LibraryTest {
         assertTrue(json.contains("\"size\": 0, \"patch\": \"bps\"}"))
         assertEquals(games, Library.fromJson(json).second)
         assertEquals(json, Library.toJson("content://tree/games", Library.fromJson(json).second))
+    }
+
+    /** 21d: a list that 1.6.x wrote has no "made", and is written back as it was. */
+    @Test
+    fun aGameListFrom16xReadsAndWritesUnchanged() {
+        val old = """
+            {
+              "folder": "content://tree/games",
+              "games": [
+                {"key": "docs/s.sms", "uri": "content://tree/s.sms", "name": "s", "id": "aaaaaaaa", "lastPlayed": 3, "outside": false, "size": 50, "console": "sms"},
+                {"key": "docs/h.ips", "uri": "content://tree/h.ips", "name": "h", "id": "", "lastPlayed": 0, "outside": false, "size": 60, "patch": "ips", "original": "0badf00d"}
+              ]
+            }
+        """.trimIndent() + "\n"
+        val (folder, games) = Library.fromJson(old)
+        assertTrue(games.all { it.made == Patch.MADE_AUTO })
+        assertEquals(old, Library.toJson(folder, games))
+    }
+
+    @Test
+    fun madeIsKeptWithThePatchsEntry() {
+        val hack = GameEntry("docs/h.ips", "content://tree/h.ips", "h", size = 50, patch = PatchKind.IPS, original = "0badf00d", made = Patch.MADE_HEADERED)
+        val json = Library.toJson(null, listOf(hack))
+        assertTrue(json.contains("\"original\": \"0badf00d\", \"made\": 2}"))
+        assertEquals(listOf(hack), Library.fromJson(json).second)
+        assertEquals(Patch.MADE_AUTO, Library.fromJson(json.replace("\"made\": 2", "\"made\": 7")).second[0].made)
+        val lib = Library(Files.createTempDirectory("lib").toFile())
+        lib.played(hack)
+        lib.merge(listOf(FoundGame(hack.key, hack.uri, "h", 50, patch = PatchKind.IPS))) // a scan of the folder keeps it
+        assertEquals(hack, lib.games.single())
     }
 
     @Test

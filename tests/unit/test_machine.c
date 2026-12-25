@@ -4,17 +4,22 @@
 
 #include "gb.h"
 #include "gba.h"
+#include "gba_debug.h"
 #include "gbtestutil.h"
 #include "machine.h"
 #include "nes.h"
 #include "nes_debug.h"
+#include "key_script.h"
 #include "sms.h"
 #include "sms_debug.h"
+#include "snes.h"
+#include "snes_debug.h"
 #include "test.h"
 
 /* From nestestutil.h, whose internal header cannot share a file with the Game Boy one (both name a cart_info_t). */
 uint8_t *nestu_rom(size_t prg_kib, size_t chr_kib, int mapper, uint8_t flags6, size_t *size);
 uint8_t *smstu_rom(size_t kib, size_t *size); /* smstestutil.h */
+uint8_t *snestu_rom(snes_map_t map, size_t kib, uint8_t chip, uint8_t ram_byte, size_t *size); /* snestestutil.h */
 
 /* A 0x200-byte ROM with a valid Game Boy Advance header and "b ." at its start. */
 static uint8_t *gba_rom(void) {
@@ -245,6 +250,7 @@ TEST(machine_kind_numbers_unchanged) { /* the app keeps these numbers (settings,
     CHECK_EQ(MACHINE_SMS, 5);
     CHECK_EQ(MACHINE_GG, 6);
     CHECK_EQ(MACHINE_SG, 7);
+    CHECK_EQ(MACHINE_SNES, 8);
 }
 
 TEST(machine_detect_nes) {
@@ -300,7 +306,17 @@ static bool near(double a, double b) {
 }
 
 TEST(machine_fps_each_console) {
-    machine_t *m = machine_create(MACHINE_GBA);
+    machine_t *m = machine_create(MACHINE_SNES);
+    size_t sz;
+    uint8_t *srom = snestu_rom(SNES_MAP_LOROM, 256, 0, 0, &sz);
+    CHECK_EQ(machine_load_rom(m, srom, sz), MACHINE_OK);
+    CHECK(near(machine_fps(m), 60.0988));
+    snes_set_tv(machine_snes(m), SNES_PAL);
+    CHECK_EQ(machine_load_rom(m, srom, sz), MACHINE_OK);
+    CHECK(near(machine_fps(m), 50.0070));
+    machine_destroy(m);
+    free(srom);
+    m = machine_create(MACHINE_GBA);
     CHECK(near(machine_fps(m), 59.7275));
     machine_destroy(m);
     m = machine_create(MACHINE_GB);
@@ -558,4 +574,204 @@ TEST(machine_sms_state_kind_mismatch) {
     free(state);
     machine_destroy(sms);
     machine_destroy(gg);
+}
+
+/* Milestone 21a Task 8: the SNES in the machine layer. */
+TEST(machine_detect_snes) {
+    static const snes_map_t maps[2] = {SNES_MAP_LOROM, SNES_MAP_HIROM};
+    for (int i = 0; i < 2; i++) {
+        size_t size;
+        uint8_t *rom = snestu_rom(maps[i], 256, 0, 0, &size);
+        CHECK_EQ(machine_detect(rom, size, "x.sfc"), MACHINE_SNES);
+        CHECK_EQ(machine_detect(rom, size, "dir/X.SMC"), MACHINE_SNES);
+        CHECK_EQ(machine_detect(rom, size, "x.Sfc"), MACHINE_SNES);
+        CHECK_EQ(machine_detect(rom, size, NULL), MACHINE_SNES); /* a valid header and no telling name */
+        CHECK_EQ(machine_detect(rom, size, "x.bin"), MACHINE_SNES);
+        CHECK_EQ(machine_detect(rom, size, "x.gba"), MACHINE_GBA); /* the ending still decides first */
+        rom[i ? 0xFFDC : 0x7FDC] ^= 1; /* the checksum pair broken */
+        CHECK_EQ(machine_detect(rom, size, NULL), MACHINE_NONE);
+        CHECK_EQ(machine_detect(rom, size, "x.sfc"), MACHINE_SNES);
+        free(rom);
+    }
+    size_t size;
+    uint8_t *rom = nestu_rom(32, 8, 0, 0, &size);
+    CHECK_EQ(machine_detect(rom, size, "x.sfc"), MACHINE_NES);
+    free(rom);
+    /* A 32 KiB SNES file that passes the Game Boy size and checksum test: SNES under its own name, unless it has the
+     * Game Boy logo. */
+    rom = snestu_rom(SNES_MAP_LOROM, 32, 0, 0, &size);
+    uint8_t sum = 0;
+    for (int k = 0x134; k <= 0x14C; k++) sum = (uint8_t)(sum - rom[k] - 1);
+    rom[0x14D] = sum;
+    CHECK_EQ(machine_detect(rom, size, NULL), MACHINE_GB);
+    CHECK_EQ(machine_detect(rom, size, "x.sfc"), MACHINE_SNES);
+    static const uint8_t logo[8] = {0xCE, 0xED, 0x66, 0x66, 0xCC, 0x0D, 0x00, 0x0B};
+    memcpy(rom + 0x104, logo, 8);
+    CHECK_EQ(machine_detect(rom, size, "x.smc"), MACHINE_GB);
+    free(rom);
+    /* A GBA file with a GBA header but no logo, named .sfc: SNES; with the logo: GBA. */
+    rom = gba_rom();
+    CHECK_EQ(machine_detect(rom, 0x200, "x.sfc"), MACHINE_SNES);
+    static const uint8_t gba_logo[8] = {0x24, 0xFF, 0xAE, 0x51, 0x69, 0x9A, 0xA2, 0x21};
+    memcpy(rom + 4, gba_logo, 8);
+    CHECK_EQ(machine_detect(rom, 0x200, "x.sfc"), MACHINE_GBA);
+    free(rom);
+}
+
+TEST(machine_snes_runs) {
+    size_t size;
+    uint8_t *rom = snestu_rom(SNES_MAP_LOROM, 256, 0, 0, &size);
+    machine_t *m = machine_create(MACHINE_SNES);
+    CHECK(m != NULL);
+    CHECK_EQ(machine_kind(m), MACHINE_SNES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    CHECK_EQ(machine_width(m), 256);
+    CHECK_EQ(machine_height(m), 224);
+    CHECK(machine_snes(m) != NULL);
+    CHECK(machine_gba(m) == NULL && machine_gb(m) == NULL && machine_nes(m) == NULL && machine_sms(m) == NULL);
+    CHECK_EQ(machine_crc32(m), snes_rom_crc32(machine_snes(m)));
+    CHECK_EQ(strcmp(machine_title(m), ""), 0);
+    uint64_t frames = snes_debug_frames(machine_snes(m));
+    machine_run_frame(m);
+    machine_run_frame(m);
+    CHECK_EQ(snes_debug_frames(machine_snes(m)), frames + 1);
+    CHECK(machine_framebuffer(m) != NULL);
+    int16_t buf[64];
+    machine_audio_read(m, buf, 32);
+    CHECK_EQ(machine_has_rumble(m), 0);
+    CHECK_EQ(machine_has_tilt(m), 0);
+    machine_set_tilt(m, 1, 1);
+    machine_set_look(m, 1);
+    machine_set_rtc(m, 1700000000, 0);
+    rom[0x7FD6] = 0x43; /* a chip the core does not have */
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_ERR_UNSUPPORTED);
+    CHECK_EQ(machine_load_rom(m, rom, 1), MACHINE_ERR_ROM);
+    machine_destroy(m);
+    free(rom);
+}
+
+TEST(machine_snes_cheats) { /* 21a Task 17 */
+    int bad;
+    CHECK_EQ(machine_cheat_check(MACHINE_SNES, "7E0010FF", 0, &bad), (int)SNES_CHEAT_PAR);
+    CHECK_EQ(bad, 0);
+    CHECK_EQ(machine_cheat_check(MACHINE_SNES, "9CBD-DDDD", 0, &bad), (int)SNES_CHEAT_GAME_GENIE);
+    CHECK_EQ(bad, 0);
+    machine_cheat_check(MACHINE_SNES, "0010:42", 0, &bad); /* an NES raw code: not the SNES's */
+    CHECK_EQ(bad, 1);
+    size_t size;
+    uint8_t *rom = snestu_rom(SNES_MAP_LOROM, 256, 0, 0, &size);
+    machine_t *m = machine_create(MACHINE_SNES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    const char *good = "7E0010:5A", *bad_text = "7E0010:5";
+    int type = (int)SNES_CHEAT_RAW;
+    CHECK_EQ(machine_cheats_set(m, &good, &type, 1), MACHINE_OK);
+    machine_run_frame(m);
+    CHECK_EQ(snes_wram(machine_snes(m))[0x10], 0x5A);
+    CHECK_EQ(machine_cheats_set(m, &bad_text, &type, 1), MACHINE_ERR_CHEAT);
+    CHECK_EQ(machine_cheats_set(m, NULL, NULL, 0), MACHINE_OK);
+    machine_destroy(m);
+    free(rom);
+}
+
+/* The pad's 16 bits through the manual port $4016. */
+static uint16_t snes_pad_bits(snes_t *s) {
+    snes_debug_write(s, 0x004016, 1);
+    snes_debug_write(s, 0x004016, 0);
+    uint16_t v = 0;
+    for (int i = 0; i < 16; i++) v = (uint16_t)(v << 1 | (snes_debug_read(s, 0x004016) & 1));
+    return v;
+}
+
+TEST(machine_snes_keys) {
+    size_t size;
+    uint8_t *rom = snestu_rom(SNES_MAP_LOROM, 256, 0, 0, &size);
+    machine_t *m = machine_create(MACHINE_SNES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    machine_set_keys(m, SNES_KEY_X | SNES_KEY_Y);
+    CHECK_EQ(snes_pad_bits(machine_snes(m)), 0x4040); /* Y second, X tenth */
+    machine_set_keys(m, GBA_KEY_A | GBA_KEY_L | 0x3C00); /* the app's bits 10-13 reach no console */
+    CHECK_EQ(snes_pad_bits(machine_snes(m)), 0x0080 | 0x0020);
+    machine_destroy(m);
+    /* A GBA machine given bits 14-15 behaves as without them. */
+    uint8_t *grom = gba_rom();
+    m = machine_create(MACHINE_GBA);
+    CHECK_EQ(machine_load_rom(m, grom, 0x200), MACHINE_OK);
+    free(grom);
+    machine_set_keys(m, GBA_KEY_A);
+    machine_run_frame(m);
+    uint32_t plain = gba_debug_peek32(machine_gba(m), 0x04000130);
+    machine_set_keys(m, GBA_KEY_A | SNES_KEY_X | SNES_KEY_Y);
+    machine_run_frame(m);
+    CHECK_EQ(gba_debug_peek32(machine_gba(m), 0x04000130), plain);
+    machine_destroy(m);
+}
+
+TEST(machine_snes_state_kind_mismatch) {
+    size_t size;
+    uint8_t *rom = smstu_rom(32, &size);
+    machine_t *sms = machine_create(MACHINE_SMS);
+    CHECK_EQ(machine_load_rom(sms, rom, size), MACHINE_OK);
+    free(rom);
+    size_t n = machine_state_size(sms);
+    uint8_t *state = malloc(n);
+    CHECK_EQ(machine_state_save(sms, state, n), n);
+    rom = snestu_rom(SNES_MAP_LOROM, 256, 0, 0, &size);
+    machine_t *snes = machine_create(MACHINE_SNES);
+    CHECK_EQ(machine_load_rom(snes, rom, size), MACHINE_OK);
+    free(rom);
+    CHECK_EQ(machine_state_load(snes, state, n), MACHINE_ERR_STATE);
+    /* And the other way: an SNES state into a Master System machine; its own state into itself loads. */
+    size_t sn = machine_state_size(snes);
+    uint8_t *sstate = malloc(sn);
+    CHECK_EQ(machine_state_save(snes, sstate, sn), sn);
+    CHECK_EQ(machine_state_load(sms, sstate, sn), MACHINE_ERR_STATE);
+    CHECK_EQ(machine_state_load(snes, sstate, sn), MACHINE_OK);
+    free(sstate);
+    machine_destroy(snes);
+    machine_destroy(sms);
+    free(state);
+}
+
+/* The SNES's save file, states and rewind through the machine layer (21a Task 15). */
+TEST(machine_snes_save_state_rewind) {
+    size_t size;
+    uint8_t *rom = snestu_rom(SNES_MAP_LOROM, 256, 0x02, 0x01, &size); /* 2 KiB with a battery */
+    machine_t *m = machine_create(MACHINE_SNES);
+    CHECK_EQ(machine_load_rom(m, rom, size), MACHINE_OK);
+    free(rom);
+    CHECK_EQ(machine_save_size(m), 2048);
+    uint8_t save[2048];
+    memset(save, 0x5A, sizeof save);
+    CHECK_EQ(machine_save_read(m, save, 100), MACHINE_OK);
+    CHECK_EQ(machine_save_write(m, save, sizeof save), 2048);
+    CHECK(save[99] == 0x5A && save[100] == 0xFF);
+    snes_debug_write(machine_snes(m), 0x700000, 1);
+    CHECK_EQ(machine_save_dirty(m), 1);
+    CHECK_EQ(machine_rewind_configure(m, 4u * 1024 * 1024, 1), MACHINE_OK);
+    machine_run_frame(m);
+    machine_run_frame(m);
+    CHECK_EQ(machine_rewind_step_back(m), 1);
+    size_t n = machine_state_size(m);
+    CHECK(n > 0);
+    uint8_t *st = malloc(n);
+    CHECK_EQ(machine_state_save(m, st, n), n);
+    CHECK_EQ(machine_state_load(m, st, n), MACHINE_OK);
+    free(st);
+    machine_destroy(m);
+}
+
+TEST(key_script_xy_and_sensors) {
+    key_script_t ks = {NULL, 0, 0};
+    CHECK(key_script_parse("0:X+Y,5:CW,7:TILT_LEFT+A,9:CCW+TILT_DOWN+R", &ks));
+    CHECK_EQ(key_script_at(&ks, 0), (1u << 14) | (1u << 15));
+    CHECK_EQ(KEY_CW, 1u << 16);
+    CHECK_EQ(KEY_CCW, 1u << 17);
+    CHECK_EQ(KEY_TILT_LEFT, 1u << 18);
+    CHECK_EQ(KEY_TILT_DOWN, 1u << 21);
+    CHECK_EQ(key_script_at(&ks, 6), KEY_CW);
+    CHECK_EQ(key_script_at(&ks, 8), KEY_TILT_LEFT | GBA_KEY_A);
+    CHECK_EQ(key_script_at(&ks, 100), KEY_CCW | KEY_TILT_DOWN | GBA_KEY_R);
+    CHECK_EQ(key_script_at(&ks, 8) & 0xC3FF, GBA_KEY_A); /* what the tools pass to machine_set_keys */
+    free(ks.ev);
 }

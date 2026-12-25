@@ -13,7 +13,7 @@ typedef struct {
  * the offsets of the free space on each side; all zero for an empty surface). */
 fit_rect_t fit_rect(int width, int height, int frame_w, int frame_h);
 
-/* A frame's width and height from its pixel count: 240x160 (GBA), 160x144 (Game Boy, Game Gear), 256x224 (NES) or
+/* A frame's width and height from its pixel count: 240x160 (GBA), 160x144 (Game Boy, Game Gear), 256x224 (NES, SNES) or
  * 256x192 (Master System, SG-1000); false for any other count. */
 bool frame_shape(int pixels, int *w, int *h);
 

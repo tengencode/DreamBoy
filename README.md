@@ -1,6 +1,6 @@
 # DreamBoy
 
-**A fast, free Game Boy Advance, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000 emulator for
+**A fast, free Game Boy Advance, Game Boy, Game Boy Color, NES, SNES, Master System, Game Gear and SG-1000 emulator for
 Android.**
 
 [![Get it on GitHub](docs/images/get-it-on-github.png)](https://github.com/tengencode/DreamBoy/releases/latest)
@@ -15,24 +15,27 @@ account needed.
 
 ## Features
 
-For every game (`.gba`, `.gb`, `.gbc`, `.nes`, `.sms`, `.gg`, `.sg`, or one of them in a `.zip`):
+For every game (`.gba`, `.gb`, `.gbc`, `.nes`, `.sfc`, `.smc`, `.sms`, `.gg`, `.sg`, or one of them in a
+`.zip`):
 
 - Save states (10 slots and a quick slot), rewind and fast-forward
 - Patches (`.ips`, `.ups`, `.bps`, also in a `.zip`): put one in your games folder and it becomes a game of its own,
   with its own saves, next to the original, which is never changed; or hold a game → Play with a patch. NES UPS and
-  BPS patches made for headerless ROMs work on your `.nes` file too
+  BPS patches made for headerless ROMs work on your `.nes` file too, and SNES patches work whether your file has a
+  512-byte copier header or not
 - Colour correction (on by default) so Game Boy Advance and Game Boy Color games show the colours of the console's
   own screen, and LCD grid or scanline screen filters
 - Touch controls with a layout editor, 13 console skins, keyboards and gamepads
-- Turbo A and Turbo B (Turbo 2 and Turbo 1 in Sega games), on a key, a gamepad button or touch buttons of their own
+- Turbo A and Turbo B (Turbo 2 and Turbo 1 in Sega games; Turbo X and Turbo Y too in SNES games), on a key, a gamepad
+  button or touch buttons of their own
 - Screenshots from the pause menu, saved to Pictures/DreamBoy
-- Imported Delta skins (`.deltaskin`) made for NES, Game Boy, Game Boy Color or Game Boy Advance; each console keeps
-  its own
+- Imported Delta skins (`.deltaskin`) made for SNES, NES, Game Boy, Game Boy Color or Game Boy Advance; each console
+  keeps its own
 - In-game saves in the usual `.sav` format, and the real-time clock of cartridges that have one
 - Box art for your game list, and backup and restore of everything as one `.zip`
 - Cheats: Game Genie and raw codes for NES games; Game Genie and GameShark for Game Boy and Game Boy Color games;
   Action Replay, GameShark, CodeBreaker and raw codes for Game Boy Advance games; Pro Action Replay, Game Genie and
-  raw codes for Master System, Game Gear and SG-1000 games; libretro `.cht` files for all
+  raw codes for SNES, Master System, Game Gear and SG-1000 games; libretro `.cht` files for all
 - [RetroAchievements](https://retroachievements.org): achievements and leaderboards (sign in with your own account)
 - Rumble and tilt cartridges (tilt the phone); Game Boy Advance games also have the gyro and solar sensors
 
@@ -40,6 +43,13 @@ For NES games: the common cartridge types (NROM, MMC1, UxROM, CNROM, MMC3, AxROM
 types get a message), and both TV systems: European games run at 50 Hz and the others at 60 Hz, chosen from the file
 by itself, or set per game under Game settings → TV system. NES games have no rumble, tilt, clock or colour correction,
 as the console had none.
+
+For SNES games: one player, with A, B, X, Y, L, R, Select and Start and a touch layout of their own (a gamepad's X and Y
+are X and Y). Plain cartridges (LoROM, HiROM and the two larger layouts) and those with the DSP-1, Super FX or SA-1 chip
+work; the rarer chips get a message. European games run at 50 Hz and the others at 60 Hz, chosen from the file by itself,
+or set per game under Game settings → TV system. If an `.ips` patch leaves a game looking broken, say under Game settings
+→ Patch made for whether it was made for a file with or without a copier header. Screens in the console's double-width
+modes are shown at the normal width, 256 pixels. SNES games have no rumble, tilt, clock or colour correction.
 
 For Master System, Game Gear and SG-1000 games: buttons 1, 2 and Start, with touch layouts of their own (Start is the
 console's Pause button on the Master System and the SG-1000; on keys and gamepads, A is 2 and B is 1). The cartridge
@@ -92,5 +102,5 @@ data: [PRIVACY.md](PRIVACY.md).
 The screenshots show free homebrew games: Blind Jump by Evan Bowman (MIT), Beat Beast by afska (MIT) and HEXES by
 Eigenlight Arts (MIT).
 
-NES, Game Boy, Game Boy Color and Game Boy Advance are trademarks of Nintendo. Master System, Game Gear and SG-1000 are
+NES, SNES, Game Boy, Game Boy Color and Game Boy Advance are trademarks of Nintendo. Master System, Game Gear and SG-1000 are
 trademarks of Sega. This project is not affiliated with or endorsed by Nintendo or Sega.

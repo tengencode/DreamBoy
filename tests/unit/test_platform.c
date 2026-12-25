@@ -295,6 +295,12 @@ TEST(pacer_sms_rates) {
     CHECK(llabs(pacer_after(pal_fps, 600) - (int64_t)(600 * 1e9 / pal_fps)) <= 1);
 }
 
+TEST(pacer_snes_rates) {
+    double ntsc_fps = 21477272.0 / 357366.0, pal_fps = 21281370.0 / 425568.0;
+    CHECK(llabs(pacer_after(ntsc_fps, 600) - (int64_t)(600 * 1e9 / ntsc_fps)) <= 1);
+    CHECK(llabs(pacer_after(pal_fps, 600) - (int64_t)(600 * 1e9 / pal_fps)) <= 1);
+}
+
 /* ---- triple buffer ---- */
 
 static triple_buffer_t *tb_new(void) {
@@ -392,7 +398,7 @@ TEST(tb_threads_never_see_a_torn_or_older_frame) {
     free(tb);
 }
 
-/* ---- turbo: Turbo A / Turbo B (app-only bits 12 and 13) become A / B presses, whole game frames on and off ---- */
+/* ---- turbo: Turbo A / B / X / Y (app-only bits 12, 13, 16, 17) become presses, whole game frames on and off ---- */
 
 #define TA 0x001u /* GBA_KEY_A */
 #define TB 0x002u /* GBA_KEY_B */
@@ -443,10 +449,29 @@ TEST(turbo_b_and_both) {
     CHECK_EQ(turbo_apply(&t, TURBO_A_BIT | TURBO_B_BIT | TB), TB); /* an off frame: plain B stays */
 }
 
-TEST(turbo_bits_never_reach_the_game) {
+TEST(turbo_x_and_y_reach_only_their_buttons) {
     turbo_t t;
     turbo_init(&t, 2);
-    CHECK_EQ(turbo_apply(&t, 0xFFFFu & ~(TURBO_A_BIT | TURBO_B_BIT)), 0x3FFu); /* bits 10–11 (fast, rewind) too */
-    CHECK_EQ(turbo_apply(&t, 0xFFFFu), 0x3FFu);
-    CHECK_EQ(turbo_apply(&t, TURBO_A_BIT | TURBO_B_BIT | 0x0C00u), TA | TB);
+    for (int i = 0; i < 8; i++) CHECK_EQ(turbo_apply(&t, TURBO_X_BIT), i % 4 < 2 ? 1u << 14 : 0);
+    turbo_init(&t, 2);
+    for (int i = 0; i < 8; i++) CHECK_EQ(turbo_apply(&t, TURBO_Y_BIT), i % 4 < 2 ? 1u << 15 : 0);
+    turbo_init(&t, 2);
+    for (int i = 0; i < 8; i++) /* one shared counter */
+        CHECK_EQ(turbo_apply(&t, TURBO_A_BIT | TURBO_B_BIT | TURBO_X_BIT | TURBO_Y_BIT), i % 4 < 2 ? 0xC003u : 0);
+}
+
+TEST(turbo_keeps_plain_x_and_y) {
+    turbo_t t;
+    turbo_init(&t, 2);
+    CHECK_EQ(turbo_apply(&t, 0xC000u), 0xC000u);
+}
+
+TEST(turbo_bits_never_reach_the_game) {
+    const unsigned turbos = TURBO_A_BIT | TURBO_B_BIT | TURBO_X_BIT | TURBO_Y_BIT;
+    turbo_t t;
+    turbo_init(&t, 2);
+    CHECK_EQ(turbo_apply(&t, 0x3FFFFu & ~turbos), 0xC3FFu); /* bits 10–11 (fast, rewind) too */
+    for (int i = 0; i < 4; i++) CHECK_EQ(turbo_apply(&t, 0x3FFFFu), 0xC3FFu);
+    CHECK_EQ(turbo_apply(&t, 0), 0);
+    CHECK_EQ(turbo_apply(&t, turbos | 0x0C00u), 0xC003u);
 }

@@ -36,6 +36,7 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.text.DateFormat
 import java.util.Date
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 import kotlinx.coroutines.delay
 
@@ -73,7 +74,9 @@ class MainActivity : ComponentActivity() {
     private var editConsole = Console.GBA // whose layout the editor edits (its console family's)
     private var orientationBeforeEditor = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     private var editGame by mutableStateOf<Triple<String, String, GameSettings.Game>?>(null) // name, id, its settings
-    private var editConsoleOf = Console.GBA // … of this console's game: a grey game's colours, an NES or Master System game's TV system
+    private var editEntry by mutableStateOf<GameEntry?>(null) // … its entry, the console filled in (it says which settings there are)
+    private var editReading = false // … its files are being read
+    private var editMadeAuto: Int? = null // … an SNES game's IPS patch: what Auto takes it to be made for
     /** Each look's four background colours, in [Looks.CHOICES]' order (none for Automatic), for the lists. */
     private val lookStrips by lazy {
         Looks.CHOICES.map { l -> if (l == Looks.AUTO) IntArray(0) else IntArray(4) { Looks.argb(NativeBridge.lookColours(l)[it].toInt()) } }
@@ -97,7 +100,7 @@ class MainActivity : ComponentActivity() {
     private var originalFor: GameEntry? = null // the patch cartridge whose original is being picked as a file
     private var pickOriginal by mutableStateOf<Pair<GameEntry, Boolean>?>(null) // a patch cartridge to pick the original of; true: it went missing
     private var currentCode = "" // the running game's header code (for Find cheats online)
-    private var currentBare: String? = null // an NES game's id without its header (for Find cheats online, 19b)
+    private var currentBare: String? = null // an NES or SNES game's id without its header (for Find cheats online, 19b)
     private var onlineCheats by mutableStateOf<OnlineCheats?>(null)
     private lateinit var ra: Achievements // RetroAchievements (14)
     private lateinit var badges: BadgeCache
@@ -300,7 +303,7 @@ class MainActivity : ComponentActivity() {
                         onExport = { holdGame = null; exportSave(g) },
                         onGameSettings = {
                             holdGame = null
-                            idOf(g)?.let { id -> editConsoleOf = g.console ?: Console.GBA; editGame = Triple(g.name, id, gameSettings.of(id)) }
+                            editSettings(g)
                         },
                         onRemove = if (g.outside) ({ holdGame = null; removeGame(g) }) else null,
                         onClose = { holdGame = null },
@@ -311,7 +314,8 @@ class MainActivity : ComponentActivity() {
                             holdGame = null
                             idOf(g)?.let { boxArt.remove(it) }
                             libraryRefresh++
-                        })
+                        },
+                        console = consoleOf(g))
                 }
                 pickOriginal?.let { (p, missing) ->
                     PickOriginalDialog(missing, PatchMatch.choices(rows), onPick = { pickOriginal = null; useOriginal(p, it) },
@@ -456,8 +460,12 @@ class MainActivity : ComponentActivity() {
                 editGame?.let { (name, id, game) ->
                     GameSettingsDialog(name, game, gameSettings.detected(id),
                         onChange = { gameSettings.set(id, it); editGame = Triple(name, id, it) },
-                        onDone = { editGame = null }, console = editConsoleOf, lookStrips = lookStrips,
-                        detectedTv = gameSettings.detectedTv(id))
+                        onDone = { editGame = null }, console = editEntry?.console ?: Console.GBA, lookStrips = lookStrips,
+                        detectedTv = gameSettings.detectedTv(id), patch = editEntry, madeAuto = editMadeAuto,
+                        onMade = { made ->
+                            // another choice is another game: read again for its id (a choice that can't be read changes nothing)
+                            library.games.find { it.key == editEntry?.key }?.let { editSettings(it.copy(made = made, id = "")) }
+                        })
                 }
                 BackHandler(enabled = playing && menu == null && settingsPage == null) { openMenu() }
                 BackHandler(enabled = playing && menu != null && settingsPage == null) {
@@ -519,10 +527,10 @@ class MainActivity : ComponentActivity() {
         thread(name = "original") {
             val bytes by lazy { readEntry(game, games) }
             val id = game.id.ifEmpty { bytes?.let(GameId::of) }
-            // what a UPS / BPS patch says its original is (an IPS patch says nothing); an NES game also fits by its bytes
-            // without the header (19b)
-            val wanted = if (patch.patch == PatchKind.IPS) "" else patch.original.ifEmpty { sourceIdOf(patch) ?: "" }
-            val fits = wanted.isEmpty() || id == wanted || bytes?.let { Patch.fits(it, wanted) } == true
+            // what a UPS / BPS patch says its original is (an IPS patch says nothing); an NES or SNES game also
+            // fits by its bytes without the header, or with one (19b, 21d)
+            val wanted = PatchMatch.wanted(patch, ::sourceIdOf)
+            val fits = wanted.isEmpty() || id == wanted || bytes?.let { Patch.fits(it, wanted, game.console ?: Console.of(it, null)) } == true
             runOnUiThread {
                 when {
                     id == null -> toast("Can't open ${game.name}.")
@@ -567,7 +575,7 @@ class MainActivity : ComponentActivity() {
                     ?: throw IOException("can't open ${picked.uri}")
                 when {
                     id == null -> "Can't open ${game.name}."
-                    source != null && source != id && bytes?.let { Patch.fits(it, source) } != true ->
+                    source != null && source != id && bytes?.let { Patch.fits(it, source, game.console ?: Console.of(it, null)) } != true ->
                         patchRefusedText(Patch.Reason.WRONG_GAME)
                     else -> null
                 }
@@ -665,19 +673,29 @@ class MainActivity : ComponentActivity() {
             val filled = PatchMatch.fill(games,
                 readId = { g -> readEntry(g, games)?.let(GameId::of) },
                 sourceOf = ::sourceIdOf,
-                bareIdOf = { g -> readEntry(g, games)?.let(GameId::bare) })
-            val news = filled.filter { it !in games }.associateBy { it.key }
+                bareIdOf = { g -> otherIds(g, games).first },
+                zeroHeaderIdOf = { g -> otherIds(g, games).second })
+            val news = games.zip(filled).filter { (before, now) -> before != now }.associateBy { it.first.key }
             if (news.isEmpty()) return@thread
             runOnUiThread {
                 if (run != scanRun) return@runOnUiThread
-                for (g in library.games) news[g.key]?.let { n ->
-                    library.played(g.copy(id = g.id.ifEmpty { n.id }, original = g.original.ifEmpty { n.original }))
-                }
+                for (g in library.games) news[g.key]?.let { (before, now) -> library.played(PatchMatch.keep(g, before, now)) }
                 library.save()
                 rows = library.rows()
                 libraryRefresh++
             }
         }
+    }
+
+    private val otherIds = ConcurrentHashMap<String, Pair<String?, String?>>() // by the game's id
+
+    /** The ids [g] has without its header and behind one of zeros ([GameId.bare], [GameId.zeroHeader]): read once while the
+     *  app runs, as a patch that stays unmatched asks again on each refresh. */
+    private fun otherIds(g: GameEntry, games: List<GameEntry>): Pair<String?, String?> {
+        if (g.id.isEmpty()) return null to null // it could not be read
+        otherIds[g.id]?.let { return it }
+        val bytes = readEntry(g, games) ?: return null to null
+        return (GameId.bare(bytes, g.console) to GameId.zeroHeader(bytes, g.console)).also { otherIds[g.id] = it }
     }
 
     /** A UPS / BPS patch cartridge's source id (its footer's CRC32); null for IPS or a file that can't be read. */
@@ -786,6 +804,41 @@ class MainActivity : ComponentActivity() {
         return id
     }
 
+    /** [g]'s console; a patch cartridge not opened yet has its original's. */
+    private fun consoleOf(g: GameEntry): Console =
+        g.console ?: (PatchMatch.state(g, library.games) as? PatchMatch.State.Ready)?.original?.console ?: Console.GBA
+
+    /** Opens [g]'s Game settings, its files read off the UI thread (as in [open]); taps while they are read are ignored. */
+    private fun editSettings(g: GameEntry) {
+        if (editReading) return
+        editReading = true
+        val games = library.games
+        val console = consoleOf(g)
+        thread(name = "game-settings") {
+            val id = g.id.ifEmpty { readEntry(g, games)?.let(GameId::of) }
+            val auto = if (console != Console.SNES || g.patch != PatchKind.IPS) null else try {
+                GameBytes.autoMade(g, games, ::openUri)
+            } catch (e: Exception) {
+                null // its file went away just now
+            }
+            runOnUiThread {
+                editReading = false
+                if (id == null) {
+                    toast("Can't open ${g.name}.")
+                    return@runOnUiThread
+                }
+                if (g.id.isEmpty()) {
+                    library.played((library.games.find { it.key == g.key } ?: g).copy(id = id, made = g.made))
+                    library.save()
+                    rows = library.rows()
+                }
+                editMadeAuto = auto
+                editEntry = g.copy(console = console)
+                editGame = Triple(g.name, id, gameSettings.of(id))
+            }
+        }
+    }
+
     private fun removeGame(g: GameEntry) {
         library.remove(g.key)
         library.save()
@@ -825,7 +878,7 @@ class MainActivity : ComponentActivity() {
         val g = saveGame ?: return
         saveGame = null
         val bytes = readPicked(uri, SaveFiles::read) ?: run { toast("Could not read that file."); return }
-        if (!SaveFiles.validSize(bytes.size)) {
+        if (!SaveFiles.validSize(bytes.size, consoleOf(g))) {
             toast("That file isn't a save for this game.")
             return
         }
@@ -835,7 +888,7 @@ class MainActivity : ComponentActivity() {
 
     private fun importSave(g: GameEntry, bytes: ByteArray) {
         val id = idOf(g) ?: return
-        when (SaveFiles.import(filesDir, id, bytes)) {
+        when (SaveFiles.import(filesDir, id, bytes, consoleOf(g))) {
             SaveFiles.Import.OK -> toast("Save imported. ${g.name} will start from the title screen.")
             SaveFiles.Import.WRONG_SIZE -> toast("That file isn't a save for this game.")
             SaveFiles.Import.FAILED -> toast("Couldn't write the save.")
@@ -885,7 +938,7 @@ class MainActivity : ComponentActivity() {
         rom.flip()
         val saves = File(filesDir, "saves").apply { mkdirs() }
         currentCode = GameNames.code(bytes)
-        currentBare = GameId.bare(bytes)
+        currentBare = GameId.bare(bytes, entry.console)
         val bios = if (settings.biosFile) {
             Bios.load(filesDir) ?: null.also { toast("The BIOS file is missing; the built-in BIOS is used.") }
         } else null
@@ -901,7 +954,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (own.detects) NativeBridge.cartSetup().let { gameSettings.remember(gameId, it[0], it[1]) }
-        if (own.tv == GameSettings.AUTO) gameSettings.rememberTv(gameId, NativeBridge.tvSystem()) // (NES and Master System games only)
+        if (own.tv == GameSettings.AUTO) gameSettings.rememberTv(gameId, NativeBridge.tvSystem()) // (NES, Master System and SNES games only)
         hardware = NativeBridge.cartHardware()
         manualLight = null
         val played = entry.copy(id = gameId, lastPlayed = System.currentTimeMillis(),
@@ -1199,7 +1252,7 @@ class MainActivity : ComponentActivity() {
     /** Buttons to the game; ⏩ and ⟲ (touch or keys) to the switch and the emulation thread. */
     private fun sendKeys(now: Long = SystemClock.uptimeMillis()) {
         val all = KeyMap.merge(keyboardMask, touchMask)
-        NativeBridge.setKeys(all and (KeyMap.GBA_BUTTONS or KeyMap.TURBO_A or KeyMap.TURBO_B))
+        NativeBridge.setKeys(all and (KeyMap.CONSOLE_BUTTONS or KeyMap.TURBOS))
         val fastDown = all and KeyMap.FAST != 0
         if (fastDown != fastSwitch.held) {
             if (fastDown) fastSwitch.press(now) else fastSwitch.release(now)
@@ -1558,6 +1611,7 @@ class MainActivity : ComponentActivity() {
         } else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         requestedOrientation = if (sideways) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         editLayout = sideways
+        setFullScreen(true) // as in play: the phone's bars would cover L and R
     }
 
     /**
@@ -1566,6 +1620,7 @@ class MainActivity : ComponentActivity() {
      */
     private fun closeLayoutEditor() {
         editLayout = null
+        setFullScreen(playing)
         editPicture = null
         requestedOrientation = orientationBeforeEditor
         handler.postDelayed({

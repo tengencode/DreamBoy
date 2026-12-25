@@ -16,6 +16,7 @@ add_subdirectory(core)
 add_subdirectory(core_gb) # the Game Boy / Game Boy Color core (milestone 17)
 add_subdirectory(core_nes) # the NES core (milestone 19)
 add_subdirectory(core_sms) # the Master System, Game Gear and SG-1000 core (milestone 20)
+add_subdirectory(core_snes) # the SNES core (milestone 21)
 add_subdirectory(machine) # one layer over both cores
 
 # The speed benchmark: on the PC with the other tools, for Android on its own (tools/dev.sh phone-bench).
@@ -39,6 +40,10 @@ if(NOT ANDROID)
         add_test(NAME nes_palette_table COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_nes_palette.py --check)
         # core_sms/src/palette.c is what tools/gen_sms_palette.py writes, byte for byte.
         add_test(NAME sms_palette_table COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_sms_palette.py --check)
+        # core_snes/src/gauss.c is what tools/gen_snes_gauss.py writes, byte for byte.
+        add_test(NAME snes_gauss_table COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_snes_gauss.py --check)
+        # core_snes/src/dsp1_tables.c is what tools/gen_snes_dsp1_tables.py writes, byte for byte.
+        add_test(NAME snes_dsp1_tables COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_snes_dsp1_tables.py --check)
     endif()
     add_subdirectory(tools/common)
     add_subdirectory(tools/testrunner)
@@ -112,6 +117,34 @@ if(NOT ANDROID)
     add_test(NAME own_sms_demo_cheat
              COMMAND testrunner ${SMS_DEMO} --frames 200 --cheat ${PROJECT_SOURCE_DIR}/tests/own_roms/sms_demo_cheat.txt
                      --expect-hash feafd7f6b4bb32c5 --expect-audio-hash d62aab1bc907ba21)
+
+    # Our own SNES demo (21a Task 15) on the European TV system through a save state half-way (its PAL block green),
+    # and twice on one save file (the seconds counter in the battery RAM carries on; the Sega script is generic).
+    # Its NTSC picture and sound, and the other own SNES ROMs', are in expected_frames.json.
+    set(SNES_DEMO ${PROJECT_SOURCE_DIR}/tests/own_roms/snes_demo.sfc)
+    add_test(NAME own_snes_demo_pal_state
+             COMMAND testrunner ${SNES_DEMO} --tv pal --state-at 100 --frames 200
+                     --expect-hash e8d2b251d3f45685 --expect-audio-hash 6480f8f755b15985)
+    add_test(NAME own_snes_demo_save
+             COMMAND ${CMAKE_COMMAND} -DTR=$<TARGET_FILE:testrunner> -DROM=${SNES_DEMO}
+                     -DSAVE=${CMAKE_CURRENT_BINARY_DIR}/own_snes_demo_save.srm -DFIRST=c32bc878fc16bf05
+                     -DSECOND=c130def397959105 -P ${PROJECT_SOURCE_DIR}/tests/sms_save_twice.cmake)
+    # Our own Super FX ROM (21b Task 6) twice on one save file: the boot counter in the GSU's battery RAM is the length
+    # of a bar the GSU draws, so the second run's picture differs. Its picture is in expected_frames.json.
+    add_test(NAME own_snes_superfx_save
+             COMMAND ${CMAKE_COMMAND} -DTR=$<TARGET_FILE:testrunner> -DROM=${PROJECT_SOURCE_DIR}/tests/own_roms/snes_superfx.sfc
+                     -DSAVE=${CMAKE_CURRENT_BINARY_DIR}/own_snes_superfx_save.srm -DFIRST=e92363c499fd4219
+                     -DSECOND=a847a44f1733ce11 -P ${PROJECT_SOURCE_DIR}/tests/sms_save_twice.cmake)
+    # Our own SA-1 ROM (21b Task 12) twice on one save file: the boot counter in the battery BW-RAM shows as eight
+    # sprites, so the second run's picture differs. Its picture is in expected_frames.json.
+    add_test(NAME own_snes_sa1_save
+             COMMAND ${CMAKE_COMMAND} -DTR=$<TARGET_FILE:testrunner> -DROM=${PROJECT_SOURCE_DIR}/tests/own_roms/snes_sa1.sfc
+                     -DSAVE=${CMAKE_CURRENT_BINARY_DIR}/own_snes_sa1_save.srm -DFIRST=9149c2267c4cdb0d
+                     -DSECOND=0f1954ff0878620d -P ${PROJECT_SOURCE_DIR}/tests/sms_save_twice.cmake)
+    # With a made-up raw cheat (21a Task 17): a read patch holds the seconds counter in the battery RAM at $2A.
+    add_test(NAME own_snes_demo_cheat
+             COMMAND testrunner ${SNES_DEMO} --frames 200 --cheat ${PROJECT_SOURCE_DIR}/tests/own_roms/snes_demo_cheat.txt
+                     --expect-hash 38b4d02b339ddd05 --expect-audio-hash e7c6a4ed611cff5d)
 
     # Approved frame fingerprints; each runs a ROM for N frames and compares the picture hash.
     set(FRAMES_FILE ${PROJECT_SOURCE_DIR}/tests/expected_frames.json)
@@ -269,6 +302,55 @@ if(NOT ANDROID)
             string(JSON s_slow ERROR_VARIABLE no_slow GET "${SMS_TESTS_JSON}" tests ${i} slow)
             if(NOT no_slow AND s_slow)
                 set_tests_properties(sms_${s_name} PROPERTIES LABELS slow TIMEOUT 3600)
+            endif()
+        endforeach()
+    endif()
+
+    # SNES test ROMs (tests/roms/snes/, fetched by tools/fetch_test_roms.py): tests/snes_tests.json lists each ROM and
+    # how it reports - "screentext" (BG1's text; "expect", "text_base" default 0) or "hash" (the picture after
+    # "frames", default 600; "audio": the sound's hash too); "tv" (auto / ntsc / pal) and "keys" (a button script) are
+    # optional; "slow": true runs it only in the optimised build (label "slow").
+    set(SNES_TESTS_FILE ${PROJECT_SOURCE_DIR}/tests/snes_tests.json)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SNES_TESTS_FILE})
+    file(READ ${SNES_TESTS_FILE} SNES_TESTS_JSON)
+    string(JSON snes_count LENGTH "${SNES_TESTS_JSON}" tests)
+    if(snes_count GREATER 0)
+        math(EXPR last_snes "${snes_count} - 1")
+        set(SNES_DIR ${PROJECT_SOURCE_DIR}/tests/roms/snes)
+        foreach(i RANGE ${last_snes})
+            string(JSON x_name GET "${SNES_TESTS_JSON}" tests ${i} name)
+            string(JSON x_rom GET "${SNES_TESTS_JSON}" tests ${i} rom)
+            string(JSON x_mode GET "${SNES_TESTS_JSON}" tests ${i} mode)
+            string(JSON x_frames ERROR_VARIABLE no_frames GET "${SNES_TESTS_JSON}" tests ${i} frames)
+            if(no_frames)
+                set(x_frames 600)
+            endif()
+            if(x_mode STREQUAL "screentext")
+                string(JSON x_expect GET "${SNES_TESTS_JSON}" tests ${i} expect)
+                set(x_args --snes-screentext ${x_expect} --frames ${x_frames})
+                string(JSON x_base ERROR_VARIABLE no_base GET "${SNES_TESTS_JSON}" tests ${i} text_base)
+                if(NOT no_base)
+                    list(APPEND x_args --text-base ${x_base})
+                endif()
+            else()
+                string(JSON x_hash GET "${SNES_TESTS_JSON}" tests ${i} hash)
+                set(x_args --frames ${x_frames} --expect-hash ${x_hash})
+                string(JSON x_audio ERROR_VARIABLE no_audio GET "${SNES_TESTS_JSON}" tests ${i} audio)
+                if(NOT no_audio)
+                    list(APPEND x_args --expect-audio-hash ${x_audio})
+                endif()
+            endif()
+            foreach(opt tv keys)
+                string(JSON x_opt ERROR_VARIABLE no_opt GET "${SNES_TESTS_JSON}" tests ${i} ${opt})
+                if(NOT no_opt)
+                    list(APPEND x_args --${opt} ${x_opt})
+                endif()
+            endforeach()
+            add_test(NAME snes_${x_name} COMMAND testrunner "${SNES_DIR}/${x_rom}" ${x_args})
+            set_tests_properties(snes_${x_name} PROPERTIES SKIP_RETURN_CODE 77)
+            string(JSON x_slow ERROR_VARIABLE no_slow GET "${SNES_TESTS_JSON}" tests ${i} slow)
+            if(NOT no_slow AND x_slow)
+                set_tests_properties(snes_${x_name} PROPERTIES LABELS slow TIMEOUT 3600)
             endif()
         endforeach()
     endif()

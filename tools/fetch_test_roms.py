@@ -4,7 +4,7 @@
 - jsmolka/gba-tests: pinned commit, sizes checked.
 - Tonc demos: tonc-bin.zip from coranac.com; only the demos listed in TONC_DEMOS are kept.
 - mGBA test suite: suite-latest.zip from mGBA's storage, SHA-256 pinned; suite.gba is kept.
-- Homebrew games for the game check (GBA, Game Boy, NES, Master System, Game Gear, SG-1000): pinned URLs, sizes and SHA-256s (HOMEBREW), in
+- Homebrew games for the game check (GBA, Game Boy, NES, Master System, Game Gear, SG-1000, SNES): pinned URLs, sizes and SHA-256s (HOMEBREW), in
   tests/roms/homebrew/.
 - Game Boy / Game Boy Color test ROMs (milestone 17), in tests/roms/gb/: blargg's test ROMs (a pinned commit of the
   retrio/gb-test-roms collection), the mooneye test suite's prebuilt package, dmg-acid2 and cgb-acid2 with their
@@ -16,10 +16,24 @@
 - Master System test ROMs (milestone 20), in tests/roms/sms/: ZEXDOC and ZEXALL in Maxim's Master System port (the
   zip's .sms files into zexall/; GPL-2.0), FluBBa's SMS VDP Test (its .sms into vdptest/) and sverx's SMS Test Suite
   (SMSTestSuite.sms). Each download is checked against a pinned SHA-256.
+- SingleStepTests data for the SNES's two processors (milestone 21; MIT), in tests/roms/snes/sst/, converted to one
+  test a line (65816.txt, spc700.txt; the format is in sst_lines()): a sample of the 65816 set (the first 128 KiB of
+  each of its 512 files, fetched with HTTP Range, only the tests whole in it kept; the four MVN / MVP files whole, as
+  a single one of their tests can pass 128 KiB) and the whole SPC700 set (the repository archive). Each set is pinned by the SHA-256 of its sorted "<file> <sha256 of the bytes fetched>" lines.
+- SNES test ROMs (milestone 21a), in tests/roms/snes/: gilyon's snes-tests (MIT), undisbeliever's snes-test-roms
+  (Zlib) and the 240p Test Suite's NTSC and PAL builds (GPL-2.0), each a release zip pinned by its SHA-256; files
+  from PeterLemon's SNES programs (each with its reference .png where it has one) and from a GitHub mirror of higan's
+  test-ROM collection (blargg's, Sour's, Jonas Quinn's and others' ROMs and a few READMEs), each fetched at a pinned
+  commit and pinned as a set (the SHA-256 of the sorted "<path> <sha256>" lines). Files whose names carry franchise
+  words are never fetched.
+- SNES chip test ROMs (milestone 21b), in tests/roms/snes/: PeterLemon's Super FX (GSU) programs under
+  peterlemon/CHIP/GSU/ (each with its reference .png), at the commit above and pinned as a set; VitorVilela7's SNES
+  Speed Test v5.1 (an SA-1 cartridge) in sa1/, its release file pinned by size and SHA-256.
 Files that are already present with the right size are not downloaded again.
 """
 import hashlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -27,6 +41,7 @@ import sys
 import tempfile
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "tests/roms"
@@ -213,9 +228,12 @@ SMS_TESTS = {
 }
 
 
-def fetch(url):
-    # coranac.com drops requests carrying Python's default User-Agent.
-    request = urllib.request.Request(url, headers={"User-Agent": "gba-emulator-fetch/1.0"})
+def fetch(url, size=None):
+    # coranac.com drops requests carrying Python's default User-Agent. `size`: only the first `size` bytes.
+    headers = {"User-Agent": "gba-emulator-fetch/1.0"}
+    if size:
+        headers["Range"] = f"bytes=0-{size - 1}"
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=60) as response:
         return response.read()
 
@@ -309,6 +327,30 @@ HOMEBREW.update({
         "examples/jet_paco_ntsc.sg",
         49152, "0cbd1429f1cfee4dce0eb5cff524fe56b0f7c5109d30041e196b26786b777580"),
 })
+
+# Homebrew SNES games (milestone 21a; the user OK'd these downloads with the milestone 21 spec, 2026-12-17); free
+# downloads from their authors, for local testing only (never committed). Each was downloaded twice on 2026-12-18 and
+# the copies matched the sums taken while planning. Licences: MIT (Gothicvania Cemetery, Castle Platformer - a zip -,
+# Bot Manager - battery RAM -, nesdoug's SNES example 12 - checksum left 0 -), GPL-3.0 (Pink Wall).
+HOMEBREW.update({
+    "gothicvania.sfc": (
+        "https://github.com/donth77/snes-homebrew/releases/download/v1.0.0/gothicvania.sfc",
+        524288, "11d32045c69839309490676fe2dd46e3385806f79c8dad279c2d1f4ffa6027df"),
+    "Castle.Platformer.v1.04.zip": (
+        "https://github.com/undisbeliever/castle_platformer/releases/download/v1.04/Castle.Platformer.v1.04.zip",
+        39237, "e75da7af6f3a1bd10c21cf4324d0c4321271ce3b9ef3408b2dc2db9cb05f9159"),
+    "PinkWall.sfc": (
+        "https://raw.githubusercontent.com/BrunoRNS/pinkwall-showcase/eec1b62f0b1f248b4119ced2cf4ec299ff1f3352/"
+        "PinkWall.sfc",
+        1048576, "c25a17c65669fe1e42de535790ae2a03176e26b6b8432bfe568ffde824142ddc"),
+    "bot-manager.sfc": (
+        "https://github.com/waterys419/bot-manager/releases/download/v1.1/bot-manager.sfc",
+        524288, "ccd2939364b9eb9c7498144b439e1ca7d08a5b904f614eeda5af76ae2c4dc637"),
+    "SNES_12.sfc": (
+        "https://raw.githubusercontent.com/nesdoug/SNES_12/ed12169a2c11d5f4e3804339085a6114a9050680/SNES_12.sfc",
+        262144, "185b2096ef1055c9ed9ff78828bb24bad3d52f0511530f50cbbb18d1fbb25b34"),
+})
+
 
 def fetch_homebrew():
     out_dir = ROOT / "homebrew"
@@ -474,7 +516,213 @@ def fetch_sms():
         print(f"sms/{name}: {len(data)} bytes")
 
 
+# SingleStepTests for the SNES (milestone 21a; MIT), downloaded with the user's OK (the milestone 21 spec, 2026-12-17).
+# Each set was downloaded twice on 2026-12-17 and the two matched before pinning.
+SST_65816_COMMIT = "307c63f5673c8c6b861c52f71ddb89212a227480"  # github.com/SingleStepTests/65816
+SST_65816_RANGE = 131072  # bytes taken from the start of each v1/XX.{e,n}.json
+SST_65816_WHOLE = ("44", "54")  # MVP and MVN: 200 tests a file, about 11 MB, taken whole
+SST_65816_SHA256 = "b9fd357493dee3bab2935dc3a022ed5e443e0c99a1c43052cd8f8bddfa8fc5ed"
+SST_SPC700_COMMIT = "67d15f492b2740964abd4efd1229e0ec9c342228"  # github.com/SingleStepTests/spc700
+SST_SPC700_SHA256 = "a0d8b5df6f750a68924309059714b37b15bb4854cf14904d88a99de843fc7b01"
+
+
+def sst_tests(data):
+    """The whole tests of a JSON array of tests that may be cut anywhere (a ranged download)."""
+    text, decoder = data.decode("utf-8", "replace"), json.JSONDecoder()
+    i = text.index("[") + 1
+    while True:
+        while i < len(text) and text[i] in " \t\r\n,":
+            i += 1
+        if i >= len(text) or text[i] == "]":
+            return
+        try:
+            test, i = decoder.raw_decode(text, i)
+        except json.JSONDecodeError:
+            return  # the cut one
+        yield test
+
+
+def sst_lines(blobs, names, regs):
+    """One test a line, hex numbers: `name <regs> ; addr=val ... | <regs> ; addr=val ... | cycles`, the name's spaces
+    as '_', the registers in `regs` order before and after, `cycles` the number of entries in the test's list
+    that are bus cycles: WAI and STP end with an entry with every signal line off (the chip halted), not counted."""
+    def side(state):
+        return " ".join(f"{state[k]:x}" for k in regs) + " ; " + " ".join(f"{a:x}={v:x}" for a, v in state["ram"])
+    for name in names:
+        for t in sst_tests(blobs[name]):
+            yield f"{t['name'].replace(' ', '_')} {side(t['initial'])} | {side(t['final'])} | {sum(1 for c in t['cycles'] if c[2].strip('-')):x}\n"
+
+
+def sst_write(out, lines):
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".tmp")
+    count = 0
+    with open(tmp, "w", newline="\n") as f:
+        for line in lines:
+            f.write(line)
+            count += 1
+    tmp.replace(out)
+    print(f"snes/sst/{out.name}: {count} tests")
+
+
+def sst_pin(blobs):
+    lines = "".join(f"{n} {hashlib.sha256(blobs[n]).hexdigest()}\n" for n in sorted(blobs))
+    return hashlib.sha256(lines.encode()).hexdigest()
+
+
+def fetch_snes_sst():
+    out_dir = ROOT / "snes" / "sst"
+    if not (out_dir / "65816.txt").exists():
+        base = f"https://raw.githubusercontent.com/SingleStepTests/65816/{SST_65816_COMMIT}/v1/"
+        names = [f"{op:02x}.{mode}.json" for op in range(256) for mode in "en"]
+        with ThreadPoolExecutor(8) as pool:
+            blobs = dict(zip(names, pool.map(lambda n: fetch(base + n, None if n[:2] in SST_65816_WHOLE else SST_65816_RANGE), names)))
+        check_pin("SingleStepTests 65816 sample", sst_pin(blobs), SST_65816_SHA256)
+        sst_write(out_dir / "65816.txt",
+                  sst_lines(blobs, names, ("e", "pc", "s", "p", "a", "x", "y", "dbr", "d", "pbr")))
+    if not (out_dir / "spc700.txt").exists():
+        data = fetch(f"https://github.com/SingleStepTests/spc700/archive/{SST_SPC700_COMMIT}.zip")
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            blobs = {e.rsplit("/", 1)[1]: z.read(e) for e in z.namelist() if "/v1/" in e and e.endswith(".json")}
+        if len(blobs) != 256:
+            sys.exit(f"SingleStepTests SPC700: expected 256 files, found {len(blobs)}")
+        check_pin("SingleStepTests SPC700", sst_pin(blobs), SST_SPC700_SHA256)
+        sst_write(out_dir / "spc700.txt", sst_lines(blobs, sorted(blobs), ("pc", "a", "x", "y", "sp", "psw")))
+
+
+# SNES test ROMs (milestone 21a), downloaded with the user's OK (the milestone 21 spec, 2026-12-17). The zips'
+# SHA-256s were taken while planning and matched again here; the two sets were downloaded twice and the copies
+# matched before pinning. folder in tests/roms/snes/: (URL, size in bytes, SHA-256, the endings of the files kept)
+SNES_ZIPS = {
+    "gilyon": ("https://github.com/gilyon/snes-tests/releases/download/v1.4/snes-tests.zip", 332030,
+               "c3a39e15a9f3789fe143e54dfa035c988204576eafacf97df8ff3546a917c5e9", (".sfc", ".txt")),
+    "undisbeliever": ("https://github.com/undisbeliever/snes-test-roms/releases/download/v20210217/snes-test-roms-20210217.zip",
+                      45715, "00945927bee494317663accaeb21d854b6cdfef674813e6c119877a8eeacb1c4", (".sfc",)),
+    "240p": ("https://downloads.sourceforge.net/project/testsuite240p/OldFiles/SNES_SFC/240pSuite-SNES-1.03.zip", 270000,
+             "e503ae6ae740a217692ff395f3f31a5f89d365615a28c9644455acb1f0c651c0", (".sfc",)),
+    "240p-pal": ("https://downloads.sourceforge.net/project/testsuite240p/OldFiles/SNES_SFC/240pSuite-SNES-PAL-1.03.zip",
+                 270008, "d9f42389f2f678f7979f818986a509dd34a6b8b66f2307264bcaa82d904d84f9", (".sfc",)),
+}
+PETERLEMON_COMMIT = "350b394e86ec5d62f600b5cbf64cdce3721bb6ef"  # github.com/PeterLemon/SNES
+# Each program's path without its ending: the .sfc, and the reference .png beside it unless listed in _NO_PNG.
+PETERLEMON = (
+    [f"CPUTest/CPU/{x}/CPU{x}" for x in "ADC AND ASL BIT BRA CMP DEC EOR INC JMP LDR LSR MOV MSC ORA PHL PSR RET ROL "
+                                         "ROR SBC STR TRN".split()]
+    + [f"CPUTest/SPC700/{x}/SPC700{x}" for x in "ADC AND DEC EOR INC ORA SBC".split()]
+    + [f"BANK/{x}/BANK{x}" for x in "HiROMFastROM HiROMSlowROM LoROMFastROM LoROMSlowROM WRAM".split()]
+    + ["HelloWorld/HelloWorld", "INPUT/ControllerLatency/ControllerLatency"]
+    + [f"PPU/BGMAP/8x8/2BPP/8x8BG{n}Map2BPP32x328PAL/8x8BG{n}Map2BPP32x328PAL" for n in "1234"]
+    + ["PPU/BGMAP/8x8/4BPP/8x8BGMap4BPP32x328PAL/8x8BGMap4BPP32x328PAL"]
+    + [f"PPU/BGMAP/8x8/8BPP/{x}/8x8BGMap8BPP{x}" for x in "32x32 32x64 64x32 64x64".split()]
+    + ["PPU/BGMAP/8x8/8BPP/TileFlip/8x8BGMapTileFlip"]
+    + [f"PPU/HDMA/{x}/{x}" for x in "RedSpaceHDMA RedSpace9BitHDMA RedSpaceIndirectHDMA Mode7HDMA WaveHDMA "
+                                      "HiColor64PerTileRow HiColor128PerTileRow HiColor64PerTileRowPseudoHiRes".split()]
+    + [f"PPU/Mode7/{x}/{x}" for x in ("RotZoom", "Perspective")]
+    + ["PPU/Mosaic/Mode3/MosaicMode3", "PPU/Mosaic/Mode5/MosaicMode5", "PPU/Rings/Rings", "PPU/GreenSpace/GreenSpace"]
+    + [f"PPU/Window/{x}/{x}" for x in ("WindowHDMA", "WindowMultiHDMA")]
+    + [f"PPU/Interlace/{x}/{x}" for x in ("InterlaceFont", "InterlaceScroll")]
+    + ["PlotLine/Mode7/PlotLineMode7", "PlotPixel/Mode7/PlotPixelMode7", "Compress/LZ77/LZ77WRAMGFX/LZ77WRAMGFX"]
+    + [f"SPC700/{x}/{x}" for x in "PlayNoise PitchMod PlayBRRSample Twinkle ItaloTest".split()])
+PETERLEMON_NO_PNG = {f"PPU/BGMAP/8x8/8BPP/{x}/8x8BGMap8BPP{x}" for x in "32x32 32x64 64x32 64x64".split()} | {
+    "PPU/HDMA/RedSpaceHDMA/RedSpaceHDMA", "PPU/HDMA/RedSpaceIndirectHDMA/RedSpaceIndirectHDMA"} | {
+    f"SPC700/{x}/{x}" for x in "PlayNoise PitchMod PlayBRRSample Twinkle ItaloTest".split()}
+PETERLEMON_SHA256 = "d1766fdab53ceaeb9dccc91e03280cb91a204e00d1e1dc136ee6270523d7bc57"  # 135 files, 4,022,839 bytes
+HIGAN_COMMIT = "8223a0807f2b467a9923bbe455917c51d10aa26e"  # github.com/peteward44/higan-snes-test-roms
+JQ = "jonasquinn-test-roms/"
+HIGAN = (
+    [f"blargg-spc-6/{x}.sfc" for x in ("spc_smp", "spc_timer", "spc_mem_access_times", "spc_dsp6")]
+    + [f"{JQ}snes_adc_sbc/{x}.smc" for x in ("test_adc", "test_adc_16", "test_sbc", "test_sbc_16")]
+    + [f"{JQ}muldiv_tests/{x}.smc" for x in ("mul_behavior", "div_behavior", "mul_timing", "div_timing")]
+    + [f"{JQ}test_math/test_math.sfc"]
+    + [f"{JQ}snestest_082506/test_{x}.smc" for x in ("dma", "hdma", "irq", "nmi", "oam", "vram", "dot_timing")]
+    + [f"{JQ}test_dmavalid_v01/test_dmavalid.smc", f"{JQ}test_hdmasync/test_hdmasync.smc",
+       f"{JQ}test_hdma/test_hdmatiming.smc"]
+    + [f"Sour/SnesTests/{x}" for x in ("op_timing_test/op_timing_test_v2.sfc", "dma_irq_test/dma_irq_test.sfc",
+                                        "timing_test/timing_test.sfc", "README.md", "dma_irq_test/README.md")]
+    + ["Motive-test-ROMs/SplitScreen.sfc", "Motive-test-ROMs/HblankEmuTest.sfc", "Motive-test-ROMs/README.md"]
+    + [f"93143-hblank-dma-vram/{x}" for x in ("hvdma.sfc", "hvdma_max.sfc", "expected-output.jpg", "README.md")])
+HIGAN_SHA256 = "931c8e93a4bf70edb0f474926dbdb2f5e28a465e0f9b82c00ca48726073acc80"  # 35 files, 4,893,433 bytes
+
+
+def fetch_snes_set(name, base, paths, pinned, out_dir):
+    if (out_dir / ".complete").exists():
+        return
+    with ThreadPoolExecutor(8) as pool:
+        blobs = dict(zip(paths, pool.map(lambda p: fetch(base + p), paths)))
+    check_pin(name, sst_pin(blobs), pinned)
+    for path, data in blobs.items():
+        if ".." in path.split("/"):
+            sys.exit(f"{name}: unsafe path {path}")
+        out = out_dir / path
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(data)
+    (out_dir / ".complete").write_text(pinned)
+    print(f"snes/{out_dir.name}: {len(blobs)} files")
+
+
+def fetch_snes():
+    out_dir = ROOT / "snes"
+    for name, (url, size, sha256, endings) in SNES_ZIPS.items():
+        folder = out_dir / name.split("-")[0]
+        marker = folder / f".{name}"
+        if marker.exists():
+            continue
+        data = fetch(url)
+        if len(data) != size:
+            sys.exit(f"{name}: expected {size} bytes, got {len(data)}")
+        check_pin(name, hashlib.sha256(data).hexdigest(), sha256)
+        folder.mkdir(parents=True, exist_ok=True)
+        kept = 0
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for entry in z.namelist():
+                base = entry.rsplit("/", 1)[-1]
+                if base and base.lower().endswith(endings):
+                    (folder / base).write_bytes(z.read(entry))
+                    kept += 1
+        marker.write_text(sha256)
+        print(f"snes/{folder.name}: {kept} files from {name}")
+    paths = [p + e for p in PETERLEMON for e in (".sfc", ".png") if e == ".sfc" or p not in PETERLEMON_NO_PNG]
+    fetch_snes_set("PeterLemon's SNES programs", f"https://raw.githubusercontent.com/PeterLemon/SNES/{PETERLEMON_COMMIT}/",
+                   paths, PETERLEMON_SHA256, out_dir / "peterlemon")
+    fetch_snes_set("higan's test-ROM collection",
+                   f"https://raw.githubusercontent.com/peteward44/higan-snes-test-roms/{HIGAN_COMMIT}/", HIGAN,
+                   HIGAN_SHA256, out_dir / "higan")
+
+
+# Milestone 21b: the Super FX and SA-1 test material (OK'd by the user 2026-12-19).
+PETERLEMON_GSU = (
+    [f"GSUTest/{x}/GSU{x}" for x in "ADC ADD AND ASR BIC CACHEINJECT CMP DEC DIV2 FMULT HIB IBT INC IWT LMULT LOB LSR "
+                                      "MERGE MOVE MOVES MULT NOT OR ROL ROR SBC SEX SUB SWAP UMULT XOR".split()]
+    + [f"{d}/{k}/{h}/GSU{d}{h}{k}" for d in ("2BPP", "4BPP", "8BPP") for k in ("FillPoly", "PlotLine", "PlotPixel")
+       for h in ("256x128", "256x160", "256x192")])
+PETERLEMON_GSU_SHA256 = "96c297daba8ae0a0e29597f35332a3f1d80ccc9c626a90626476d5debfa04354"  # 116 files, 2,056,645 bytes
+SA1_SPEED_TEST = ("https://github.com/VitorVilela7/SnesSpeedTest/releases/download/v5.1/speed_test_v51.sfc", 65536,
+                  "21c24e4b0ec2cb32eeba25c5311aa39bd3228fc1327d2719c0b88671884c2541")  # github.com/VitorVilela7/SnesSpeedTest, repository at 475a1b87a35bfcbe1b96ddf5042c73bbd5ed297e
+
+
+def fetch_snes_chips():
+    out_dir = ROOT / "snes"
+    fetch_snes_set("PeterLemon's GSU programs",
+                   f"https://raw.githubusercontent.com/PeterLemon/SNES/{PETERLEMON_COMMIT}/CHIP/GSU/",
+                   [p + e for p in PETERLEMON_GSU for e in (".sfc", ".png")], PETERLEMON_GSU_SHA256,
+                   out_dir / "peterlemon" / "CHIP" / "GSU")
+    url, size, sha256 = SA1_SPEED_TEST
+    out = out_dir / "sa1" / url.rsplit("/", 1)[-1]
+    if out.exists() and out.stat().st_size == size:
+        return
+    data = fetch(url)
+    if len(data) != size:
+        sys.exit(f"{out.name}: expected {size} bytes, got {len(data)}")
+    check_pin(out.name, hashlib.sha256(data).hexdigest(), sha256)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(data)
+    print(f"snes/sa1/{out.name}: {len(data)} bytes")
+
+
 def main():
+    fetch_snes_sst()
+    fetch_snes()
+    fetch_snes_chips()
     fetch_sms()
     fetch_gb_acid()
     fetch_gb_blargg()

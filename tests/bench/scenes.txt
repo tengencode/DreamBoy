@@ -12,3 +12,13 @@ sms_scorched_pal | homebrew/scorched_(Europe).sms | - | 200:B,210:-,300:DOWN,310
 gg_demo      | own_roms/gg_demo.gg | - | - | 60 | 1800 | 27b4f123da707625 | 0a1d3647c1cd8e0d
 gg_tunnel    | homebrew/tunnel.gg | - | 200:START,210:-,300:RIGHT,500:LEFT,700:START,710:-,800:RIGHT,1000:LEFT,1200:START,1210:-,1300:RIGHT,1500:LEFT,1700:START,1710:- | 60 | 1800 | 9292cfeaa462f9bb | a40810d7447cd4b5
 sg_cheril_perils | homebrew/cheril_perils_ntsc.sg | - | 200:B,240:-,400:B,440:-,600:LEFT,700:RIGHT,800:UP,900:DOWN,1000:B,1040:-,1200:A,1240:-,1400:RIGHT,1600:DOWN,1800:- | 60 | 1800 | 6a7e4f5f3ff8d510 | 8e08fb3937b0a9c1
+snes_demo    | own_roms/snes_demo.sfc | - | - | 60 | 1800 | 9c688c6d81ff0805 | 7f7612c76c7d39e1
+snes_dsp1    | own_roms/snes_dsp1.sfc | - | - | 60 | 1800 | 8c0b6b2cac76de29 | 0b6902a4a66e3f85
+snes_superfx | own_roms/snes_superfx.sfc | - | - | 60 | 1800 | 0e8fee95b7343e49 | 0b6902a4a66e3f85
+snes_superfx_busy | own_roms/snes_superfx.sfc | - | 100:A | 60 | 1800 | 8b379940f18b41b9 | 0b6902a4a66e3f85
+snes_sa1      | own_roms/snes_sa1.sfc | - | - | 60 | 1800 | 302a9794f9f8ec3d | 0b6902a4a66e3f85
+snes_sa1_busy | own_roms/snes_sa1.sfc | - | 100:A | 60 | 1800 | 3c7a676330f0607d | 0b6902a4a66e3f85
+snes_gothicvania | homebrew/gothicvania.sfc | - | 900:START,904:-,1000:RIGHT,1200:RIGHT+B,1210:RIGHT,1400:LEFT,1600:- | 60 | 1800 | f00c48721de73205 | 3dbefe0f8d260b4b
+snes_bot_manager | homebrew/bot-manager.sfc | - | 900:START,904:-,1000:LEFT,1100:A,1104:RIGHT,1300:B,1304:-,1500:LEFT,1700:- | 60 | 1800 | 0e61f9e144c0cf85 | 81fee79bc291c13b
+snes_pinkwall | homebrew/PinkWall.sfc | - | 904:START,908:-,1000:LEFT,1100:RIGHT,1200:- | 60 | 1300 | 3e43f95942982c4b | 3d3b20d113e8b42e
+snes_240p_pal | snes/240p/240pSuite-PAL.sfc | - | - | 60 | 1800 | bc68fb52dc0ac98c | 77cc1b43c6406d75

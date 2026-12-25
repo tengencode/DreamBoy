@@ -1,9 +1,9 @@
 # DreamBoy privacy policy
 
-_Last updated: 17 December 2026 (1.6.0 adds Master System, Game Gear and SG-1000 games: if you sign in, RetroAchievements gets the fingerprints of these games too, and box art and cheat lists come from libretro's lists for these consoles; nothing else changes, and the app uses the internet as before). Applies to DreamBoy 1.0.0 and later._
+_Last updated: 23 December 2026 (1.7.0 adds SNES games: if you sign in, RetroAchievements gets the fingerprints of these games too, and box art and cheat lists come from libretro's lists for this console; nothing else changes, and the app uses the internet as before). Applies to DreamBoy 1.0.0 and later._
 
-DreamBoy is a free, open-source Game Boy Advance, Game Boy, Game Boy Color, NES, Master System, Game Gear and SG-1000
-emulator for Android. This page says what the app does with your data. The short version: **your games, saves and settings stay on your phone, and the app has no server of its own.**
+DreamBoy is a free, open-source Game Boy Advance, Game Boy, Game Boy Color, NES, SNES, Master System, Game Gear and
+SG-1000 emulator for Android. This page says what the app does with your data. The short version: **your games, saves and settings stay on your phone, and the app has no server of its own.**
 
 ## What stays on your phone
 
@@ -30,7 +30,8 @@ If you sign in:
   password. It keeps the sign-in token RetroAchievements sends back, in the app's private storage on your phone. The
   token is never put into backups.
 - While you play a game, the app sends RetroAchievements: a fingerprint of the game file (so it knows which game it
-  is; for an NES game, of the file without its 16-byte header), the achievements you unlock, the leaderboard scores
+  is; for an NES game, of the file without its 16-byte header, and for an SNES game, of the file without its
+  512-byte copier header if it has one), the achievements you unlock, the leaderboard scores
   you set, your progress, what you are doing in the game (Rich Presence, if the game has it), and the app's name and
   version and your Android version.
 - Achievement pictures are downloaded from media.retroachievements.org.

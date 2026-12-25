@@ -6,15 +6,15 @@ import java.io.InputStream
 import java.util.zip.ZipInputStream
 
 /**
- * A game's bytes from a game file (`.gba`, `.gb`, `.gbc`, `.nes`, `.sms`, `.gg`, `.sg`), or from the first game file inside a `.zip` (told apart by
- * the zip's first bytes; without one, the first file that is a game by its content). A patch file (`.ips`, `.ups`, `.bps`) is read the same way ([readPatch]).
+ * A game's bytes from a game file (`.gba`, `.gb`, `.gbc`, `.nes`, `.sms`, `.gg`, `.sg`, `.sfc`, `.smc`), or from the first game file inside a `.zip`
+ * (told apart by the zip's first bytes; without one, the first file that is a game by its content). A patch file (`.ips`, `.ups`, `.bps`) is read the same way ([readPatch]).
  */
 object RomFile {
     const val MAX_SIZE = 32 * 1024 * 1024
-    val GAME_ENDINGS = listOf(".gba", ".gb", ".gbc", ".nes", ".sms", ".gg", ".sg")
+    val GAME_ENDINGS = listOf(".gba", ".gb", ".gbc", ".nes", ".sms", ".gg", ".sg", ".sfc", ".smc")
     val PATCH_ENDINGS = PatchKind.entries.map { it.ending }
 
-    private const val MAX_ODD = 4 * 1024 * 1024 // an oddly named file in a zip: as big as a Sega game can be
+    private const val MAX_ODD = 8 * 1024 * 1024 + 512 // an oddly named file in a zip: as big as an SNES game with a copier header can be
 
     private fun isGameName(name: String) = GAME_ENDINGS.any { name.endsWith(it, ignoreCase = true) }
     private fun isPatchName(name: String) = PatchKind.ofName(name) != null

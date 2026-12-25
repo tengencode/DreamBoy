@@ -225,8 +225,8 @@ class AchievementsDeviceTest {
         assertEquals(listOf(0, 5), NativeBridge.raSummary()!!.take(2))
     }
 
-    /** 20b: a Sega demo loaded and its (demo) set loaded before the start; hardcore on (the default here). */
-    private fun segaWithSet(romPath: String, console: Console) {
+    /** 20b: a demo loaded as `console`'s and its (demo) set loaded before the start; hardcore on (the default here). */
+    private fun gameWithSet(romPath: String, console: Console) {
         FakeRaServer.console = console.raId
         signIn()
         val rom = TestRoms.rom(romPath)
@@ -250,7 +250,7 @@ class AchievementsDeviceTest {
     @Test
     fun aMasterSystemGameLoadsASetAndUnlocks() {
         try {
-            segaWithSet("../own_roms/sms_demo.sms", Console.SMS)
+            gameWithSet("../own_roms/sms_demo.sms", Console.SMS)
             assertWelcomeUnlocks()
         } finally {
             FakeRaServer.console = Console.GBA.raId
@@ -260,23 +260,38 @@ class AchievementsDeviceTest {
     @Test
     fun aGameGearGameIsConsole15() {
         try {
-            segaWithSet("../own_roms/gg_demo.gg", Console.GG)
+            gameWithSet("../own_roms/gg_demo.gg", Console.GG)
             assertWelcomeUnlocks()
         } finally {
             FakeRaServer.console = Console.GBA.raId
         }
     }
 
+    @Test
+    fun anSnesGameLoadsASetAndUnlocks() { // 21d
+        try {
+            gameWithSet("../own_roms/snes_demo.sfc", Console.SNES)
+            assertWelcomeUnlocks()
+        } finally {
+            FakeRaServer.console = Console.GBA.raId
+        }
+    }
+
+    @Test
+    fun hardcoreLimitsApplyToSnesGames() = hardcoreLimits("../own_roms/snes_demo.sfc", Console.SNES, "700000:2A")
+
     /** 20b: in hardcore a Master System game refuses state loads, rewind and cheats, as the other consoles' games do. */
     @Test
-    fun hardcoreLimitsApplyToSegaGames() {
+    fun hardcoreLimitsApplyToSegaGames() = hardcoreLimits("../own_roms/sms_demo.sms", Console.SMS, "8000:02")
+
+    private fun hardcoreLimits(romPath: String, console: Console, rawCode: String) {
         try {
-            segaWithSet("../own_roms/sms_demo.sms", Console.SMS)
+            gameWithSet(romPath, console)
             assertTrue(NativeBridge.raHardcoreActive())
-            val state = java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "sms_hardcore.state")
+            val state = java.io.File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "hardcore.state")
             assertTrue(NativeBridge.saveState(state.path)) // saving is fine
             assertEquals(NativeBridge.ERR_STATE, NativeBridge.loadState(state.path))
-            assertEquals(NativeBridge.ERR_CHEAT, NativeBridge.setCheats(arrayOf("8000:02"), intArrayOf(3)))
+            assertEquals(NativeBridge.ERR_CHEAT, NativeBridge.setCheats(arrayOf(rawCode), intArrayOf(3)))
             NativeBridge.start()
             Thread.sleep(1000)
             NativeBridge.setRewinding(true)
@@ -286,7 +301,7 @@ class AchievementsDeviceTest {
             assertEquals("no steps back in hardcore", 0L, NativeBridge.debugRewindStats()[2])
             NativeBridge.raSetHardcore(false) // softcore: the same things work
             assertEquals(0, NativeBridge.loadState(state.path))
-            assertEquals(0, NativeBridge.setCheats(arrayOf("8000:02"), intArrayOf(3)))
+            assertEquals(0, NativeBridge.setCheats(arrayOf(rawCode), intArrayOf(3)))
             state.delete()
         } finally {
             FakeRaServer.console = Console.GBA.raId

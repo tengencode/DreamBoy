@@ -8,14 +8,18 @@ import java.io.InputStream
  * The save itself is written by the emulation thread while a game runs.
  */
 object SaveFiles {
-    private val SIZES = setOf(512, 8192, 16384, 32768, 65536, 131072) // EEPROM 512 B / 8 KiB, SRAM, Flash 64 / 128 KiB; 16 KiB: a Master System cartridge's RAM
+    // EEPROM 512 B / 8 KiB, SRAM, Flash 64 / 128 KiB; 16 KiB: a Master System cartridge's RAM
+    private val SIZES = setOf(512, 8192, 16384, 32768, 65536, 131072)
+    private val SNES_SIZES = SIZES + setOf(2048, 4096, 262144) // 2 to 128 KiB, SA-1 256 KiB
 
     enum class Import { OK, WRONG_SIZE, FAILED }
 
-    fun validSize(size: Int): Boolean = size in SIZES || size - 16 in SIZES // + mGBA's 16-byte clock footer
+    /** A save of [console]'s games can have [size]. */
+    fun validSize(size: Int, console: Console): Boolean =
+        (if (console == Console.SNES) SNES_SIZES else SIZES).let { size in it || size - 16 in it } // + mGBA's 16-byte clock footer
 
     /** A picked file's bytes, or null when it is bigger than any save (not read whole: a video picked by mistake). */
-    fun read(input: InputStream): ByteArray? = Net.readUpTo(input, SIZES.max() + 16)
+    fun read(input: InputStream): ByteArray? = Net.readUpTo(input, SNES_SIZES.max() + 16)
 
     fun file(filesDir: File, id: String) = File(filesDir, "saves/$id.sav")
 
@@ -27,8 +31,8 @@ object SaveFiles {
      * state is set aside (`auto.state.old`, `auto.png.old`): a state carries the save RAM, so resuming it would
      * bring the old save back. The next start is from the title with this save.
      */
-    fun import(filesDir: File, id: String, bytes: ByteArray): Import {
-        if (!validSize(bytes.size)) return Import.WRONG_SIZE
+    fun import(filesDir: File, id: String, bytes: ByteArray, console: Console): Import {
+        if (!validSize(bytes.size, console)) return Import.WRONG_SIZE
         return try {
             val sav = file(filesDir, id)
             if (sav.isFile) sav.copyTo(File(sav.path + ".bak"), overwrite = true)

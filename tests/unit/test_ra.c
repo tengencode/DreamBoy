@@ -893,8 +893,12 @@ TEST(ra_a_game_boy_game_unlocks_from_its_own_memory) {
 #include "nes.h"
 #include "sms.h"
 #include "smstestutil.h"
+#include "snes.h"
+#include "snes_debug.h"
 
 nes_t *nestu_boot(const uint8_t *code, size_t n); /* nestestutil.h (its internals clash with the Game Boy's here) */
+snes_t *snestu_machine(snes_map_t map, size_t kib, uint8_t chip, uint8_t ram_byte); /* snestestutil.h, likewise */
+snes_t *snestu_own_rom(const char *name);
 
 /* A made-up NES file: the 16-byte header (with or without the trainer bit) and then `body` bytes of 0, 1, 2, … */
 static uint8_t *nes_file(size_t body, bool trainer, size_t *size) {
@@ -1054,4 +1058,89 @@ TEST(ra_sms_cartridge_ram_is_served) { /* before the game wrote it: else rcheevo
         CHECK_EQ(ra_peek(&m, 0x9FFF, b, 2), 1); /* the block's last byte, and nothing after it */
         sms_destroy(s);
     }
+}
+
+/* ---- SNES (21d) ---- */
+
+TEST(ra_snes_hash_skips_a_copier_header) { /* rcheevos' rc_hash_snes: 512 bytes more than a multiple of 8 KiB */
+    enum { ROM = 65536 };
+    uint8_t *f = malloc(512 + ROM);
+    for (size_t i = 0; i < 512 + ROM; i++) f[i] = (uint8_t)(i * 7 + (i >> 8));
+    char want[33], got[33];
+    ra_md5_hex(f + 512, ROM, want);
+    ra_game_hash(f + 512, ROM, RA_CONSOLE_SNES, got);
+    CHECK(strcmp(got, want) == 0);
+    ra_game_hash(f, 512 + ROM, RA_CONSOLE_SNES, got); /* the same game with the header in front */
+    CHECK(strcmp(got, want) == 0);
+    ra_md5_hex(f, ROM + 100, want); /* an odd size is no header */
+    ra_game_hash(f, ROM + 100, RA_CONSOLE_SNES, got);
+    CHECK(strcmp(got, want) == 0);
+    ra_md5_hex(f, 512 + ROM, want); /* and no other console leaves it out */
+    for (int console = 0; console < RA_CONSOLE_SNES; console++) {
+        ra_game_hash(f, 512 + ROM, console, got);
+        CHECK(strcmp(got, want) == 0);
+    }
+    free(f);
+}
+
+static uint32_t snes_view(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
+    return snes_ra_peek(ctx, address, buffer, count);
+}
+
+TEST(ra_snes_set_unlocks_from_work_ram) {
+    static const char SET[] = "[" ACH(5001, "Lives", "RAM byte $7E0010 is 9", 5, "0xH0010=9") "]";
+    ra_fake_t f = {0};
+    f.hash = HASH;
+    f.achievements = SET;
+    f.console = 3;
+    snes_t *s = snestu_machine(SNES_MAP_LOROM, 256, 0, 0);
+    ra_memory_t m = {.peek = snes_view, .ctx = s};
+    ra_t *ra = new_ra();
+    ra_login_password(ra, "Tester", "secret");
+    ra_fake_serve(&f, ra);
+    ra_load_game(ra, HASH);
+    ra_fake_serve(&f, ra);
+    ra_idle(ra, &m);
+    CHECK_EQ(ra_game_status(ra, NULL), RA_OK);
+    ra_do_frame(ra, &m);
+    ra_do_frame(ra, &m);
+    drain(ra);
+    ra_event_t list[8];
+    CHECK_EQ(take_all(ra, list, 8), 0);
+    const char *code = "7E0010:09"; /* a raw cheat writes the byte at the frame's end */
+    const snes_cheat_type_t raw = SNES_CHEAT_RAW;
+    CHECK_EQ(snes_cheats_set(s, &code, &raw, 1), SNES_OK);
+    snes_run_frame(s);
+    ra_do_frame(ra, &m);
+    int count = take_all(ra, list, 8);
+    CHECK(find(list, count, RA_EVENT_UNLOCKED, 5001) != NULL);
+    ra_destroy(ra);
+    snes_destroy(s);
+}
+
+TEST(ra_snes_cartridge_ram_is_served) { /* before the game wrote it: else rcheevos switches off what watches it */
+    snes_t *s = snestu_machine(SNES_MAP_LOROM, 256, 0x02, 0x01); /* 2 KiB with a battery */
+    ra_memory_t m = {.peek = snes_view, .ctx = s};
+    uint8_t b[2] = {0xAA, 0xAA};
+    CHECK_EQ(ra_peek(&m, 0x20000, b, 2), 2);
+    CHECK_EQ(b[0], 0xFF);
+    CHECK_EQ(ra_peek(&m, 0x207FF, b, 2), 1); /* the chip's last byte, and nothing after it */
+    snes_destroy(s);
+}
+
+TEST(ra_snes_iram_is_served_for_an_sa1_cartridge) {
+    uint8_t b[2];
+    snes_t *s = snestu_own_rom("snes_sa1.sfc");
+    CHECK(s != NULL);
+    if (!s) return;
+    ra_memory_t m = {.peek = snes_view, .ctx = s};
+    CHECK_EQ(ra_peek(&m, 0xA0000, b, 2), 2);
+    CHECK_EQ(ra_peek(&m, 0xA07FF, b, 2), 1);
+    snes_destroy(s);
+    s = snestu_own_rom("snes_demo.sfc"); /* a plain cartridge has none */
+    CHECK(s != NULL);
+    if (!s) return;
+    m.ctx = s;
+    CHECK_EQ(ra_peek(&m, 0xA0000, b, 2), 0);
+    snes_destroy(s);
 }

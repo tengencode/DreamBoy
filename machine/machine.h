@@ -8,28 +8,30 @@
 extern "C" {
 #endif
 
-/* One set of calls over the four cores (core/ = Game Boy Advance, core_gb/ = Game Boy and Game Boy Color, core_nes/ =
- * NES, core_sms/ = Master System, Game Gear and SG-1000), so the tools and the app need to know in one place only that there are several consoles. Every core makes
+/* One set of calls over the five cores (core/ = Game Boy Advance, core_gb/ = Game Boy and Game Boy Color, core_nes/ =
+ * NES, core_sms/ = Master System, Game Gear and SG-1000, core_snes/ = SNES), so the tools and the app need to know in one place only that there are several consoles. Every core makes
  * BGR555 pictures and 32,768 Hz stereo sound; the picture's size and the frame rate (machine_fps) differ. */
 
 typedef enum { MACHINE_NONE = 0, MACHINE_GBA, MACHINE_GB, MACHINE_GBC, MACHINE_NES, MACHINE_SMS, MACHINE_GG,
-               MACHINE_SG } machine_kind_t; /* new ones last */
+               MACHINE_SG, MACHINE_SNES } machine_kind_t; /* new ones last */
 typedef struct machine machine_t;
 struct gba;
 struct gb;
 struct nes;
 struct sms;
+struct snes;
 
 enum { MACHINE_OK = 0, MACHINE_ERR_ROM, MACHINE_ERR_UNSUPPORTED, MACHINE_ERR_NOMEM, MACHINE_ERR_STATE,
        MACHINE_ERR_SAVE, MACHINE_ERR_CHEAT };
 
 /* Which console a ROM file is for. By content first: the NES file's "NES\x1A" at its start, else a Game Boy Advance
  * header (its fixed byte and checksum), else a Game Boy header (its checksum, and a size byte that fits the file;
- * bit 7 of byte 0x143 = Game Boy Color) - for a file named .sms / .gg / .sg only with the header's logo too. Then by
- * the file name's ending (.gba / .gb / .gbc / .nes / .sms / .gg / .sg, any case; name may be NULL). Then a "TMR
- * SEGA" header at $7FF0, $3FF0 or $1FF0: region 3 or 4 a Master System game, 5-7 a Game Gear one. An NES machine's
- * TV system, and a Master System family machine's TV system and region, are the caller's to set before the load
- * (machine_nes, machine_sms). */
+ * bit 7 of byte 0x143 = Game Boy Color) - for a file named .sms / .gg / .sg / .sfc / .smc only with the header's logo
+ * too. Then by the file name's ending (.gba / .gb / .gbc / .nes / .sms / .gg / .sg / .sfc / .smc, any case; name may
+ * be NULL). Then a "TMR SEGA" header at $7FF0, $3FF0 or $1FF0: region 3 or 4 a Master System game, 5-7 a Game Gear
+ * one. Then an SNES internal header with a right checksum pair and map byte (snes_header_valid). An NES machine's
+ * TV system, a Master System family machine's TV system and region, and an SNES machine's TV system are the caller's
+ * to set before the load (machine_nes, machine_sms, machine_snes). */
 machine_kind_t machine_detect(const uint8_t *rom, size_t size, const char *name);
 
 machine_t *machine_create(machine_kind_t kind); /* NULL: MACHINE_NONE or no memory */
@@ -41,15 +43,17 @@ int machine_load_rom(machine_t *m, const uint8_t *rom, size_t size); /* MACHINE_
 void machine_reset(machine_t *m);
 
 void machine_run_frame(machine_t *m);
-int machine_width(const machine_t *m);  /* 240, 160 or 256 (NES, Master System, SG-1000; Game Gear 160) */
-int machine_height(const machine_t *m); /* 160, 144 or 224 (NES; Master System, SG-1000 192; Game Gear 144) */
-/* 59.7275 (GBA, Game Boy); NES 60.0988 or 50.0070, Master System 59.9227 or 49.7015 (their TV system); Game Gear and
- * SG-1000 59.9227 */
+int machine_width(const machine_t *m);  /* 240, 160 or 256 (NES, Master System, SG-1000, SNES; Game Gear 160) */
+int machine_height(const machine_t *m); /* 160, 144 or 224 (NES, SNES; Master System, SG-1000 192; Game Gear 144) */
+/* 59.7275 (GBA, Game Boy); NES and SNES 60.0988 or 50.0070, Master System 59.9227 or 49.7015 (their TV system); Game
+ * Gear and SG-1000 59.9227 */
 double machine_fps(const machine_t *m);
 const uint16_t *machine_framebuffer(const machine_t *m);
 #define MACHINE_AUDIO_RATE 32768
 size_t machine_audio_read(machine_t *m, int16_t *out, size_t max_frames);
-void machine_set_keys(machine_t *m, uint16_t pressed); /* GBA_KEY_* bits; a Game Boy and an NES have no L and R */
+/* GBA_KEY_* bits (0-9) and the SNES's X and Y (bits 14-15, SNES_KEY_X / SNES_KEY_Y); bits 10-13 are the app's own and
+ * reach no console. A Game Boy, an NES and the Sega consoles take the low 8 bits. */
+void machine_set_keys(machine_t *m, uint16_t pressed);
 
 const char *machine_title(const machine_t *m);
 uint32_t machine_crc32(const machine_t *m);
@@ -93,6 +97,7 @@ struct gba *machine_gba(machine_t *m);
 struct gb *machine_gb(machine_t *m);
 struct nes *machine_nes(machine_t *m);
 struct sms *machine_sms(machine_t *m); /* a Master System, Game Gear or SG-1000 machine */
+struct snes *machine_snes(machine_t *m);
 
 #ifdef __cplusplus
 }

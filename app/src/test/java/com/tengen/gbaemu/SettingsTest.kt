@@ -150,6 +150,11 @@ class SettingsTest {
     }
 
     @Test
+    fun snesGamesAreNotColourCorrected() {
+        assertEquals(NativeBridge.COLOUR_NONE, Settings.colourMode(true, Console.SNES))
+    }
+
+    @Test
     fun colourModeFollowsTheConsole() {
         assertEquals(NativeBridge.COLOUR_GBA, Settings.colourMode(true, Console.GBA))
         assertEquals(NativeBridge.COLOUR_GBC, Settings.colourMode(true, Console.GBC))
@@ -203,6 +208,14 @@ class SettingsTest {
         store.put("touch_skin_import_nes", -1)
         assertEquals(0, Settings.load(store).skinImportNes)
         assertEquals(Settings(skin = 6), nes.withBuiltIn(6)) // a built-in skin: back from all three
+        val snes = nes.withImported("snes", 9) // 21d
+        assertEquals(Settings(skin = 4, skinImport = 2, skinImportGb = 5, skinImportNes = 8, skinImportSnes = 9), snes)
+        assertEquals(listOf(2, 5, 8, 0, 0, 9), Console.FAMILIES.map(snes::skinImportFor))
+        snes.save(store)
+        assertEquals(snes, Settings.load(store))
+        store.put("touch_skin_import_snes", -1)
+        assertEquals(0, Settings.load(store).skinImportSnes)
+        assertEquals(Settings(skin = 6), snes.withBuiltIn(6))
     }
 
     @Test
@@ -210,6 +223,27 @@ class SettingsTest {
         val s = Settings(skinImport = 2, skinImportGb = 5, skinImportNes = 8)
         assertEquals(Settings(skinImport = 2, skinImportGb = 5), s.withoutImported(8))
         assertEquals(Settings(skinImportGb = 5, skinImportNes = 8), s.withoutImported(2))
+    }
+
+    @Test
+    fun aMissingSnesSkinClearsOnlyItsOwnFamily() {
+        val s = Settings(skinImport = 2, skinImportGb = 5, skinImportNes = 8, skinImportSnes = 9)
+        assertEquals(s.copy(skinImportSnes = 0), s.withoutImported(9))
+        assertEquals(s.copy(skinImportNes = 0), s.withoutImported(8))
+        assertEquals(s.copy(skinImportSnes = 0), s.withImported("snes", 0)) // the missing-skin pass
+    }
+
+    /** Review focus 1 (21d): a 1.6.x settings file has no SNES skin choice; the other three read as before. */
+    @Test
+    fun aSettingsFileFrom16xReadsAsBefore() {
+        val store = MemoryStore()
+        store.put("touch_skin", 4)
+        store.put("touch_skin_import", 3)
+        store.put("touch_skin_import_gb", 4)
+        store.put("touch_skin_import_nes", 5)
+        val s = Settings.load(store)
+        assertEquals(Settings(skin = 4, skinImport = 3, skinImportGb = 4, skinImportNes = 5), s)
+        assertEquals(0, s.skinImportFor("snes"))
     }
 
     /** Review focus 1 (20b): the imported skins a 1.5.0 user chose stay chosen, and nothing new is stored for Sega games. */
@@ -220,7 +254,7 @@ class SettingsTest {
         store.put("touch_skin_import_gb", 4)
         store.put("touch_skin_import_nes", 5)
         val s = Settings.load(store)
-        assertEquals(listOf(3, 4, 5, 0, 0), Console.FAMILIES.map(s::skinImportFor))
+        assertEquals(listOf(3, 4, 5, 0, 0, 0), Console.FAMILIES.map(s::skinImportFor))
         val again = MemoryStore()
         s.save(again)
         assertEquals(s, Settings.load(again))
@@ -228,8 +262,8 @@ class SettingsTest {
 
     /** Review focus 1 (20b): a Game Boy skin never leaks onto a Sega game, nor is it lost because of one. */
     @Test
-    fun segaFamiliesNeverGetAnImportedSkin() {
-        val s = Settings(skin = 4, skinImport = 2, skinImportGb = 5, skinImportNes = 8)
+    fun segaFamiliesStillNeverGetAnImportedSkin() {
+        val s = Settings(skin = 4, skinImport = 2, skinImportGb = 5, skinImportNes = 8, skinImportSnes = 9)
         for (family in listOf("sms", "gg")) {
             assertEquals(family, 0, s.skinImportFor(family))
             assertEquals(family, s, s.withImported(family, 3))

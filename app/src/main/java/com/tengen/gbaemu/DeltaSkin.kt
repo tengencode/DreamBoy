@@ -6,7 +6,7 @@ import kotlin.math.min
 /** Why a skin can't be imported or used (9): the message the user sees. */
 enum class SkinProblem(val message: String) {
     NOT_A_SKIN("This file isn't a skin."),
-    OTHER_CONSOLE("This skin is for another console. Only NES, Game Boy, Game Boy Color and GBA skins work."),
+    OTHER_CONSOLE("This skin is for another console. Only SNES, NES, Game Boy, Game Boy Color and GBA skins work."),
     NO_PHONE_LAYOUT("This skin has no phone layout."),
     PICTURE_MISSING("This skin's picture is missing."),
     TOO_BIG("This skin is too big."),
@@ -19,7 +19,8 @@ class SkinException(val problem: SkinProblem) : Exception(problem.message)
  * (Delta's portrait) and sideways (landscape), each from `iphone.edgeToEdge` (the tall iPhones, closest to Android
  * phones), else `iphone.standard`; either may be missing. Coordinates are Delta's points in the picture's
  * `mappingSize`. [family] is the console family it was made for ([Console.family]): Delta has one skin type for Game Boy
- * and Game Boy Color, whose L and R press nothing (nor in NES skins). Pure Kotlin, so it is tested on the PC.
+ * and Game Boy Color. A button that console lacks (L and R there and on the NES; X and Y everywhere but the SNES)
+ * presses nothing. Pure Kotlin, so it is tested on the PC.
  */
 class DeltaSkin(val name: String, val identifier: String, val family: String, val upright: Face?, val sideways: Face?) {
     enum class Action { MENU, QUICK_SAVE, QUICK_LOAD }
@@ -43,6 +44,7 @@ class DeltaSkin(val name: String, val identifier: String, val family: String, va
         const val GBA = "com.rileytestut.delta.game.gba"
         const val GBC = "com.rileytestut.delta.game.gbc"
         const val NES = "com.rileytestut.delta.game.nes"
+        const val SNES = "com.rileytestut.delta.game.snes"
 
         /** Reads `info.json`; throws [SkinException] (NOT_A_SKIN, OTHER_CONSOLE, NO_PHONE_LAYOUT). */
         fun parse(json: String): DeltaSkin {
@@ -61,9 +63,11 @@ class DeltaSkin(val name: String, val identifier: String, val family: String, va
                 type.equals(GBA, ignoreCase = true) -> Console.GBA
                 type.equals(GBC, ignoreCase = true) -> Console.GB
                 type.equals(NES, ignoreCase = true) -> Console.NES
+                type.equals(SNES, ignoreCase = true) -> Console.SNES
                 else -> fail(SkinProblem.OTHER_CONSOLE)
             }
-            val keys = if (console.hasShoulders) -1 else (KeyMap.L or KeyMap.R).inv()
+            val lacks = (if (console.hasShoulders) 0 else KeyMap.L or KeyMap.R) or (if (console.hasXY) 0 else KeyMap.X or KeyMap.Y)
+            val keys = lacks.inv()
             val iphone = (m["representations"] as? Map<*, *>)?.get("iphone") as? Map<*, *>
             fun layout(direction: String): Face? = listOf("edgeToEdge", "standard").firstNotNullOfOrNull {
                 ((iphone?.get(it) as? Map<*, *>)?.get(direction) as? Map<*, *>)
@@ -75,7 +79,8 @@ class DeltaSkin(val name: String, val identifier: String, val family: String, va
         }
 
         private val INPUTS = mapOf(
-            "a" to KeyMap.A, "b" to KeyMap.B, "l" to KeyMap.L, "r" to KeyMap.R, "select" to KeyMap.SELECT, "start" to KeyMap.START,
+            "a" to KeyMap.A, "b" to KeyMap.B, "x" to KeyMap.X, "y" to KeyMap.Y, "l" to KeyMap.L, "r" to KeyMap.R,
+            "select" to KeyMap.SELECT, "start" to KeyMap.START,
             "up" to KeyMap.UP, "down" to KeyMap.DOWN, "left" to KeyMap.LEFT, "right" to KeyMap.RIGHT,
             "fastForward" to KeyMap.FAST, "toggleFastForward" to KeyMap.FAST, // our ⏩ is tap or hold
         )
@@ -112,7 +117,7 @@ class DeltaSkin(val name: String, val identifier: String, val family: String, va
         }
 
         /**
-         * An item, or null when none of its inputs is one we use (X, Y, the analog stick, the touch screen, ...);
+         * An item, or null when none of its inputs is one we use (the analog stick, the touch screen, ...);
          * [keys]: the buttons the skin's console has.
          */
         private fun item(m: Map<*, *>, extended: Edges, keys: Int): Item? {

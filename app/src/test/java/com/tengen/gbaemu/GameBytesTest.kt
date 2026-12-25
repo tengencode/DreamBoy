@@ -93,6 +93,15 @@ class GameBytesTest {
         assertEquals(Console.GB, Console.of(read.bytes, read.nameHint))
     }
 
+    /** 21d: an SNES game with a careless header (as homebrew often has) is known only by its ending. */
+    @Test
+    fun anSnesGameWithNoValidHeaderIsReadAsOne() {
+        val bytes = ByteArray(0x8000)
+        val snes = GameEntry("docs/Quest.sfc", "content://tree/Quest.sfc", "Quest", console = Console.SNES)
+        val read = GameBytes.read(snes, listOf(snes), opener(snes.uri to bytes))
+        assertEquals(Console.SNES, Console.of(read.bytes, read.nameHint))
+    }
+
     @Test
     fun aPatchCartridgeOpensPatched() {
         val ips = cart(PatchKind.IPS)
@@ -176,6 +185,42 @@ class GameBytesTest {
         assertArrayEquals(bytes(header, hacked), read.bytes)
         assertNotEquals(nesGame.id, GameId.of(read.bytes))
         assertArrayEquals(nesRom, file) // the original unchanged
+    }
+
+    /** 21d: a UPS made for the SNES file without a copier header opens patched on the one with it, and the other way round. */
+    @Test
+    fun aPatchedSnesCartridgeOpensPatched() {
+        val body = ByteArray(0x8000) { (it * 3).toByte() }
+        val hacked = body.copyOf().also { it[0x100] = 0x42 }
+        val zeros = ByteArray(512)
+        fun open(name: String, file: ByteArray, patch: ByteArray, wanted: ByteArray) {
+            val snes = GameEntry("docs/$name", "content://tree/$name", "S", id = GameId.of(file), console = Console.SNES)
+            val cart = GameEntry("docs/S.ups", "content://tree/S.ups", "S", patch = PatchKind.UPS, original = snes.id)
+            val given = file.copyOf()
+            val read = GameBytes.read(cart, listOf(snes, cart), opener(snes.uri to given, cart.uri to patch))
+            assertArrayEquals(wanted, read.bytes)
+            assertNotEquals(snes.id, GameId.of(read.bytes))
+            assertEquals(Console.SNES, Console.of(read.bytes, read.nameHint))
+            assertArrayEquals(file, given) // the original unchanged
+        }
+        open("S.smc", bytes(zeros, body), ups(body, hacked), bytes(zeros, hacked))
+        open("S.sfc", body, ups(bytes(zeros, body), bytes(zeros, hacked)), hacked)
+    }
+
+    /** 21d: an IPS over an SNES file goes on the form the entry says, and [GameBytes.autoMade] tells what Auto takes. */
+    @Test
+    fun anSnesIpsGoesOnTheFormItWasMadeFor() {
+        val file = ByteArray(0x8000) { (it * 3 + (it shr 8)).toByte() }
+        val snes = GameEntry("docs/S.sfc", "content://tree/S.sfc", "S", id = GameId.of(file), console = Console.SNES)
+        val cart = GameEntry("docs/S.ips", "content://tree/S.ips", "S", patch = PatchKind.IPS, original = snes.id)
+        val patch = "PATCH".toByteArray() + byteArrayOf(0, 2, 5, 0, 1, 0x42) + "EOF".toByteArray() // one byte at 0x205
+        val open = opener(snes.uri to file, cart.uri to patch)
+        fun with(made: Int) = GameBytes.read(cart.copy(made = made), listOf(snes, cart), open).bytes
+        assertArrayEquals(file.copyOf().also { it[0x205] = 0x42 }, with(Patch.MADE_AUTO)) // no evidence: the plain form
+        assertArrayEquals(with(Patch.MADE_AUTO), with(Patch.MADE_BARE))
+        assertArrayEquals(file.copyOf().also { it[0x005] = 0x42 }, with(Patch.MADE_HEADERED))
+        assertEquals(Patch.MADE_BARE, GameBytes.autoMade(cart, listOf(snes, cart), open))
+        assertEquals(Patch.MADE_BARE, GameBytes.autoMade(cart.copy(made = Patch.MADE_HEADERED), listOf(snes, cart), open))
     }
 
     @Test

@@ -92,6 +92,27 @@ class LibraryDeviceTest {
         assertEquals("Gear Zip", Library.nameOf("Gear Zip.zip"))
     }
 
+    /** 21d: a `.sfc` file, a `.smc` one with a copier header and a zip holding a `.sfc`. */
+    @Test
+    fun snesGamesFromTheFolderAreListedAndOpen() {
+        dir.mkdirs()
+        val demo = bytesOf("../own_roms/snes_demo.sfc")
+        File(dir, "A Demo.sfc").writeBytes(demo)
+        File(dir, "B Headered.smc").writeBytes(ByteArray(512) + demo)
+        File(dir, "C Zip.zip").writeBytes(ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { z -> z.putNextEntry(ZipEntry("Super.SFC")); z.write(demo); z.closeEntry() }
+        }.toByteArray())
+        val listed = dir.listFiles()!!.filter { Library.isGameFile(it.name) }.sortedBy { it.name }
+        assertEquals(listOf("A Demo.sfc", "B Headered.smc", "C Zip.zip"), listed.map { it.name })
+        for (f in listed) {
+            val named = RomFile.readNamed(f.inputStream())
+            assertEquals(f.name, Console.SNES, Console.of(named.bytes, named.zipName ?: f.name))
+            assertEquals(f.name, 0, NativeBridge.loadGame(direct(named.bytes), null, Console.SNES.native))
+            assertEquals(f.name, Console.SNES, Console.ofNative(NativeBridge.console()))
+        }
+        assertEquals(listOf("A Demo", "B Headered", "C Zip"), listed.map { Library.nameOf(it.name) })
+    }
+
     @Test
     fun anExportedSaveImportsBackExactly() {
         val game = bytesOf("jsmolka/sram.gba")
@@ -106,7 +127,7 @@ class LibraryDeviceTest {
         val exported = SaveFiles.export(dir, id)
         assertNotNull("the game wrote no save", exported)
         val other = File(dir, "other")
-        assertEquals(SaveFiles.Import.OK, SaveFiles.import(other, id, exported!!))
+        assertEquals(SaveFiles.Import.OK, SaveFiles.import(other, id, exported!!, Console.GBA))
         assertArrayEquals(exported, SaveFiles.file(other, id).readBytes())
         // and the game takes it: loaded again with the imported file, its save RAM is those bytes
         assertEquals(0, NativeBridge.loadRom(direct(game), SaveFiles.file(other, id).path))

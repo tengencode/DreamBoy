@@ -1,67 +1,6 @@
 {
   "frames": [
     {
-      "name": "own_gb_demo",
-      "rom": "../own_roms/gb_demo.gb",
-      "frames": 200,
-      "hash": "efc84897a4a10f25",
-      "audio": "3378ac766cbf75d5"
-    },
-    {
-      "name": "own_gbc_demo",
-      "rom": "../own_roms/gbc_demo.gbc",
-      "frames": 200,
-      "hash": "825002709a5a4f25",
-      "audio": "3378ac766cbf75d5"
-    },
-    {
-      "name": "own_gb_tilt",
-      "rom": "../own_roms/gb_tilt.gb",
-      "frames": 60,
-      "hash": "22ec7dbb4e5301a5"
-    },
-    {
-      "name": "own_nes_demo",
-      "rom": "../own_roms/nes_demo.nes",
-      "frames": 200,
-      "hash": "ee384115fc1a31bf",
-      "audio": "e7d6d05bd4047261"
-    },
-    {
-      "name": "own_sms_demo",
-      "rom": "../own_roms/sms_demo.sms",
-      "frames": 200,
-      "hash": "feafd7f6b4bb32c5",
-      "audio": "f000140f08e2a259"
-    },
-    {
-      "name": "own_sms_codemasters",
-      "rom": "../own_roms/sms_codemasters.sms",
-      "frames": 200,
-      "hash": "79e067473e612325",
-      "audio": "01b30dec7448bb35"
-    },
-    {
-      "name": "own_sms_korean",
-      "rom": "../own_roms/sms_korean.sms",
-      "frames": 200,
-      "hash": "79e067473e612325",
-      "audio": "01b30dec7448bb35"
-    },
-    {
-      "name": "own_gg_demo",
-      "rom": "../own_roms/gg_demo.gg",
-      "frames": 200,
-      "hash": "27b4f123da707625",
-      "audio": "a779a91545d96219"
-    },
-    {
-      "name": "gb_cgb_acid2",
-      "rom": "gb/acid/cgb-acid2.gbc",
-      "frames": 60,
-      "hash": "78ce869d9b004a6f"
-    },
-    {
       "name": "gb_blargg_halt_bug",
       "rom": "gb/blargg/halt_bug.gb",
       "frames": 400,
@@ -72,6 +11,12 @@
       "rom": "gb/blargg/interrupt_time/interrupt_time.gb",
       "frames": 400,
       "hash": "fedf697ad03e5839"
+    },
+    {
+      "name": "gb_cgb_acid2",
+      "rom": "gb/acid/cgb-acid2.gbc",
+      "frames": 60,
+      "hash": "78ce869d9b004a6f"
     },
     {
       "name": "gb_dmg_acid2",
@@ -122,6 +67,40 @@
       "hash": "ffb537b2caeb46f1"
     },
     {
+      "name": "own_gb_demo",
+      "rom": "../own_roms/gb_demo.gb",
+      "frames": 200,
+      "hash": "efc84897a4a10f25",
+      "audio": "3378ac766cbf75d5"
+    },
+    {
+      "name": "own_gb_tilt",
+      "rom": "../own_roms/gb_tilt.gb",
+      "frames": 60,
+      "hash": "22ec7dbb4e5301a5"
+    },
+    {
+      "name": "own_gbc_demo",
+      "rom": "../own_roms/gbc_demo.gbc",
+      "frames": 200,
+      "hash": "825002709a5a4f25",
+      "audio": "3378ac766cbf75d5"
+    },
+    {
+      "name": "own_gg_demo",
+      "rom": "../own_roms/gg_demo.gg",
+      "frames": 200,
+      "hash": "27b4f123da707625",
+      "audio": "a779a91545d96219"
+    },
+    {
+      "name": "own_nes_demo",
+      "rom": "../own_roms/nes_demo.nes",
+      "frames": 200,
+      "hash": "ee384115fc1a31bf",
+      "audio": "e7d6d05bd4047261"
+    },
+    {
       "name": "own_save_eeprom512",
       "rom": "../own_roms/save_eeprom512.gba",
       "frames": 10,
@@ -132,6 +111,27 @@
       "rom": "../own_roms/save_eeprom8k.gba",
       "frames": 10,
       "hash": "858a8cc4a8e35b25"
+    },
+    {
+      "name": "own_sms_codemasters",
+      "rom": "../own_roms/sms_codemasters.sms",
+      "frames": 200,
+      "hash": "79e067473e612325",
+      "audio": "01b30dec7448bb35"
+    },
+    {
+      "name": "own_sms_demo",
+      "rom": "../own_roms/sms_demo.sms",
+      "frames": 200,
+      "hash": "feafd7f6b4bb32c5",
+      "audio": "f000140f08e2a259"
+    },
+    {
+      "name": "own_sms_korean",
+      "rom": "../own_roms/sms_korean.sms",
+      "frames": 200,
+      "hash": "79e067473e612325",
+      "audio": "01b30dec7448bb35"
     },
     {
       "name": "own_snd_dma",
@@ -153,6 +153,48 @@
       "frames": 320,
       "hash": "80a69197c1fb9325",
       "audio": "c36097d6c07318f5"
+    },
+    {
+      "name": "own_snes_demo",
+      "rom": "../own_roms/snes_demo.sfc",
+      "frames": 200,
+      "hash": "807f1c8826c43e05",
+      "audio": "08e2d8e33a7f8fcd"
+    },
+    {
+      "name": "own_snes_dsp1",
+      "rom": "../own_roms/snes_dsp1.sfc",
+      "frames": 200,
+      "hash": "021c811579df3249",
+      "audio": "396b506ff44c5e45"
+    },
+    {
+      "name": "own_snes_hires",
+      "rom": "../own_roms/snes_hires.sfc",
+      "frames": 200,
+      "hash": "0218556870ffdeb2",
+      "audio": "396b506ff44c5e45"
+    },
+    {
+      "name": "own_snes_hirom",
+      "rom": "../own_roms/snes_hirom.sfc",
+      "frames": 200,
+      "hash": "693661ef80dda325",
+      "audio": "396b506ff44c5e45"
+    },
+    {
+      "name": "own_snes_sa1",
+      "rom": "../own_roms/snes_sa1.sfc",
+      "frames": 215,
+      "hash": "187c6b98f0cdbbcd",
+      "audio": "ac295af6f967d0b5"
+    },
+    {
+      "name": "own_snes_superfx",
+      "rom": "../own_roms/snes_superfx.sfc",
+      "frames": 215,
+      "hash": "86871e15b72a848b",
+      "audio": "ac295af6f967d0b5"
     },
     {
       "name": "tonc_bld_demo",

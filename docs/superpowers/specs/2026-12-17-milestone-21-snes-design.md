@@ -3,7 +3,7 @@
 **Date:** 2026-12-17
 **Status:** **Approved by the user 2026-12-17** ("Approve, downloads OK"), after brainstorming with them the same day.
 With the approval the user also gave **the OK for the test-ROM and homebrew downloads** (§13 step 2); publishing 1.7.0
-still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); no code yet. Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
+still needs their OK. **21a's plan:** `docs/superpowers/plans/2026-12-17-milestone-21a-snes-core.md` (written 2026-12-17, 18 tasks); building on branch `milestone-21` (**21a done 2026-12-19**, all 18 tasks). **21b's plan:** `docs/superpowers/plans/2026-12-19-milestone-21b-snes-chips.md` (written 2026-12-19, 13 tasks; **approved by the user 2026-12-19 with the OK for §10.2's downloads**; built on the same branch, **21b done 2026-12-21**, all 13 tasks: both chips are complete on the PC with their own test ROMs; §10.2's result is below it and in `docs/PROGRESS.md`, 21b Task 13). **21d's plan:** `docs/superpowers/plans/2026-12-21-milestone-21d-snes-app.md` (written 2026-12-21, 15 tasks, one plan — §3's split was not used; **approved by the user 2026-12-22**, Tasks 1–13 done 2026-12-23, Task 14 (the check on phone A) 2026-12-24; only Task 15, the release, is left, for the user's OK to publish). **21c's plan:** `docs/superpowers/plans/2026-12-24-milestone-21c-snes-speed.md` (written 2026-12-24, 9 tasks, approved by the user 2026-12-24 ("Approve the plan", with speed judged on phone A); measured on phone A, which the user chose that day in place of phone B; **21c done 2026-12-24**, all 9 tasks, §10.3's result is below it). Reviewed once by a builder-check agent; its points are folded in (the PC-to-phone ratio, what
 happens when a test game is missing, what DSP-1 may be built from, IPS patches and copier headers, the Super FX RAM
 size, the width of the key path).
 **Parent spec:** `docs/superpowers/specs/2026-09-24-gba-emulator-design.md` (§10 milestones, row 21).
@@ -223,7 +223,10 @@ anew, and the sources are named in the plan. Unit tests take their expected valu
 the mathematics, with a stated tolerance; being equal to the real chip in every last bit is not claimed. Proof is the
 user's DSP-1 game and our own test picture looking right and steady. If that cannot be reached, Claude asks the user:
 use reference code under a GPL-compatible licence, credited in `third_party/README.md`, or refuse DSP-1 cartridges in
-1.7.0.
+1.7.0. *Built in 21a Task 16 (2026-12-18)* from the SNESdev wiki, fullsnes and the commands' geometry: the Snes9x DSP
+team's write-up and Nintendo's manual could not be read from the build session (their archive copies were out of
+reach), so the projection, attitude and angle-rotation conventions are ours until a real DSP-1 game checks them
+(PROGRESS.md, Task 16's rulings).
 
 ### 5.8 Super FX (21b)
 The GSU as a third interpreter: all opcodes with their prefixes, the 512-byte instruction cache, the pixel cache and
@@ -403,6 +406,8 @@ fingerprints, states and rewind).
   recorded against §5.10's table.
 - Every other console's tests, fingerprints and locked games unchanged; speeds within goal 5.
 
+**Result (21a, 2026-12-19):** every point above is met (PROGRESS.md, 21a Task 18's entry, point by point), except the user's own games, of which none had come: no real game has proven HiROM, ExLoROM, ExHiROM, DSP-1, battery RAM or European cartridges yet. Speeds were recorded against §5.10 on battery power and the other cores' comparison waits for a run on mains power.
+
 ### 10.2 Part 21b — Super FX and SA-1
 - Unit tests for every opcode and unit of both chips.
 - PeterLemon's GSU test programs (every opcode group) pass; our own test ROMs for both chips (Super FX plotting in each
@@ -411,14 +416,22 @@ fingerprints, states and rewind).
   chips running.
 - Bench scenes for both, recorded against §5.10's table; 21a's results unchanged. A chip without a real game gets a scene
   of our own that keeps the chip busy all the time, which is harder than most games; the report says it is not a game.
+- **Result (2026-12-21): met**, except that none of the user's Super FX or SA-1 games has come (none was in the Downloads folder), so no real game has proven either chip: `docs/PROGRESS.md`, 21b Task 13, goes through each point. PC speed on mains power: `snes_superfx` 1,079 fps, `snes_superfx_busy` 390, `snes_sa1` 828, `snes_sa1_busy` 1,046.
 
 ### 10.3 Part 21c — speed
 - Every core's scenes measured on phone B's small core, and the PC-to-phone ratio for plain C recorded.
+  *(2026-12-24: measured on phone A by the user's choice; ratio 7.3–9.3, about 8.2 on average; how phone A compares with
+  phone B is in 21c's plan, "The baseline".)*
 - The aim met: 3× for plain and DSP-1 scenes, 2× for Super FX and SA-1 scenes. Or, from the floor (2× / 1.3×) up, the
   profile shows no further step worth its work: then the reached numbers are reported and the release may ship. Below the
   floor: the user is asked.
 - Every fingerprint the same on the PC, the emulator and phone B, with the fast pieces on and off.
 - The phone checks still open from milestones 18 to 20 (`docs/PROGRESS.md` Notes) run in the same session.
+
+*Result (2026-12-24, phone A): met.* snes_demo 2.22 → 6.49×, snes_dsp1 2.84 → 3.65×, snes_gothicvania 2.35 → 6.16×, snes_bot_manager 1.40 → 4.80×, snes_pinkwall 1.33 → 4.91×, snes_240p_pal 1.55 → 7.56×, snes_superfx 2.44 → 4.34×, snes_superfx_busy 0.86 → 1.67×, snes_sa1 1.70 → 2.36×, snes_sa1_busy 2.19 → 3.38×. Nine scenes meet their aim; snes_superfx_busy is
+over its floor (1.3×), and the profile shows no further step worth its work short of a recompiler. Every fingerprint is the same on
+the PC, the emulator and phone A; there are no hand-written fast pieces to switch off. The ratio for plain C is now 7.5–9.1, about 8.1 on average.
+Game F (NES) runs at 3.48×, under milestone 19's 4×: the user was asked and wants no NES speed work now (2026-12-24). One bench run on phone B stays open.
 
 ### 10.4 Part 21d — the app and the release
 - All tests pass (unit, CTest, Kotlin, on-device, `games --check`), with new ones for SNES.
@@ -434,6 +447,10 @@ fingerprints, states and rewind).
   of each cartridge type; the app's
   other consoles still open and play.
 - §10.3 met. Release 1.7.0 built, checked and — on the user's OK — published.
+
+*Phone check (2026-12-24): met, on phone A by the user's choice.* "Show speed" at fast-forward's Max: plain 24–33×, HiROM 33–35×, European 42–44×, DSP-1 21×, Super FX 22–23×
+(8.6× in the scene where it never stops), SA-1 11×, all with our test programs or homebrew; the other consoles open and play. No real game has proven Super FX, SA-1, DSP-1, HiROM,
+ExLoROM, ExHiROM, battery RAM or European cartridges: the user chose to release with a note about it (§2). Publishing is 21d's Task 15.
 
 ## 11. Constraints
 - Everything in `CLAUDE.md`: test-first, one commit per task, one task per new session, ponytail for code, impeccable +
@@ -460,7 +477,9 @@ fingerprints, states and rewind).
 1. ✅ **Approve this spec** (2026-12-17).
 2. ✅ **OK the downloads** (given 2026-12-17 with the approval): the test material of §10.1 (about 510 MB at most, nearly all of it the 65816 single-step data)
    and a handful of free homebrew games — all free to download, none committed.
+   ✅ **OK 21b's downloads** (given 2026-12-19 with the approval of 21b's plan, "Approve, downloads OK"): §10.2's material in the 21b plan's table — PeterLemon's GSU programs and
+   VitorVilela7's SA-1 speed test, about 2.1 MB, free to download, none committed.
 3. **Put their own SNES games into the Downloads folder** (§2), before 21a's game check; the Super FX and SA-1 ones
    before 21b's.
-4. **Connect phone B over USB** for 21c, and again for the release check.
+4. ✅ **Connect a phone over USB** for 21c, and again for the release check (phone A, 2026-12-24).
 5. **The OK to push and publish 1.7.0**, when §10 is met.

@@ -53,14 +53,54 @@ class KeyMapTest {
 
     @Test
     fun theControlsTableCoversEveryButtonOnceWithNames() {
-        // every bit exactly once: 10 GBA buttons, fast-forward, rewind, Turbo A and Turbo B (18)
-        assertEquals(16383, KeyMap.bindings.sumOf { it.bit })
-        assertEquals(14, KeyMap.bindings.size)
+        // every bit exactly once: 10 GBA buttons, fast-forward, rewind, Turbo A and Turbo B (18), X, Y and their turbos (21d)
+        assertEquals(0x3FFFF, KeyMap.bindings.sumOf { it.bit })
+        assertEquals(18, KeyMap.bindings.size)
         for (b in KeyMap.bindings) {
-            val turbo = b.bit == KeyMap.TURBO_A || b.bit == KeyMap.TURBO_B // unbound by default
+            val turbo = b.bit and KeyMap.TURBOS != 0 // unbound by default
             assertTrue(b.button, turbo || (b.keyboard.isNotEmpty() && b.gamepad.isNotEmpty()))
             for (code in b.keyboard.keys + b.gamepad.keys) assertTrue(b.button, KeyMap.bitFor(code) == b.bit)
         }
+    }
+
+    @Test
+    fun xAndYHaveTheirDefaults() { // 21d
+        assertEquals(KeyMap.X, KeyMap.bitFor(KeyEvent.KEYCODE_D))
+        assertEquals(KeyMap.Y, KeyMap.bitFor(KeyEvent.KEYCODE_C))
+        assertEquals(KeyMap.X, KeyMap.bitFor(KeyEvent.KEYCODE_BUTTON_X))
+        assertEquals(KeyMap.Y, KeyMap.bitFor(KeyEvent.KEYCODE_BUTTON_Y))
+    }
+
+    @Test
+    fun theTurbosOfXAndYAreUnbound() {
+        for (bit in listOf(KeyMap.TURBO_X, KeyMap.TURBO_Y)) {
+            val b = KeyMap.bindings.single { it.bit == bit }
+            assertTrue(b.button, b.keyboard.isEmpty() && b.gamepad.isEmpty())
+        }
+    }
+
+    /** 21d, review focus 1: 1.6.x's table, key for key. */
+    @Test
+    fun everyOldDefaultIsUnchanged() {
+        val old = listOf(
+            Triple(KeyMap.A, KeyEvent.KEYCODE_X, KeyEvent.KEYCODE_BUTTON_A), Triple(KeyMap.B, KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_BUTTON_B),
+            Triple(KeyMap.TURBO_A, null, null), Triple(KeyMap.TURBO_B, null, null),
+            Triple(KeyMap.L, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_BUTTON_L1), Triple(KeyMap.R, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_BUTTON_R1),
+            Triple(KeyMap.START, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BUTTON_START),
+            Triple(KeyMap.SELECT, KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_BUTTON_SELECT),
+            Triple(KeyMap.UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP), Triple(KeyMap.DOWN, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN),
+            Triple(KeyMap.LEFT, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_LEFT), Triple(KeyMap.RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT),
+            Triple(KeyMap.FAST, KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_BUTTON_R2), Triple(KeyMap.REWIND, KeyEvent.KEYCODE_R, KeyEvent.KEYCODE_BUTTON_L2))
+        val snesOnly = KeyMap.X or KeyMap.Y or KeyMap.TURBO_X or KeyMap.TURBO_Y
+        assertEquals(old, KeyMap.bindings.filter { it.bit and snesOnly == 0 }
+            .map { Triple(it.bit, it.keyboard.keys.singleOrNull(), it.gamepad.keys.singleOrNull()) })
+    }
+
+    @Test
+    fun theBitsAreTheCoresAndTheAppsOwn() { // SNES_KEY_X / SNES_KEY_Y (core_snes/include/snes.h), turbo.h
+        assertEquals(listOf(0x4000, 0x8000, 0x10000, 0x20000), listOf(KeyMap.X, KeyMap.Y, KeyMap.TURBO_X, KeyMap.TURBO_Y))
+        assertEquals(0xC3FF, KeyMap.CONSOLE_BUTTONS)
+        assertEquals(0x33000, KeyMap.TURBOS)
     }
 
     @Test

@@ -169,4 +169,18 @@ class ChtFileTest {
         assertEquals(listOf("SXIOPO", "AAEAULPA", "0011:05\n0012?00:06"), asked)
         assertEquals(listOf("Many lives", "Jump higher", "Full power"), m.cheats.map { it.name })
     }
+
+    /** 21d: a made-up libretro-style SNES file, in the forms libretro's folder holds. */
+    @Test
+    fun anSnesChtFileMerges() {
+        val text = "cheats = 4\n\ncheat0_desc = \"Hold it\"\ncheat0_code = \"7E0010FF\"\ncheat0_enable = false\n\n" +
+            "cheat1_desc = \"Jump higher\"\ncheat1_code = \"9CBD-DDDD\"\ncheat1_enable = false\n\n" +
+            "cheat2_desc = \"Two at once\"\ncheat2_code = \"7E0010FF+7E001102\"\ncheat2_enable = false\n\n" +
+            "cheat3_desc = \"Pick a value\"\ncheat3_code = \"7E0010XX\"\ncheat3_enable = false\n"
+        val asked = ArrayList<String>()
+        val m = ChtFile.merge(emptyList(), ChtFile.parse(text)) { asked += it; "X" !in it }
+        assertEquals(listOf("7E0010FF", "9CBD-DDDD", "7E0010FF 7E001102", "7E0010XX"), asked)
+        assertEquals(listOf("Hold it", "Jump higher", "Two at once"), m.cheats.map { it.name })
+        assertEquals("Added 3 cheats. 1 couldn't be read.", ChtFile.note(m))
+    }
 }

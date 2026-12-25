@@ -3,7 +3,7 @@ package com.tengen.gbaemu
 /**
  * Each game's own settings (Game settings… in its hold menu), by game id in an [IntStore] (the "game_settings"
  * preferences): a GBA game's save type and clock, [AUTO] = what the app detects, a grey Game Boy game's look
- * ([Looks.SAME] = the one in Settings) and an NES or Master System game's TV system (19b, 20b). Also what was detected the last time the game
+ * ([Looks.SAME] = the one in Settings) and an NES, Master System or SNES game's TV system (19b, 20b, 21d). Also what was detected the last time the game
  * ran without overrides, to show beside Auto.
  */
 class GameSettings(private val store: IntStore) {
@@ -38,7 +38,7 @@ class GameSettings(private val store: IntStore) {
         store.put("$id.detected_clock", if (hardware and NativeBridge.HW_RTC != 0) 1 else 0)
     }
 
-    /** After an NES or Master System game opened with its TV system on Auto: what Auto chose (NativeBridge.tvSystem;
+    /** After an NES, Master System or SNES game opened with its TV system on Auto: what Auto chose (NativeBridge.tvSystem;
      * other values, such as a Game Gear game's -1, are not kept). */
     fun rememberTv(id: String, tv: Int) {
         if (validTv(tv)) store.put("$id.detected_tv", tv)
@@ -49,7 +49,7 @@ class GameSettings(private val store: IntStore) {
 
     companion object {
         const val AUTO = -1
-        const val TV_NTSC = 0 // the numbers of nes_timing_t (core_nes/include/nes.h) and sms_tv_t (core_sms/include/sms.h)
+        const val TV_NTSC = 0 // the numbers of nes_timing_t (core_nes/include/nes.h), sms_tv_t (core_sms/include/sms.h) and snes_tv_t (core_snes/include/snes.h)
         const val TV_PAL = 1
 
         private fun validTv(tv: Int) = tv == TV_NTSC || tv == TV_PAL
@@ -71,6 +71,19 @@ class GameSettings(private val store: IntStore) {
             return "60 Hz for US and Japanese games, 50 Hz for European ones.$chose Used the next time this game opens. " +
                 "Save states made with the other setting don't load."
         }
+
+        /** What an SNES game's IPS patch was made for (Patch.MADE_*), in Game settings. */
+        fun madeName(made: Int): String = when (made) {
+            Patch.MADE_BARE -> "A file without a header"
+            Patch.MADE_HEADERED -> "A file with a header"
+            else -> "Auto"
+        }
+
+        /** Its help: what Auto chose ([auto], null = not known), and what the other choice does. */
+        fun madeHelp(auto: Int?): String =
+            (auto?.let { "Auto chose ${madeName(it).replaceFirstChar(Char::lowercase)}. " } ?: "") +
+                "If the game looks broken, pick the other kind. The two are separate games, each with its own save."
+
         const val SAVE_NONE = 0 // the numbers of gba_save_type_t (core/include/gba.h)
         const val SAVE_UNKNOWN = 1
         const val SAVE_SRAM = 2

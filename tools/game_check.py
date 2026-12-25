@@ -11,9 +11,9 @@ own error messages), the log and the game's own messages (mGBA's debug-print reg
 locked in the list ("-" = not locked yet); exit 1 when any differs.
 --lock plays the named game (or all) the same way and writes its SHA-256, hashes and log into the list.
 Games come from --games (source "user"), tests/roms/ (source "test") or tests/roms/homebrew/ (a download URL); a
-.zip is unpacked (its one .gba, .gb, .gbc, .nes, .sms, .gg or .sg). An NES, Master System, Game Gear or SG-1000 game
-keeps its file name in the run, so the test runner picks its TV system (and region) from the NES 2.0 header or the
-name's region tags, as the app does. A save file is copied into
+.zip is unpacked (its one .gba, .gb, .gbc, .nes, .sms, .gg, .sg, .sfc or .smc). An NES, Master System, Game Gear,
+SG-1000 or SNES game keeps its file name in the run, so the test runner picks its TV system (and region) from the NES
+2.0 header, the SNES header's country or the name's region tags, as the app does. A save file is copied into
 build/check/work/ first, so the user's file is never written; what the game saves during the run is left there
 (game.sav). Run it through tools/dev.sh games (which builds build/check and passes --runner and --games).
 """
@@ -39,7 +39,8 @@ REPORT = ROOT / "build" / "check" / "report"
 
 FIELDS = ["name", "file", "source", "sha256", "save", "keys", "frames", "picture", "sound", "notes"]
 KEY_BITS = {"A": 0, "B": 1, "SELECT": 2, "START": 3, "RIGHT": 4, "LEFT": 5, "UP": 6, "DOWN": 7, "R": 8, "L": 9,
-            "CW": 14, "CCW": 15}  # GBA_KEY_* bits; CW / CCW turn the rotation sensor (the test runner's)
+            "CW": 14, "CCW": 15, "X": 16, "Y": 17}  # GBA_KEY_* bits; CW / CCW turn the rotation sensor, X / Y are the
+# SNES's buttons (here only masks: the test runner gets the names)
 CLOCK = 1767268800  # the cartridge clock, 2026-01-01 12:00 UTC (as gbabench), so runs are identical
 SHOT_EVERY = 60     # frames between pictures: one second of game time
 TAP = 4             # frames a tapped button stays down
@@ -205,12 +206,13 @@ def folder(game, games_dir):
     return HOMEBREW
 
 
-GAME_ENDINGS = (".gba", ".gb", ".gbc", ".nes", ".sms", ".gg", ".sg")
-OWN_NAME_ENDINGS = (".nes", ".sms", ".gg", ".sg")  # the test runner reads the TV system / region from the name
+GAME_ENDINGS = (".gba", ".gb", ".gbc", ".nes", ".sms", ".gg", ".sg", ".sfc", ".smc")
+OWN_NAME_ENDINGS = (".nes", ".sms", ".gg", ".sg", ".sfc", ".smc")  # the test runner reads the TV system / region
+SNES_ENDINGS = (".sfc", ".smc")                                      # from the name (SNES: when the header is invalid)
 
 
 def game_member(names):
-    """The one game file (.gba, .gb, .gbc, .nes, .sms, .gg or .sg) among a zip's member names."""
+    """The one game file (.gba, .gb, .gbc, .nes, .sms, .gg, .sg, .sfc or .smc) among a zip's member names."""
     members = [n for n in names if n.lower().endswith(GAME_ENDINGS) and not n.startswith("__MACOSX/")]
     if len(members) != 1:
         raise ValueError(f"{len(members)} game files inside, expected 1")
@@ -218,15 +220,22 @@ def game_member(names):
 
 
 def check_keys(file_name, masks):
-    """Only a GBA game has L, R and a rotation sensor: a script using them for another console's game is a mistake."""
-    extra = (1 << KEY_BITS["R"]) | (1 << KEY_BITS["L"]) | (1 << KEY_BITS["CW"]) | (1 << KEY_BITS["CCW"])
-    if not file_name.lower().endswith(".gba") and any(m & extra for m in masks):
-        raise ValueError(f"{file_name}: L, R, CW and CCW are only Game Boy Advance buttons")
+    """Each console's own buttons only: L and R on a GBA or SNES game, CW / CCW (the rotation sensor) on a GBA game,
+    X and Y on an SNES game; a script using another console's buttons is a mistake."""
+    name = file_name.lower()
+    allowed = (1 << 10) - 1  # A B SELECT START and the D-pad, R and L (taken out below)
+    allowed &= ~((1 << KEY_BITS["R"]) | (1 << KEY_BITS["L"]))
+    if name.endswith(".gba"):
+        allowed |= (1 << KEY_BITS["R"]) | (1 << KEY_BITS["L"]) | (1 << KEY_BITS["CW"]) | (1 << KEY_BITS["CCW"])
+    elif name.endswith(SNES_ENDINGS):
+        allowed |= (1 << KEY_BITS["R"]) | (1 << KEY_BITS["L"]) | (1 << KEY_BITS["X"]) | (1 << KEY_BITS["Y"])
+    if any(m & ~allowed for m in masks):
+        raise ValueError(f"{file_name}: L and R are GBA and SNES buttons, CW and CCW GBA ones, X and Y SNES ones")
 
 
 def run_file_name(rom_name):
-    """The game's file name in its work folder: game.<ending>, but an NES, Master System, Game Gear or SG-1000 game
-    keeps its own (its region tags)."""
+    """The game's file name in its work folder: game.<ending>, but an NES, Master System, Game Gear, SG-1000 or SNES
+    game keeps its own (its region tags)."""
     name = Path(rom_name).name
     return name if name.lower().endswith(OWN_NAME_ENDINGS) else "game" + Path(name).suffix.lower()
 

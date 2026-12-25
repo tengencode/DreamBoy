@@ -1,25 +1,30 @@
 /*
  * Speed benchmark: plays the scenes of a scene list and times them.
- *   gbabench [--scenes <file>] [--roms <dir>] [--runs <n>] [--only <scene>] [--check]
- *            [--shot <frame>:<file.png>]... [--cpu <n>] [--profile <file>]
+ *   gbabench [--scenes <file>] [--roms <dir>] [--runs <n>] [--only <scene>[,<scene>...]] [--check]
+ *            [--shot <frame>:<file.png>]... [--cpu <n>] [--cycles] [--profile <file>]
  *            [--ra <n>]
  * Scene list: one scene per line, fields separated by '|' (blank lines and lines starting with # skipped):
  *   name | rom file | save file or - | keys | warm-up frames | timed frames | picture hash | sound hash
  * keys: the testrunner's --keys syntax ("10:DOWN,12:-,14:A+B"), or - for none; CW / CCW also turn a rotation
  * sensor clockwise / counter-clockwise while held. The ROM and save are read from
- * --roms (default: the current folder); a ROM name starting with tonc/ or homebrew/ is read from tests/roms/, one
+ * --roms (default: the current folder); a ROM name starting with tonc/, homebrew/ or snes/ is read from tests/roms/, one
  * starting with own_roms/ from tests/, when --roms holds no such file. The save is only read, never written. The
  * clock of every cartridge is fixed (2026-01-01 12:00 UTC), so runs are identical. An NES game runs at the TV
  * system its NES 2.0 header or its file name's region tags name (else NTSC); a Master System, Game Gear or SG-1000
- * game at the TV system and region its file name's tags name (else NTSC, overseas).
+ * game at the TV system and region its file name's tags name (else NTSC, overseas); an SNES game at the TV system its
+ * valid header's country names, else its file name's tags (else NTSC).
  * Per scene it prints the timed part's best frames per second of --runs runs (default 3), as × real time (the
  * console's own frame rate: 59.7275 for GBA and Game Boy, 60.0988 / 50.0070 for NES, 59.9227 / 49.7015 for the
- * Master System family),
+ * Master System family, 60.0988 / 50.0070 for the SNES),
  * and the picture hash after the last frame + the hash of all the sound, with ok / DIFFERENT against the
  * list ("-" in the list: not checked). Every run of a scene must give the same hashes.
  * The warm-up is played once; every timed run starts from a save state of its end, in a new machine.
- * --check: exit 1 when any hash is DIFFERENT (or runs disagree). --shot (with --only): a PNG of that frame.
+ * --check: exit 1 when any hash is DIFFERENT (or runs disagree). --shot (with --only and one
+ * scene): a PNG of that frame.
  * --cpu n (Linux/Android): the warm-up on any core, the timed runs on core n only.
+ * --cycles: each result ends with the CPU cycles per timed frame, in millions, of the run with the fewest (this
+ * program's own code, not the system's). They do not depend on the clock speed. "-" where they cannot be counted
+ * (Windows; Linux/Android without a cycle counter for this program).
  * --profile <file> (Linux/Android, 64-bit Windows): samples of where the timed runs spend their time (code addresses
  * in this program's file, one per line; tools/dev.sh phone-profile looks them up; on the PC run
  * tools/bench/profile_report.py with llvm-symbolizer on a build with -g).
@@ -31,6 +36,7 @@
 #define _GNU_SOURCE /* sched_setaffinity */
 #endif
 #include <inttypes.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,13 +50,16 @@
 #include "key_script.h"
 #include "nes.h"
 #include "sms.h"
+#include "snes.h"
 #include "png.h"
 #include "ra.h"
 #include "ra_fake.h"
 
 #ifdef __linux__
+#include <linux/perf_event.h>
 #include <sched.h>
 #include <signal.h>
+#include <sys/syscall.h>
 #include <sys/time.h>
 #include <ucontext.h>
 #include <unistd.h>
@@ -80,6 +89,7 @@ typedef struct {
     key_script_t keys;
     long warmup, timed;
     char picture[32], sound[32];
+    bool wanted; /* named by --only */
 } scene_t;
 
 typedef struct {
@@ -159,7 +169,8 @@ static uint8_t *read_game_file(const char *roms, const char *name, size_t *size)
     snprintf(path, sizeof path, "%s/%s", roms, name);
     uint8_t *data = read_file(path, size);
     bool own = !strncmp(name, "own_roms/", 9);
-    if (!data && (own || !strncmp(name, "tonc/", 5) || !strncmp(name, "homebrew/", 9))) { /* public test files */
+    if (!data && (own || !strncmp(name, "tonc/", 5) || !strncmp(name, "homebrew/", 9) || !strncmp(name, "snes/", 5))) {
+        /* public test files */
         snprintf(path, sizeof path, own ? "tests/%s" : "tests/roms/%s", name);
         data = read_file(path, size);
     }
@@ -168,9 +179,43 @@ static uint8_t *read_game_file(const char *roms, const char *name, size_t *size)
 }
 
 typedef struct {
-    double seconds;
+    double seconds, cycles; /* cycles: INFINITY when they were not counted */
     uint64_t picture, sound;
 } run_result_t;
+
+/* --cycles: this thread's CPU cycles, read before and after the timed part. */
+typedef struct {
+    uint64_t count, enabled, running; /* PERF_FORMAT_TOTAL_TIME_ENABLED and _RUNNING's layout */
+} cycles_t;
+#ifdef __linux__
+static int cycles_fd = -1;
+#endif
+
+static void cycles_open(void) {
+#ifdef __linux__
+    struct perf_event_attr a = {.type = PERF_TYPE_HARDWARE,
+                                .size = sizeof a,
+                                .config = PERF_COUNT_HW_CPU_CYCLES,
+                                .read_format = PERF_FORMAT_TOTAL_TIME_ENABLED | PERF_FORMAT_TOTAL_TIME_RUNNING,
+                                .exclude_kernel = 1,
+                                .exclude_hv = 1};
+    cycles_fd = (int)syscall(SYS_perf_event_open, &a, 0, -1, -1, 0);
+#endif
+}
+
+static cycles_t cycles_read(void) {
+    cycles_t c = {0, 0, 0};
+#ifdef __linux__
+    if (cycles_fd >= 0 && read(cycles_fd, &c, sizeof c) != (ssize_t)sizeof c) c = (cycles_t){0, 0, 0};
+#endif
+    return c;
+}
+
+/* The cycles from a to b, scaled up for the time the counter was lent to another program. */
+static double cycles_between(cycles_t a, cycles_t b) {
+    if (b.running <= a.running) return INFINITY;
+    return (double)(b.count - a.count) * (double)(b.enabled - a.enabled) / (double)(b.running - a.running);
+}
 
 /* --profile (Linux/Android): SIGPROF 4000 times per second of CPU time; each sample is the interrupted code's
  * address as an offset into this program's file, so it can be looked up on the PC (llvm-symbolizer). */
@@ -281,6 +326,7 @@ static machine_t *new_machine(const scene_t *sc, const uint8_t *rom, size_t rom_
     for (const char *c = sc->rom; *c; c++)
         if (*c == '/' || *c == '\\') file = c + 1;
     if (m && machine_nes(m)) nes_set_timing(machine_nes(m), nes_timing_auto(rom, rom_size, file));
+    if (m && machine_snes(m)) snes_set_tv(machine_snes(m), snes_tv_auto(rom, rom_size, file));
     if (m && machine_sms(m)) {
         sms_set_tv(machine_sms(m), sms_tv_auto(file));
         sms_set_region(machine_sms(m), sms_region_auto(file));
@@ -373,14 +419,15 @@ static bool bench_ra_start(int n) {
     return true;
 }
 
-/* --ra on a Game Boy, NES, Master System, Game Gear or SG-1000 scene: the core's own view (gb_ra_peek / nes_ra_peek /
- * sms_ra_peek), and zeros where that console has nothing at a made-up GBA address — so every made-up achievement stays
- * armed and costs what it costs on a GBA scene. */
+/* --ra on a Game Boy, NES, Master System, Game Gear, SG-1000 or SNES scene: the core's own view (gb_ra_peek /
+ * nes_ra_peek / sms_ra_peek / snes_ra_peek), and zeros where that console has nothing at a made-up GBA address — so
+ * every made-up achievement stays armed and costs what it costs on a GBA scene. */
 static uint32_t bench_peek(void *ctx, uint32_t address, uint8_t *buffer, uint32_t count) {
     machine_t *m = ctx;
-    uint32_t got = machine_nes(m)   ? nes_ra_peek(machine_nes(m), address, buffer, count)
-                   : machine_sms(m) ? sms_ra_peek(machine_sms(m), address, buffer, count)
-                                    : gb_ra_peek(machine_gb(m), address, buffer, count);
+    uint32_t got = machine_nes(m)    ? nes_ra_peek(machine_nes(m), address, buffer, count)
+                   : machine_sms(m)  ? sms_ra_peek(machine_sms(m), address, buffer, count)
+                   : machine_snes(m) ? snes_ra_peek(machine_snes(m), address, buffer, count)
+                                     : gb_ra_peek(machine_gb(m), address, buffer, count);
     memset(buffer + got, 0, count - got);
     return count;
 }
@@ -391,8 +438,8 @@ static void play(machine_t *m, const scene_t *sc, long from, long to, uint64_t *
     size_t n;
     gba_t *g = machine_gba(m); /* NULL: a Game Boy or NES game (no rotation sensor; --ra peeks through bench_peek) */
     for (long frame = from; frame < to; frame++) {
-        uint16_t keys = key_script_at(&sc->keys, frame);
-        machine_set_keys(m, keys & 0x3FF);
+        uint32_t keys = key_script_at(&sc->keys, frame);
+        machine_set_keys(m, (uint16_t)(keys & 0xC3FF)); /* the buttons, the SNES's X and Y included */
         if (g) gba_set_gyro(g, (keys & KEY_CW) ? SPIN_RATE : (keys & KEY_CCW) ? -SPIN_RATE : 0);
         machine_run_frame(m);
         if (bench_ra && g) {
@@ -431,16 +478,18 @@ static const char *verdict(const char *expected, uint64_t actual, bool *bad) {
 }
 
 static int usage(void) {
-    fprintf(stderr, "usage: gbabench [--scenes <file>] [--roms <dir>] [--runs <n>] [--only <scene>] [--check]\n"
-                    "                [--shot <frame>:<file.png>]... [--cpu <n>] [--profile <file>] [--ra <n>]\n");
+    fprintf(stderr, "usage: gbabench [--scenes <file>] [--roms <dir>] [--runs <n>] [--only <scene>[,<scene>...]]\n"
+                    "                [--check] [--shot <frame>:<file.png>]... [--cpu <n>] [--cycles] [--profile <file>]\n"
+                    "                [--ra <n>]\n");
     return 3;
 }
 
 int main(int argc, char **argv) {
-    const char *scenes_path = "tests/bench/scenes.txt", *roms = ".", *only = NULL;
+    const char *scenes_path = "tests/bench/scenes.txt", *roms = ".";
+    char *only = NULL;
     int runs = 3, shot_count = 0, cpu = -1, ra_count = 0;
     const char *profile = NULL;
-    bool check = false;
+    bool check = false, cycles = false;
     shot_t shots[MAX_SHOTS];
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--scenes") && i + 1 < argc) scenes_path = argv[++i];
@@ -448,6 +497,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--runs") && i + 1 < argc) runs = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--only") && i + 1 < argc) only = argv[++i];
         else if (!strcmp(argv[i], "--check")) check = true;
+        else if (!strcmp(argv[i], "--cycles")) cycles = true;
         else if (!strcmp(argv[i], "--cpu") && i + 1 < argc) cpu = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--profile") && i + 1 < argc) profile = argv[++i];
         else if (!strcmp(argv[i], "--ra") && i + 1 < argc) ra_count = atoi(argv[++i]);
@@ -458,18 +508,28 @@ int main(int argc, char **argv) {
             shots[shot_count++] = (shot_t){frame, colon + 1};
         } else return usage();
     }
-    if (runs < 1 || (shot_count && !only)) return usage();
+    if (runs < 1 || (shot_count && (!only || strchr(only, ',')))) return usage();
     if (ra_count > 0 && !bench_ra_start(ra_count)) return 3;
 
     scene_t *scenes;
     int count = read_scenes(scenes_path, &scenes);
     if (count < 0) return 3;
+    for (char *name = only ? strtok(only, ",") : NULL; name; name = strtok(NULL, ",")) {
+        int s = 0;
+        while (s < count && strcmp(name, scenes[s].name)) s++;
+        if (s == count) {
+            fprintf(stderr, "no scene named %s\n", name);
+            return 3;
+        }
+        scenes[s].wanted = true;
+    }
+    if (cycles) cycles_open();
     bool bad = false, any = false;
     double sum_x = 0;
     int timed_scenes = 0;
     for (int s = 0; s < count; s++) {
         const scene_t *sc = &scenes[s];
-        if (only && strcmp(only, sc->name)) continue;
+        if (only && !sc->wanted) continue;
         any = true;
         size_t rom_size, save_size = 0;
         uint8_t *rom = read_game_file(roms, sc->rom, &rom_size);
@@ -500,9 +560,11 @@ int main(int argc, char **argv) {
             }
             res.sound = warm_sound;
             if (profile && !profile_start()) return 3;
+            cycles_t before = cycles_read();
             double start = now_seconds();
             play(g, sc, sc->warmup, sc->warmup + sc->timed, &res.sound, shots, r == 0 ? shot_count : 0);
             res.seconds = now_seconds() - start;
+            res.cycles = cycles_between(before, cycles_read());
             if (profile) profile_stop();
             res.picture = frame_hash(machine_framebuffer(g), (size_t)machine_width(g) * (size_t)machine_height(g));
             machine_destroy(g);
@@ -514,13 +576,17 @@ int main(int argc, char **argv) {
                     bad = true;
                 }
                 if (res.seconds < best.seconds) best.seconds = res.seconds;
+                if (res.cycles < best.cycles) best.cycles = res.cycles;
             }
         }
         free(state);
         double fps = (double)sc->timed / best.seconds;
-        printf("%-14s %7.1f fps %6.2fx   picture %016" PRIx64 "%s   sound %016" PRIx64 "%s\n", sc->name, fps,
+        printf("%-14s %7.1f fps %6.2fx   picture %016" PRIx64 "%s   sound %016" PRIx64 "%s", sc->name, fps,
                fps / real_fps, first.picture, verdict(sc->picture, first.picture, &bad), first.sound,
                verdict(sc->sound, first.sound, &bad));
+        if (cycles && isfinite(best.cycles)) printf("   %.2f Mcycles/frame", best.cycles / 1e6 / (double)sc->timed);
+        else if (cycles) printf("   - Mcycles/frame");
+        printf("\n");
         fflush(stdout);
         sum_x += fps / real_fps;
         timed_scenes++;

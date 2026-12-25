@@ -18,33 +18,108 @@ enum class PatchKind(val ending: String) {
 object Patch {
     enum class Reason { DAMAGED, WRONG_GAME, TOO_BIG }
 
+    /** What an IPS patch for an SNES game was made for ([GameEntry.made]): the app finds out, a file without a copier
+     * header, or one with it. */
+    const val MADE_AUTO = 0
+    const val MADE_BARE = 1
+    const val MADE_HEADERED = 2
+
+    private const val COPIER = 512 // the bytes of an SNES copier header
+    private val CHECKSUMS = listOf(0x7FDC, 0xFFDC, 0x40FFDC, 0x407FDC) // where an SNES ROM keeps its checksum's complement and checksum
+
     class Refused(val reason: Reason) : Exception(reason.name)
 
     /** UPS / BPS: the original game's id (`GameId`), the source CRC32 in the patch's footer. IPS: null (no hint). */
     fun sourceId(patch: ByteArray, kind: PatchKind): String? =
         if (kind == PatchKind.IPS) null else "%08x".format(footer(patch, kind).first)
 
-    /** [source] is the game a UPS / BPS patch naming [sourceId] was made from: the whole file, or an NES file without
-     * its 16-byte header (19b: newer NES patches are made against headerless ROMs). */
-    fun fits(source: ByteArray, sourceId: String): Boolean = GameId.of(source) == sourceId || GameId.bare(source) == sourceId
+    /** [source] is the game a UPS / BPS patch naming [sourceId] was made from, in one of the forms [skipFor] knows. */
+    fun fits(source: ByteArray, sourceId: String, console: Console? = null): Boolean = skipFor(source, sourceId, console) != null
 
-    /** A UPS / BPS patch made for the headerless form of the NES file [source] patches the bytes after the header, which
-     * is put back in front; every other patch applies to the whole file. */
-    fun apply(source: ByteArray, patch: ByteArray, kind: PatchKind): ByteArray {
-        val bare = kind != PatchKind.IPS && crc(source) != footer(patch, kind).first &&
-            GameId.bare(source) == sourceId(patch, kind)
-        val from = if (bare) source.copyOfRange(16, source.size) else source
-        var out = when (kind) {
+    /**
+     * Which form of [source] has the id [sourceId]: 0 the file as it is; 16 or 512 without that many bytes, an NES file's
+     * header (19b: newer NES patches are made against headerless ROMs) or an SNES file's copier header (21d); -512 an SNES
+     * file without a copier header behind one of zeros; null none of them.
+     */
+    private fun skipFor(source: ByteArray, sourceId: String, console: Console?): Int? = when (sourceId) {
+        GameId.of(source) -> 0
+        GameId.bare(source, console) -> if (Console.nesMagic(source)) 16 else 512
+        GameId.zeroHeader(source, console) -> -512
+        else -> null
+    }
+
+    /** The patched game, with a header exactly when [source] has one: a UPS / BPS patch made for another form of the file
+     * ([skipFor], and for an SNES game's IPS [made]) is applied to that form, and the header put back in front or the zeros
+     * dropped again. */
+    fun apply(source: ByteArray, patch: ByteArray, kind: PatchKind, console: Console? = null, made: Int = MADE_AUTO): ByteArray {
+        val skip = when {
+            kind != PatchKind.IPS -> skipFor(source, sourceId(patch, kind)!!, console) ?: 0 // 0: refused below
+            console == Console.SNES -> madeSkip(source, if (made == MADE_AUTO) ipsMadeFor(source, patch) else made)
+            else -> 0
+        }
+        val from = form(source, skip)
+        val out = when (kind) {
             PatchKind.IPS -> ips(from, patch)
             PatchKind.UPS -> ups(from, patch)
             PatchKind.BPS -> bps(from, patch)
         }
-        if (bare) {
-            if (out.size.toLong() + 16 > RomFile.MAX_SIZE) refuse(Reason.TOO_BIG)
-            out = source.copyOf(16) + out
+        if (out.size <= maxOf(0, -skip)) refuse(Reason.DAMAGED)
+        if (out.size.toLong() + skip > RomFile.MAX_SIZE) refuse(Reason.TOO_BIG)
+        return if (skip > 0) source.copyOf(skip) + out else if (skip < 0) out.copyOfRange(-skip, out.size) else out
+    }
+
+    /** [source] without its first [skip] bytes, or behind that many zeros when it is negative. */
+    private fun form(source: ByteArray, skip: Int): ByteArray =
+        if (skip > 0) source.copyOfRange(skip, source.size) else if (skip < 0) ByteArray(-skip) + source else source
+
+    private fun hasCopierHeader(source: ByteArray) = source.size % 0x2000 == COPIER
+
+    /** The [form] of [source] a patch [made] for one kind of file goes on. */
+    private fun madeSkip(source: ByteArray, made: Int): Int = when {
+        (made == MADE_HEADERED) == hasCopierHeader(source) -> 0
+        source.size <= COPIER -> refuse(Reason.DAMAGED) // no game: nothing after the header, or less than one
+        else -> if (made == MADE_HEADERED) -COPIER else COPIER
+    }
+
+    /**
+     * What Auto takes an IPS [patch] for the SNES file [source] to be made for, [MADE_BARE] or [MADE_HEADERED]: the form in
+     * which it writes a right checksum pair where the ROM keeps it; else the form whose bytes add up to the checksum it
+     * holds; if neither tells the two apart, the kind of file [source] is.
+     */
+    fun ipsMadeFor(source: ByteArray, patch: ByteArray): Int {
+        val plain = if (hasCopierHeader(source)) MADE_HEADERED else MADE_BARE
+        if (source.size <= COPIER) return plain // there is no other form
+        fun evidence(made: Int): Pair<Boolean, Boolean> {
+            val rom = if (made == MADE_HEADERED) COPIER else 0
+            val written = HashSet<Int>()
+            val out = ips(form(source, madeSkip(source, made)), patch) { from, to ->
+                CHECKSUMS.filterTo(written) { from < rom + it + 4 && to > rom + it }
+            }
+            fun word(at: Int) = (out[rom + at].toInt() and 0xFF) or ((out[rom + at + 1].toInt() and 0xFF) shl 8)
+            val right = CHECKSUMS.filter { rom + it + 4 <= out.size && word(it) + word(it + 2) == 0xFFFF }
+            return right.any { it in written } to right.any { word(it + 2) == sum(out, rom) }
         }
-        if (out.isEmpty()) refuse(Reason.DAMAGED)
-        return out
+        val bare = evidence(MADE_BARE)
+        val headered = evidence(MADE_HEADERED)
+        return when {
+            bare.first != headered.first -> if (bare.first) MADE_BARE else MADE_HEADERED
+            bare.second != headered.second -> if (bare.second) MADE_BARE else MADE_HEADERED
+            else -> plain
+        }
+    }
+
+    /** An SNES ROM's checksum, the ROM starting at [from]: its bytes added up, the part past a power of two counted as often
+     * as it takes to fill one up. */
+    private fun sum(b: ByteArray, from: Int): Int {
+        val whole = (b.size - from).takeHighestOneBit()
+        var sum = 0
+        for (i in from until from + whole) sum += b[i].toInt() and 0xFF
+        val rest = b.size - from - whole
+        if (rest > 0) {
+            val filled = rest.takeHighestOneBit().let { if (it < rest) it * 2 else it }
+            sum += sum(b, from + whole) * (whole / filled)
+        }
+        return sum and 0xFFFF
     }
 
     private fun refuse(reason: Reason): Nothing = throw Refused(reason)
@@ -76,8 +151,9 @@ object Patch {
         }
     }
 
-    /** IPS: `PATCH`, records (offset, size, data; size 0 = a run of one byte), `EOF`, an optional 3-byte truncate size. */
-    private fun ips(source: ByteArray, patch: ByteArray): ByteArray {
+    /** IPS: `PATCH`, records (offset, size, data; size 0 = a run of one byte), `EOF`, an optional 3-byte truncate size.
+     * [wrote] gets where each record starts and ends in the result. */
+    private fun ips(source: ByteArray, patch: ByteArray, wrote: (from: Int, to: Int) -> Unit = { _, _ -> }): ByteArray {
         if (!patch.copyOf(5).contentEquals("PATCH".toByteArray())) refuse(Reason.DAMAGED)
         // An IPS reaches at most 0xFFFFFF + 0xFFFF bytes, under RomFile.MAX_SIZE, so the result never passes the cap.
         var out = source.copyOf()
@@ -92,6 +168,7 @@ object Patch {
             val end = offset + length
             if (end > out.size) out = out.copyOf(maxOf(end, minOf(out.size * 2, RomFile.MAX_SIZE)))
             size = maxOf(size, end)
+            wrote(offset, end)
             if (run) out.fill(r.u8().toByte(), offset, end) else repeat(length) { out[offset + it] = r.u8().toByte() }
         }
         when (r.end - r.pos) {

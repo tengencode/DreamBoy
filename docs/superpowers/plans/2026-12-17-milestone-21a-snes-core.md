@@ -113,7 +113,7 @@ SHA-256 values are the planning session's, for the builder to compare.
 | What | Source (pinned) | Size | Licence / note | Into |
 |---|---|---|---|---|
 | gilyon's snes-tests v1.4 (`cputest-full.sfc`, `cputest-basic.sfc`, `spctest.sfc` and their `tests-*.txt`) | `https://github.com/gilyon/snes-tests/releases/download/v1.4/snes-tests.zip` | 332,030 (SHA-256 `c3a39e15a9f3789fe143e54dfa035c988204576eafacf97df8ff3546a917c5e9`) | MIT | `tests/roms/snes/gilyon/` |
-| SingleStepTests 65816, a **sample**: the first 131,072 bytes of each of the 512 files `v1/XX.{e,n}.json` (HTTP Range; about 200–290 whole tests per file), converted | `https://raw.githubusercontent.com/SingleStepTests/65816/307c63f5673c8c6b861c52f71ddb89212a227480/v1/…` | ≈ 64 MiB fetched (of 2.76 GB) | MIT | `tests/roms/snes/sst/65816.txt` |
+| SingleStepTests 65816, a **sample**: the first 131,072 bytes of each of the 512 files `v1/XX.{e,n}.json` (HTTP Range; about 200–290 whole tests per file), converted; the four `MVN` / `MVP` files (`44`, `54`) whole, as one of their tests can pass 128 KiB (Task 3) | `https://raw.githubusercontent.com/SingleStepTests/65816/307c63f5673c8c6b861c52f71ddb89212a227480/v1/…` | 110,640,530 bytes fetched (of 2.76 GB) | MIT | `tests/roms/snes/sst/65816.txt` |
 | SingleStepTests SPC700: all 256 files `v1/XX.json` (1,000 tests each), converted | the repository archive at commit `67d15f492b2740964abd4efd1229e0ec9c342228` | 16,130,858 (zip; pinned by its files' sums, not the zip's) | MIT | `tests/roms/snes/sst/spc700.txt` |
 | undisbeliever's snes-test-roms release 20210217 (29 ROMs: INIDISP, HDMAEN, DMA-bug and HDMA-glitch tests) | `https://github.com/undisbeliever/snes-test-roms/releases/download/v20210217/snes-test-roms-20210217.zip` | 45,715 (`00945927bee494317663accaeb21d854b6cdfef674813e6c119877a8eeacb1c4`) | Zlib | `tests/roms/snes/undisbeliever/` |
 | PeterLemon's SNES programs (the files listed in Task 8 Step 5, each with its reference `.png`) | `https://raw.githubusercontent.com/PeterLemon/SNES/350b394e86ec5d62f600b5cbf64cdce3721bb6ef/…` | ≈ 3 MiB | free to download, no licence stated | `tests/roms/snes/peterlemon/` |
@@ -125,7 +125,7 @@ SHA-256 values are the planning session's, for the builder to compare.
 | Bot Manager v1.1 (LoROM, battery RAM 8 KiB: the homebrew save test) | `https://github.com/waterys419/bot-manager/releases/download/v1.1/bot-manager.sfc` | 524,288 (`ccd2939364b9eb9c7498144b439e1ca7d08a5b904f614eeda5af76ae2c4dc637`) | MIT | `tests/roms/homebrew/` |
 | nesdoug's SNES example 12 (LoROM FastROM, checksum left 0: a careless header) | `https://raw.githubusercontent.com/nesdoug/SNES_12/HEAD/SNES_12.sfc` (pin the commit: `gh api repos/nesdoug/SNES_12/commits --jq '.[0].sha'`) | 262,144 (`185b2096ef1055c9ed9ff78828bb24bad3d52f0511530f50cbbb18d1fbb25b34`) | MIT | `tests/roms/homebrew/` |
 
-Total about 90 MiB, well under the 510 MB the spec allowed. The 65816 data is a sample because 200 or more cases per
+Total about 135 MiB, well under the 510 MB the spec allowed. The 65816 data is a sample because 200 or more cases per
 opcode and mode cover every addressing path; the remaining 2.7 GB would add time, not coverage. **Not taken:**
 the full 65816 repository; Space Rescue Squad and River City Quest (their game content is not under a free licence);
 tepples' "Telling LYs?" (it tests input timing inside a frame, which our frame-step input cannot do by design);
@@ -171,8 +171,9 @@ VitorVilela7's speed test (SA-1, 21b). **PeterLemon's GSU tests** come with 21b.
 `W65_REGS(c)` (an lvalue `w65816_regs_t`), `W65_READ(c, addr24)` (one bus read; the includer counts its time),
 `W65_WRITE(c, addr24, v)`, `W65_IDLE(c)` (one internal cycle) and `W65_POLL(c)` (called where the chip samples its
 interrupt lines, before an instruction's last cycle; it may be empty). It produces `static int W65_FN(step)(W65_CTX *c)`
-(one instruction or one interrupt entry; returns the bus and idle cycles it used), `static void W65_FN(reset)(W65_CTX*)`
-and `static void W65_FN(interrupt)(W65_CTX *c, int vector)`. `spc700.h` follows the same pattern with
+(one instruction or one interrupt entry; returns the bus and idle cycles it used) and `static void W65_FN(reset)(W65_CTX*)`;
+interrupts enter inside `step` from the `nmi_edge` / `irq_line` the includer sets (Task 3's ruling: no separate
+`interrupt` function). `spc700.h` follows the same pattern with
 `SPC_FN`, `SPC_CTX`, `SPC_REGS`, `SPC_READ`, `SPC_WRITE` and `SPC_IDLE`, and makes `SPC_FN(step)` and
 `SPC_FN(reset)`. The functions are `static`, so each instance is compiled into its own file and inlined there: `cpu.c`
 and `tests/unit/w65816_flat.c` now, `sa1.c` in 21b.
@@ -312,8 +313,8 @@ without a copier header, numbers only, read from the No-Intro list while plannin
 **RAM size:** 1 KiB << byte `$FFD8` (0 = none, clamped at 128 KiB). For Super FX boards it comes from the extended
 header's `$FFBD` when `$FFDA` is $33, else 32 KiB (spec §5.6; tested now, used in 21b).
 
-- [ ] **Step 0:** `git checkout main && git pull --ff-only` (nothing to pull is fine) and `git checkout -b milestone-21`.
-- [ ] **Step 1: Failing tests** (`test_snes_cart.c`):
+- [x] **Step 0:** `git checkout main && git pull --ff-only` (nothing to pull is fine) and `git checkout -b milestone-21`.
+- [x] **Step 1: Failing tests** (`test_snes_cart.c`):
   - `snes_load_sizes` (Review Focus 1): 0, 1, 32 KiB − 1, 512, 8 MiB + 1 and 8 MiB + 513 → `SNES_ERR_ROM`; 32 KiB,
     96 KiB, 478 KiB, 3 MiB, 4 MiB, 6 MiB and 8 MiB → `SNES_OK`; a NULL ROM → `SNES_ERR_ROM`. On an error a loaded
     machine is unchanged (its CRC and its RAM).
@@ -333,16 +334,16 @@ header's `$FFBD` when `$FFDA` is $33, else 32 KiB (spec §5.6; tested now, used 
     (the test builds a file to that CRC by fixing four free bytes; no game's bytes).
   - `snes_ram_size`: RAM bytes 0 / 1 / 3 / 5 / 7 → 0 / 2 / 8 / 32 / 128 KiB; Super FX with `$FFDA` = $33 and `$FFBD`
     = 5 → 32 KiB, 6 → 64 KiB; with no extended header → 32 KiB.
-- [ ] **Step 2: Failing tests** (`test_snes_tv.c`): `snes_tv_auto_rules` (Review Focus 5, the list above);
+- [x] **Step 2: Failing tests** (`test_snes_tv.c`): `snes_tv_auto_rules` (Review Focus 5, the list above);
   `snes_fps_values` (NTSC within 1e-6 of 21477272 / 357366, PAL of 21281370 / 425568); `snes_title_trimmed`.
-- [ ] **Step 3:** `bash tools/dev.sh unit snes_` → fails to build.
-- [ ] **Step 4: Implement.** Power-on memory: WRAM and sound RAM filled with a fixed pattern (decided here: WRAM all
+- [x] **Step 3:** `bash tools/dev.sh unit snes_` → fails to build.
+- [x] **Step 4: Implement.** Power-on memory: WRAM and sound RAM filled with a fixed pattern (decided here: WRAM all
   $55, sound RAM all $00, VRAM / CGRAM / OAM all $00), the same every time (spec §5.2).
-- [ ] **Step 5:** `bash tools/dev.sh unit snes_` → pass; `bash tools/dev.sh unit` → the old tests still pass.
-- [ ] **Step 6:** `bash tools/dev.sh apk` → the app still builds.
-- [ ] **Step 7:** On a quiet PC (the phone emulator off), run `bash tools/dev.sh bench --runs 3` and write the numbers in
+- [x] **Step 5:** `bash tools/dev.sh unit snes_` → pass; `bash tools/dev.sh unit` → the old tests still pass.
+- [x] **Step 6:** `bash tools/dev.sh apk` → the app still builds.
+- [x] **Step 7:** On a quiet PC (the phone emulator off), run `bash tools/dev.sh bench --runs 3` and write the numbers in
   PROGRESS.md as this milestone's baseline (Global Constraints).
-- [ ] **Step 8:** Commit `snes: the core's skeleton, the cartridge header and the TV system`.
+- [x] **Step 8:** Commit `snes: the core's skeleton, the cartridge header and the TV system`.
 
 ### Task 2: The 65816 — registers, addressing modes and the data opcodes
 
@@ -361,7 +362,7 @@ stack-relative, (sr,S),Y, abs,X / abs,Y / long,X, with the **page-crossing and D
 emulation-mode **direct-page wrapping** rules (gilyon's README and the WDC data sheet; the `(dp,X)` quirk in emulation
 mode with D low ≠ 0 as that README states).
 
-- [ ] **Step 1: Failing tests:** `snes_w65_loads_stores` (each mode, 8 / 16 bit, bank crossing of abs,X into the next
+- [x] **Step 1: Failing tests:** `snes_w65_loads_stores` (each mode, 8 / 16 bit, bank crossing of abs,X into the next
   bank, long,X wrapping at $FFFFFF), `snes_w65_adc_sbc_binary` (V and C at the boundaries), `snes_w65_decimal`
   (8- and 16-bit `ADC` / `SBC` with D = 1 against values worked out from 6502.org's decimal-mode appendix A, which
   gilyon's README cites, including invalid BCD digits), `snes_w65_logic_shifts`, `snes_w65_transfers` (`TCS` in
@@ -369,9 +370,9 @@ mode with D low ≠ 0 as that README states).
   for the instructions the data sheet lists, `PLB` at S = $1FF reading $200 as gilyon's README says),
   `snes_w65_cycles_data` (every opcode of this task, each M / X combination, against the data sheet's cycle table:
   base + 1 for 16-bit M or X, + 1 for D low ≠ 0, + 1 for an index crossing a page or X = 0 on writes), `snes_w65_dp_wrap`.
-- [ ] **Step 2–4:** fail; implement a `switch` interpreter with one helper per addressing mode (ponytail: no table
+- [x] **Step 2–4:** fail; implement a `switch` interpreter with one helper per addressing mode (ponytail: no table
   generator); pass.
-- [ ] **Step 5:** Commit `snes: the 65816 — registers, addressing modes and the data opcodes`.
+- [x] **Step 5:** Commit `snes: the 65816 — registers, addressing modes and the data opcodes`.
 
 ### Task 3: The 65816 — control flow, interrupts, block moves; the single-step data
 
@@ -384,35 +385,37 @@ emulation-mode page cross), `JMP` all forms incl. `(abs)` / `(abs,X)` / `[abs]`,
 `RTL`, `RTI` (native pulls PBR), `BRK` and `COP` (native vectors $FFE6 / $FFE4, emulation $FFFE / $FFF4; D flag
 cleared; PBR = 0), `XCE` (to emulation: M = X = 1, S high = $01), `MVN` / `MVP` (**one byte per step**, PC stays on
 the instruction until A = $FFFF, so an interrupt can break in between), `WAI` (sets `wai`; a step with `wai` and no
-pending line costs nothing and returns 0), `STP`. Interrupt entry via `W65_FN(interrupt)(c, vector)`: NMI $FFEA /
+pending line costs nothing and returns 0), `STP`. Interrupt entry inside `step`, from `nmi_edge` / `irq_line`: NMI $FFEA /
 $FFFA, IRQ $FFEE / $FFFE, `WAI` released by any pending NMI or IRQ (an IRQ with I = 1 releases without entry).
 
-**The single-step format** (the converter writes it; decided here): one test per line, hex numbers. 65816:
-`e pc s p a x y dbr d pbr ; addr=val … | pc s p a x y dbr d pbr ; addr=val … | cycles`. SPC700:
-`pc a x y sp psw ; addr=val … | pc a x y sp psw ; addr=val … | cycles`. `cycles` is the number of entries in the
-source's `cycles` list. The converter keeps only whole tests (it cuts the ranged download at the last complete line).
+**The single-step format** (the converter writes it; decided here, as built in Task 3): one test per line, hex
+numbers, the source's name first with its spaces as `_`. 65816:
+`name e pc s p a x y dbr d pbr ; addr=val … | e pc s p a x y dbr d pbr ; addr=val … | cycles`. SPC700:
+`name pc a x y sp psw ; addr=val … | pc a x y sp psw ; addr=val … | cycles`. `cycles` is the number of entries in the
+source's `cycles` list that are bus cycles (`WAI` and `STP` end with an entry with every signal line off: the chip
+halted, not counted). The converter keeps only whole tests (it cuts the ranged download at the last complete one).
 
-- [ ] **Step 1: Failing tests:** `snes_w65_branches`, `snes_w65_jumps_calls` (bank wrap of `JSR` / `RTS` within the
+- [x] **Step 1: Failing tests:** `snes_w65_branches`, `snes_w65_jumps_calls` (bank wrap of `JSR` / `RTS` within the
   bank, `JSL` / `RTL` across banks), `snes_w65_brk_cop_rti` (both modes), `snes_w65_xce`, `snes_w65_mvn_mvp`
   (lengths 1, 2 and $10000; source and destination banks; X and Y wrap at 8-bit index), `snes_w65_mvn_interruptible`
   (an NMI raised between two bytes enters, returns, and the move continues to the same end state), `snes_w65_wai`
   (NMI and IRQ wake it; IRQ with I = 1 wakes without entry), `snes_w65_stp`, `snes_w65_irq_delay` (`CLI` then a
   pending IRQ: entry after the next instruction; `SEI` with a pending IRQ: none), `snes_w65_cycles_control`.
-- [ ] **Step 2: The single-step data.** In `fetch_test_roms.py`, `fetch_snes_sst()` fetches the 512 ranged 65816
+- [x] **Step 2: The single-step data.** In `fetch_test_roms.py`, `fetch_snes_sst()` fetches the 512 ranged 65816
   files (`Range: bytes=0-131071`, commit above) and the SPC700 archive, converts both to the format above, and pins
   them as the NES ROMs are pinned: one SHA-256 of the sorted `<file> <sha256 of the bytes fetched>` lines per set,
   after two matching downloads. Update the module docstring. Run it.
-- [ ] **Step 3: Failing test** `snes_sst_65816` (in `test_snes_sst.c`): for every line, set the flat machine's
+- [x] **Step 3: Failing test** `snes_sst_65816` (in `test_snes_sst.c`): for every line, set the flat machine's
   registers and memory, step **until the instruction is done** (`MVN` / `MVP`: until PC moves off it, at most 70,000
   steps), and compare the registers, every listed memory byte and the total cycle count. The order of accesses inside
   an instruction is not compared (spec §10.1). Print the first 20 failures with their names. The test skips (passes
   with a printed note) when the file is missing. It must not take more than 60 s under the sanitizer; if it does, run
   every fourth line in the Debug build and all of them in `build/release` (a CTest `snes_sst_65816_full` labelled
   `slow`).
-- [ ] **Step 4:** fail; implement; `bash tools/dev.sh unit snes_` → every test passes, `snes_sst_65816` 100 %. Every
+- [x] **Step 4:** fail; implement; `bash tools/dev.sh unit snes_` → every test passes, `snes_sst_65816` 100 %. Every
   failing case is a CPU bug (superpowers:systematic-debugging). The source's notes may name cases where its model
   differs from the SNES; those cases may be listed in the test's skip list with the note quoted.
-- [ ] **Step 5:** Commit `snes: the 65816 — control flow, interrupts and block moves; the single-step tests pass`.
+- [x] **Step 5:** Commit `snes: the 65816 — control flow, interrupts and block moves; the single-step tests pass`.
 
 ### Task 4: The SPC700
 
@@ -426,13 +429,13 @@ behaviour), `DAA` / `DAS`, the bit ops (`SET1` `CLR1` `TSET1` `TCLR1` `AND1` `OR
 `CBNE` / `DBNZ` / `BBS` / `BBC`, `CALL` `PCALL` `TCALL` `BRK` `RET` `RETI`, the P flag (direct page at $0100), `SLEEP`
 and `STOP` (stay stopped until reset, as Task 13 tests), and each opcode's cycles (the step returns them).
 
-- [ ] **Step 1: Failing tests:** `snes_spc_mov_forms`, `snes_spc_alu_flags`, `snes_spc_word_ops`, `snes_spc_mul_div`
+- [x] **Step 1: Failing tests:** `snes_spc_mov_forms`, `snes_spc_alu_flags`, `snes_spc_word_ops`, `snes_spc_mul_div`
   (the DIV results for Y ≥ X as the documents give them, against a table worked out from their formula),
   `snes_spc_daa_das`, `snes_spc_bits`, `snes_spc_branches`, `snes_spc_calls`, `snes_spc_p_flag`, `snes_spc_cycles`
   (every opcode, taken and not), `snes_sst_spc700` (every converted line: registers, memory and cycle count; skips
   when the file is missing).
-- [ ] **Step 2–4:** fail; implement; pass, `snes_sst_spc700` at 100 %.
-- [ ] **Step 5:** Commit `snes: the SPC700 interpreter; the single-step tests pass`.
+- [x] **Step 2–4:** fail; implement; pass, `snes_sst_spc700` at 100 %.
+- [x] **Step 5:** Commit `snes: the SPC700 interpreter; the single-step tests pass`.
 
 ### Task 5: The memory map and access speeds
 
@@ -455,14 +458,14 @@ cartridge's ROM or RAM drives the bus. WRAM is 128 KiB at `$7E–$7F`, its first
 (spec §5.2): a read nothing drives returns the last byte the CPU's bus carried (`s->mdr`), and so do the unused bits
 of the registers that have them. The `$21xx` / `$42xx` / `$43xx` registers land in stubs until Tasks 6, 7 and 9.
 
-- [ ] **Step 1: Failing tests:** `snes_map_every_bank` (Review Focus 2: each layout with RAM 0 / 2 KiB / 128 KiB,
+- [x] **Step 1: Failing tests:** `snes_map_every_bank` (Review Focus 2: each layout with RAM 0 / 2 KiB / 128 KiB,
   every bank at the offsets listed; the bank-number bytes of `snestu_rom` read where the layout puts them; no sanitizer
   report), `snes_wram_mirrors_port` (`$2180` with the address auto-incrementing and wrapping at 128 KiB),
   `snes_access_speeds` (one instruction of each region against `snes_debug_clock`, with and without `MEMSEL`),
   `snes_open_bus` (a read of an unmapped `$5000` after `LDA $1234` returns the last byte fetched), `snes_reset_state`
   (emulation mode, I set, D clear, PC from $FFFC, S = $01FF).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `snes: the memory map of the four layouts and the access speeds`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `snes: the memory map of the four layouts and the access speeds`.
 
 ### Task 6: Timing — lines and frames, interrupts, joypads, multiply and divide
 
@@ -489,19 +492,19 @@ the read, entered at the next boundary if `NMITIMEN` bit 7; **HVBJOY** bits for 
 the counters on a 1 → 0 edge); `MEMSEL`. **`WAI`** jumps `s->clock` to the next event when no interrupt is pending,
 and **`STP`** to the frame's end.
 
-- [ ] **Step 1: Failing timing tests:** `snes_frame_clocks` (NTSC 357,368 then 357,364 clocks a frame, the short line
+- [x] **Step 1: Failing timing tests:** `snes_frame_clocks` (NTSC 357,368 then 357,364 clocks a frame, the short line
   at V = 240 every other frame; PAL 425,568; ± one instruction), `snes_hcounter` (H / V read through the `$2137` latch
   at known clocks, the 5-clock dots), `snes_refresh_pause`, `snes_nmi_timing` (the `RDNMI` flag at its clock; a read
   one CPU cycle before sees 0, one at it sees 1), `snes_irq_htime_vtime` (each of the three modes, `TIMEUP` clearing),
   `snes_irq_level_held` (an unacknowledged IRQ re-enters after `RTI` when I clears), `snes_frame_always_ends`
   (Review Focus 4: `STP`; `WAI` with everything off; an NMI handler that never reads `$4210`; forced blank 600 frames →
   each `snes_run_frame` returns once, at VBlank, with the frame's clocks ± one instruction).
-- [ ] **Step 2: Failing I/O tests:** `snes_auto_joypad` (keys set before `snes_run_frame` are in `$4218` after the
+- [x] **Step 2: Failing I/O tests:** `snes_auto_joypad` (keys set before `snes_run_frame` are in `$4218` after the
   frame's NMI; HVBJOY bit 0 busy for its time; X and Y in the right bits), `snes_manual_joypad` (16 reads, then 1s;
   port 2 empty), `snes_mul_div` (results and the intermediate reads after 1…8 and 1…16 cycles as the muldiv test ROMs'
   notes state; division by 0 → $FFFF quotient, dividend remainder), `snes_wrio_latch`.
-- [ ] **Step 3–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `snes: lines, frames, interrupts, joypads, multiply and divide`.
+- [x] **Step 3–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `snes: lines, frames, interrupts, joypads, multiply and divide`.
 
 ### Task 7: The picture chip — registers and memory ports
 
@@ -523,13 +526,13 @@ multiplier, M7A × high byte of M7B), `SLHV` and the `$213C` / `$213D` counter r
 read flip-flops). Writes to VRAM, OAM and CGRAM go through outside forced blank and VBlank too (decided here: games
 rely on HBlank writes; the exact refusal during active display is not modelled).
 
-- [ ] **Step 1: Failing tests:** `snes_ppu_vram_ports` (each step and remap mode, low / high increment, the prefetch
+- [x] **Step 1: Failing tests:** `snes_ppu_vram_ports` (each step and remap mode, low / high increment, the prefetch
   buffer), `snes_ppu_oam_ports` (the low-table latch, high table, the reload at VBlank), `snes_ppu_cgram_ports`,
   `snes_ppu_scroll_latch`, `snes_ppu_mode7_latch_multiplier`, `snes_ppu_counters_latch` (`SLHV`, `$4201` bit 7, the
   flip-flops, `STAT78`'s latch flag), `snes_ppu_stat78_pal` (bit 4 set only on a PAL machine), `snes_ppu_port_wraps`
   (Review Focus 2: VRAM address $7FFF in each remap mode, OAM index 543 → 0, CGRAM 511 → 0; no sanitizer report).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `snes: the picture chip's registers and memory ports`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `snes: the picture chip's registers and memory ports`.
 
 ### Task 8: The machine layer, the test runner and the CPU test ROMs
 
@@ -554,7 +557,7 @@ options with an SNES ROM are a usage error. `tests/snes_tests.json`: `{"tests": 
 "screentext"|"hash", "expect", "text_base", "hash", "audio", "frames", "keys", "tv", "slow"}]}` → CTest `snes_<name>`,
 skip code 77 when the ROM is missing; `"slow": true` → label `slow`, `TIMEOUT 3600`.
 
-- [ ] **Step 1: Failing unit tests** (`test_machine.c`): `machine_detect_snes` (Review Focus 1: `.sfc` / `.smc` in any
+- [x] **Step 1: Failing unit tests** (`test_machine.c`): `machine_detect_snes` (Review Focus 1: `.sfc` / `.smc` in any
   case; a nameless file with a valid LoROM or HiROM header → SNES; with the checksum pair broken → NONE; an `NES\x1A`
   file named `x.sfc` → NES; a real-shaped Game Boy file named `x.smc` → Game Boy; a `.sfc` that passes the Game Boy
   size + checksum test without the logo → SNES; a `.gba` file with a valid SNES-looking header → GBA as before),
@@ -563,10 +566,10 @@ skip code 77 when the ROM is missing; `"slow": true` → label `slow`, `TIMEOUT 
   `machine_snes_keys` (X and Y reach the SNES; a GBA machine given bits 14–15 behaves as without them),
   `machine_state_kind_mismatch` gains an SNES state into a Master System machine; `key_script_xy_and_sensors` (the
   names `X` / `Y`, and `CW` / `TILT_LEFT` still work at their new bits).
-- [ ] **Step 2–3:** fail; implement (`struct machine` gets a fifth pointer).
-- [ ] **Step 4: Port the tools.** `bash tools/dev.sh test` → every existing CTest test passes unchanged;
+- [x] **Step 2–3:** fail; implement (`struct machine` gets a fifth pointer).
+- [x] **Step 4: Port the tools.** `bash tools/dev.sh test` → every existing CTest test passes unchanged;
   `bash tools/dev.sh bench --check` → ok; `bash tools/dev.sh apk` → the app still builds.
-- [ ] **Step 5: Fetch.** `fetch_snes()` in `fetch_test_roms.py` (into `tests/roms/snes/`): gilyon's zip (its three `.sfc`
+- [x] **Step 5: Fetch.** `fetch_snes()` in `fetch_test_roms.py` (into `tests/roms/snes/`): gilyon's zip (its three `.sfc`
   and three `tests*.txt`); undisbeliever's zip (its 29 `.sfc`); the 240p zips (`240pSuite.sfc`, `240pSuite-PAL.sfc`);
   **PeterLemon** at the pinned commit, each `.sfc` with its `.png`, into folders by their path:
   `CPUTest/CPU/{ADC,AND,ASL,BIT,BRA,CMP,DEC,EOR,INC,JMP,LDR,LSR,MOV,MSC,ORA,PHL,PSR,RET,ROL,ROR,SBC,STR,TRN}/CPU*.sfc`,
@@ -587,7 +590,7 @@ skip code 77 when the ROM is missing; `"slow": true` → label `slow`, `TIMEOUT 
   `Motive-test-ROMs/{SplitScreen,HblankEmuTest}.sfc`, `93143-hblank-dma-vram/{hvdma.sfc,hvdma_max.sfc,expected-output.jpg}`.
   PeterLemon and higan files are pinned as sets (sorted `<path> <sha256>` lines). Several `.smc` files carry copier
   headers: that is part of what they test. Run it.
-- [ ] **Step 6: The CPU test ROMs** in `snes_tests.json` and run (release build, `ctest --test-dir build/release -R snes_`):
+- [x] **Step 6: The CPU test ROMs** in `snes_tests.json` and run (release build, `ctest --test-dir build/release -R snes_`):
   gilyon's `cputest-basic.sfc` and `cputest-full.sfc` (`screentext` "Success"; their "Press A for next tests"
   pages need a `keys` script, worked out from the screens), PeterLemon's 23 `CPU*.sfc` (`screentext` with the right
   `text_base`, or `hash` after comparing the screenshot with its `.png` by `tools/png_compare.py`), blargg's four
@@ -596,7 +599,7 @@ skip code 77 when the ROM is missing; `"slow": true` → label `slow`, `TIMEOUT 
   failing group is a CPU or timing bug: fix it test-first. These ROMs need the PPU's drawing of mode 0 / 1 text,
   which Task 10 brings. Until then, `screentext` reads VRAM directly. A `hash` entry whose picture is not drawn yet is
   added in Task 10 and noted in PROGRESS.md. Record each result in PROGRESS.md.
-- [ ] **Step 7:** Commit `machine: the SNES joins the machine layer; the CPU test ROMs pass`.
+- [x] **Step 7:** Commit `machine: the SNES joins the machine layer; the CPU test ROMs pass`.
 
 ### Task 9: DMA and HDMA
 
@@ -617,19 +620,19 @@ flags, **an HDMA cutting into a running DMA** (the DMA pauses and resumes) and a
 and the DMA channel stops, as the wiki says). **The HDMA point** is decided here: clock 1,104 of lines 0–224 (or 0–239);
 undisbeliever's and byuu's HDMA tests may move it within ±16 clocks.
 
-- [ ] **Step 1: Failing tests:** `snes_dma_modes` (each mode to `$2118/9`, `$2122`, `$2104`, WRAM through `$2180`, and
+- [x] **Step 1: Failing tests:** `snes_dma_modes` (each mode to `$2118/9`, `$2122`, `$2104`, WRAM through `$2180`, and
   B → A), `snes_dma_timing` (`snes_debug_clock` before / after = overhead + bytes × 8 + alignment), `snes_dma_wraps`
   (Review Focus 2: A-bus at $FFFF wraps to $0000 of the same bank; count 0), `snes_dma_longer_than_frame` (Review
   Focus 4: eight channels × 65,536 bytes; `snes_run_frame` returns at each frame end and the DMA finishes in the
   frame its clocks reach, the CPU's next instruction after it), `snes_hdma_direct` (a table writing `BG1HOFS` per line:
   each line's value read back by the test at that line's HDMA point), `snes_hdma_indirect`, `snes_hdma_repeat`,
   `snes_hdma_table_wraps` (Review Focus 2), `snes_hdma_init_each_frame`, `snes_hdma_cuts_dma`, `snes_hdma_enable_midframe`.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests:** Sour's `dma_irq_test` (its README's expected table; hash once it reads exactly so),
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests:** Sour's `dma_irq_test` (its README's expected table; hash once it reads exactly so),
   `timing_test`, byuu's `test_dma` / `test_hdma` / `test_dmavalid` / `test_hdmasync` / `test_hdmatiming` (by their
   on-screen verdicts). Time-boxed: stop after two debugging rounds bring nothing. Record each in PROGRESS.md; lock the
   right ones as `hash` once the picture is drawn (Task 10).
-- [ ] **Step 6:** Commit `snes: DMA and HDMA`.
+- [x] **Step 6:** Commit `snes: DMA and HDMA`.
 
 ### Task 10: The picture — backgrounds, line by line
 
@@ -649,17 +652,17 @@ frame or the register write), **direct colour** (8 bpp with `CGWSEL` bit 0), mod
 rows are decoded whole, 8 pixels at a time, into line buffers of colour index + priority per layer. A layer that is
 neither on the main nor the sub screen is skipped.
 
-- [ ] **Step 1: Failing drawing tests** (pixel-exact scenes built in VRAM / CGRAM through the ports): each mode's layers
+- [x] **Step 1: Failing drawing tests** (pixel-exact scenes built in VRAM / CGRAM through the ports): each mode's layers
   and depths, `snes_ppu_bg_priorities` (each mode's order with tile priorities, mode 1's BG3 bit), `snes_ppu_bg_scroll`
   (H / V scroll, 64-wide maps, wrap at 1,024), `snes_ppu_bg_16x16`, `snes_ppu_offset_per_tile` (modes 2, 4, 6),
   `snes_ppu_mosaic`, `snes_ppu_direct_colour`, `snes_ppu_line_split` (a scroll write between `snes_debug_step`s in the
   middle of line 100 shows from line 101; an HDMA-written scroll shows on its own line), `snes_ppu_layers_off_skipped`
   (with every layer off the line costs no tile decoding: a counter in the debug build).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Run the text-based ROMs of Task 8 that waited for drawing, and lock their hashes. Then run
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Run the text-based ROMs of Task 8 that waited for drawing, and lock their hashes. Then run
   PeterLemon's `HelloWorld` and the `BGMAP` set and compare each screenshot with its `.png`
   (`python tools/png_compare.py`). A difference is either fixed or recorded with its reason.
-- [ ] **Step 6:** Commit `snes: the backgrounds of modes 0-6, line by line`.
+- [x] **Step 6:** Commit `snes: the backgrounds of modes 0-6, line by line`.
 
 ### Task 11: The picture — sprites, windows, colour math and the 256-wide output
 
@@ -677,14 +680,14 @@ average each pair of half-pixels (sub screen on the left, main on the right) per
 (decided here). **Interlace** shows its own field at 224 lines: in modes 5 / 6 with interlace, line y shows BG row
 2y + field. **The 239-line mode** shows lines 8–231 of 1–239 (decided here: 7 dropped above, 8 below).
 
-- [ ] **Step 1: Failing tests:** `snes_obj_sizes`, `snes_obj_x_wrap_and_9th_bit`, `snes_obj_priorities`,
+- [x] **Step 1: Failing tests:** `snes_obj_sizes`, `snes_obj_x_wrap_and_9th_bit`, `snes_obj_priorities`,
   `snes_obj_range_time_over` (33 sprites → the 33rd dropped and range-over set; 35 tiles → time-over), `snes_obj_rotation`,
   `snes_window_logic` (each of OR / AND / XOR / XNOR, inverts, both screens), `snes_colour_math` (add, subtract, half,
   fixed colour, the backdrop, sprite palettes 0–3 excluded, clipping regions), `snes_brightness`, `snes_forced_blank`,
   `snes_hires_blend` (mode 5 text and pseudo hi-res: each output pixel = the floor average of its two halves),
   `snes_interlace_field`, `snes_overscan_239_middle`.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5:** Commit `snes: sprites, windows, colour math, brightness and the 256-wide picture`.
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5:** Commit `snes: sprites, windows, colour math, brightness and the 256-wide picture`.
 
 ### Task 12: Mode 7; the picture test ROMs
 
@@ -695,12 +698,12 @@ the per-line start values (computed once a line from the registers as they stand
 (`M7SEL` bits 0–1), the wrap modes (repeat, transparent outside, tile 0 outside), **EXTBG** (BG2 from the colour's
 bit 7 as priority), direct colour in mode 7, and mosaic.
 
-- [ ] **Step 1: Failing tests:** `snes_mode7_identity` (scale 1 → the tile map as drawn), `snes_mode7_rotation` (90°
+- [x] **Step 1: Failing tests:** `snes_mode7_identity` (scale 1 → the tile map as drawn), `snes_mode7_rotation` (90°
   turns pixel-exact), `snes_mode7_wrap_modes`, `snes_mode7_extbg`, `snes_mode7_extremes` (Review Focus 2: matrix
   values ±32,767 and offsets ±4,095 for every wrap mode; no sanitizer report), `snes_mode7_hdma_per_line` (an HDMA
   table changing M7A each line shows per line).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests (time-boxed:** stop after two debugging rounds bring nothing; record each result in PROGRESS.md).
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests (time-boxed:** stop after two debugging rounds bring nothing; record each result in PROGRESS.md).
   PeterLemon's PPU set (HDMA, Mode7, Mosaic, Rings, Window, GreenSpace, Interlace, PlotLine / PlotPixel, LZ77,
   BANK, ControllerLatency): run each, compare with its `.png`, fix what is fixable, lock each as `hash`.
   undisbeliever's 29 ROMs: read each one's purpose in its source (the repository's `src/`), judge the screenshot, and
@@ -710,7 +713,7 @@ bit 7 as priority), direct colour in mode 7, and mosaic.
   `keys` scripts: by eye, then `hash`. Motive's `SplitScreen` / `HblankEmuTest` and 93143's `hvdma` (compared with
   its `expected-output.jpg` by eye): recorded, locked only if right. Record a table in PROGRESS.md of each screen:
   right or wrong, and why.
-- [ ] **Step 6:** Commit `snes: mode 7; the picture test ROMs`.
+- [x] **Step 6:** Commit `snes: mode 7; the picture test ROMs`.
 
 ### Task 13: The sound processor — SMP, timers, ports, our start-up program
 
@@ -733,7 +736,7 @@ the block-transfer handshake with the echoed counter, a non-zero port-1 value me
 "jump to the address in ports 2 / 3", and the reset vector `$FFFE` = `$FFC0`. If 64 bytes cannot do all of that, the
 routine is answered in C at `$FFC0` (spec §5.5, Claude's call), and PROGRESS.md says so.
 
-- [ ] **Step 1: Failing tests:** `snes_apu_ports` (each side sees the other's writes after the catch-up),
+- [x] **Step 1: Failing tests:** `snes_apu_ports` (each side sees the other's writes after the catch-up),
   `snes_apu_clock_ratio` (after 10 s of master clocks, exactly ⌊M × 1,024,000 / master⌋ SMP cycles have run ± one
   instruction, NTSC and PAL), `snes_apu_timers` (each rate, target 0, the counters' 4-bit wrap and read-clear),
   `snes_apu_control` (port clears, the IPL switch), `snes_ipl_handshake` (the CPU side through `snes_debug_write` /
@@ -741,11 +744,11 @@ routine is answered in C at `$FFC0` (spec §5.5, Claude's call), and PROGRESS.md
   `snes_ipl_rerun` (a program jumping back to `$FFC0` gets a second upload), `snes_ipl_own_bytes` (exactly 64 bytes,
   and our SHA-256 differs from nothing: a comment says it was written anew), `snes_smp_stop_frame_returns` (Review
   Focus 4: `STOP` → frames still return, sound silent).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests:** gilyon's `spctest.sfc` (`screentext` "Success"), PeterLemon's seven `SPC700*.sfc`, and
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests:** gilyon's `spctest.sfc` (`screentext` "Success"), PeterLemon's seven `SPC700*.sfc`, and
   blargg's `spc_smp`, `spc_timer`, `spc_mem_access_times` (read each screen's verdict; lock as `hash` once right;
   time-boxed, recorded). These are the proof that our start-up program uploads real programs.
-- [ ] **Step 6:** Commit `snes: the sound processor, its timers and ports, and our own start-up program`.
+- [x] **Step 6:** Commit `snes: the sound processor, its timers and ports, and our own start-up program`.
 
 ### Task 14: The S-DSP and the sound path
 
@@ -776,7 +779,7 @@ cubic Hermite (Catmull-Rom) interpolation** whose 128 phase weight sets are comp
 so the PC and the phone give the same bits. The output is clamped to int16 and kept in a 2-frame buffer
 (`snes_audio_read`; older samples dropped, as in the other cores). The buffer is part of a state.
 
-- [ ] **Step 1: Failing tests:** `snes_dsp_brr_filters` (each filter and range against values worked out from the
+- [x] **Step 1: Failing tests:** `snes_dsp_brr_filters` (each filter and range against values worked out from the
   documented formula, with the clamp and the 15-bit wrap), `snes_dsp_brr_loop_end` (`ENDX`, the loop address from the
   directory), `snes_dsp_pitch` (a voice at pitch $1000 plays its samples 1:1: 32,000 samples a second), `snes_dsp_gauss`
   (the generated table's four weights for phases 0, 128 and 255 against fullsnes's listed values; interpolation of a
@@ -790,11 +793,11 @@ so the PC and the phone give the same bits. The output is clamped to int16 and k
   1.5 dB; nothing above −50 dB at any other frequency in a 4,096-point DFT: "no tone audibly dulled or doubled"),
   `snes_resample_integer_only` (the weights are equal to a stored table of 128 × 4 numbers: the same on every machine),
   `snes_audio_silence_zero`.
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: ROM tests:** blargg's `spc_dsp6` (each listed test's verdict on screen; time-boxed; recorded),
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: ROM tests:** blargg's `spc_dsp6` (each listed test's verdict on screen; time-boxed; recorded),
   PeterLemon's five `SPC700/*` sound demos (`--wav`, then `python tools/wav_probe.py`: pitch, no silence or clipping;
   `audio` hash locked), the 240p suite's sound screens (its sound test by `--wav`). Record.
-- [ ] **Step 6:** Commit `snes: the S-DSP and the sound path at 32,768 Hz`.
+- [x] **Step 6:** Commit `snes: the S-DSP and the sound path at 32,768 Hz`.
 
 ### Task 15: The save file, save states and rewind; the European TV system end to end; our own test ROMs
 
@@ -817,7 +820,7 @@ when it has them**: `SRAM` (sized from the cartridge), `DSP1` (Task 16), and in 
 therefore never changes a plain game's states. Every value that picks a place in memory, indexes a table or keeps a
 loop going is checked (`values_ok`), as in the Sega core.
 
-- [ ] **Step 1: Failing tests:** `snes_save_rules` (no battery → 0; battery 2 KiB / 8 KiB / 32 KiB / 128 KiB → that
+- [x] **Step 1: Failing tests:** `snes_save_rules` (no battery → 0; battery 2 KiB / 8 KiB / 32 KiB / 128 KiB → that
   size; `snes_save_read` of 0, 1, 2 KiB − 1, an odd length and 256 KiB + 1 bytes → what fits, the rest $FF; dirty once
   per write burst), `snes_save_survives_reset` (`snes_reset` keeps it; another ROM clears it), `snes_state_round_trip`
   (save → load into a new machine → save: identical bytes; then 30 frames: identical frame and audio hashes, LoROM and
@@ -827,8 +830,8 @@ loop going is checked (`values_ok`), as in the Sega core.
   (Review Focus 3's list set to their largest → refused or masked, then 10 frames clean under the sanitizer),
   `snes_rewind_steps_back` (as `test_sms_state.c`), `snes_pal_end_to_end` (a PAL machine: 312 lines, 425,568 clocks,
   `STAT78` bit 4, `snes_fps` 50.0070, 60 frames of sound = 32,768 / 50.0070 × 60 ± 2 samples).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: Our own ROMs.** `tools/build_snes_test_roms.py`: 65816 machine code with labels (a small `Code` class
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: Our own ROMs.** `tools/build_snes_test_roms.py`: 65816 machine code with labels (a small `Code` class
   as `build_sms_test_roms.py` has: `op`, `abs16`, `long24`, `rel8`, `rel16`; no assembler), SPC700 bytes for the sound
   program the same way, the header written by one function (map byte, chip byte, sizes, country 01, checksum pair).
   - `snes_demo.sfc` — 64 KiB LoROM SlowROM, chip $02, RAM byte 1 (2 KiB, battery): mode 1, a still BG1 bar on the top
@@ -847,7 +850,7 @@ loop going is checked (`values_ok`), as in the Sega core.
   and pitch value; the noise ticks; the echo tail). Lock them in `expected_frames.json` (picture and audio) and in the
   two CTests above. `bash tools/dev.sh test` → the new `frame_` / `state_` / `rewind_own_snes_*` pass, and every old
   one is unchanged.
-- [ ] **Step 6:** Commit `snes: save states, rewind and the save file; our own test ROMs`.
+- [x] **Step 6:** Commit `snes: save states, rewind and the save file; our own test ROMs`.
 
 ### Task 16: DSP-1
 
@@ -879,7 +882,7 @@ seed and the square-root seed the commands need) come from `tools/gen_snes_dsp1_
 in Python with stated rounding. The output is integers only, so the PC and the phone agree. Nothing is copied from the
 chip.
 
-- [ ] **Step 1: Failing tests** (expected values from the write-ups' worked examples and from the mathematics; the
+- [x] **Step 1: Failing tests** (expected values from the write-ups' worked examples and from the mathematics; the
   tolerance is stated in each test, decided here: ±1 LSB for multiply / triangle / rotate, ±2 for inverse, distance and
   the projection outputs; being equal to the chip in every last bit is not claimed): `snes_dsp1_multiply` (00h / 20h,
   rounding as documented), `snes_dsp1_inverse` (mantissa / exponent pairs incl. 0 and ±1), `snes_dsp1_triangle`,
@@ -889,14 +892,14 @@ chip.
   (bytes in, RQM, the $80 after the last output, an unknown command answered as the write-ups say), `snes_dsp1_ports_by_board`
   (each of the three mappings; nothing at the others), `snes_dsp1_state` (a state saved in the middle of a raster
   continuation resumes exactly), `snes_dsp1_tables` (CTest).
-- [ ] **Step 2–4:** fail; implement; pass.
-- [ ] **Step 5: Our own DSP-1 ROM** `snes_dsp1.sfc` (32 KiB LoROM, chip $03): calls multiply, inverse and triangle and
+- [x] **Step 2–4:** fail; implement; pass.
+- [x] **Step 5: Our own DSP-1 ROM** `snes_dsp1.sfc` (32 KiB LoROM, chip $03): calls multiply, inverse and triangle and
   shows the results as hex tiles beside the expected ones (green when they agree within the tolerance), and draws a mode
   7 floor whose matrix comes from command 0Ah each line through an HDMA table rebuilt every frame while the camera turns.
   Look at it: a steady, smoothly turning floor, the table green. Lock it (`own_snes_dsp1`). **The user's DSP-1 game**
   (if it has come) is checked in Task 18. If the picture cannot be made right, stop and ask the user (spec §5.7: GPL
   reference code credited, or DSP-1 refused in 1.7.0).
-- [ ] **Step 6:** Commit `snes: DSP-1 from its documentation, with our own tables`.
+- [x] **Step 6:** Commit `snes: DSP-1 from its documentation, with our own tables`.
 
 ### Task 17: Cheats and the RetroAchievements memory view
 
@@ -923,15 +926,15 @@ Genie, 3 raw: the numbers 21d's `Console.cheatTypes` uses), `snes_ra_peek`. The 
   `0x000000–0x01FFFF` WRAM, `0x020000–0x09FFFF` the cartridge RAM (as far as it goes), `0x0A0000–0x0A07FF` the SA-1's
   I-RAM (21b; nothing in 21a). It stops at the first address not served.
 
-- [ ] **Step 1: Failing tests:** `snes_par_decode`, `snes_par_writes_wram`, `snes_genie_decode` (made-up codes against
+- [x] **Step 1: Failing tests:** `snes_par_decode`, `snes_par_writes_wram`, `snes_genie_decode` (made-up codes against
   values worked out by hand from the rule, no game's), `snes_genie_patches_reads` (through each layout's mirror of the
   address), `snes_raw_codes`, `snes_cheat_check_lines` (bad line numbers, blank lines counted, auto picks per code,
   placeholders refused), `snes_cheats_too_many`, `snes_cheats_not_in_state`, `snes_ra_peek_map` (WRAM at 0; the
   cartridge RAM at 0x020000 only as far as it exists; nothing at 0x0A0000 in 21a), `snes_ra_peek_no_side_effects` (a
   state saved before and after 1,000 peeks over the whole range: identical).
-- [ ] **Step 2–4:** fail; implement; pass. Then add the `own_snes_demo_cheat` CTest: a made-up raw code holds the demo's
+- [x] **Step 2–4:** fail; implement; pass. Then add the `own_snes_demo_cheat` CTest: a made-up raw code holds the demo's
   counter in its RAM through `--cheat tests/own_roms/snes_demo_cheat.txt`, and the hashes are locked.
-- [ ] **Step 5:** Commit `snes: cheats and the RetroAchievements memory view`.
+- [x] **Step 5:** Commit `snes: cheats and the RetroAchievements memory view`.
 
 ### Task 18: The viewer, the bench, the game check; homebrew and the user's games; 21a exit
 
@@ -940,49 +943,49 @@ Genie, 3 raw: the numbers 21d's `Console.cheatTypes` uses), `snes_ra_peek`. The 
 text: `.sfc` / `.smc`); the gitignored `tests/games/games.local.txt` and `tests/bench/scenes.local.txt` for the user's
 games; docs.
 
-- [ ] **Step 1: The viewer** opens SNES games through `machine_*` (window 256 × 224 × 3), with the TV system from
+- [x] **Step 1: The viewer** opens SNES games through `machine_*` (window 256 × 224 × 3), with the TV system from
   `snes_tv_auto` and `--tv` to force it. X is the `D` key and Y the `C` key (decided here: free keys next to Z / X / A / S).
   Claude's own check: `bash tools/dev.sh view tests/own_roms/snes_demo.sfc` shows the picture with sound at 60.0988 Hz;
   `240pSuite-PAL.sfc` runs at 50 Hz (the window's frame counter, or `--wav` length = frames ÷ 50.0070 s); Gothicvania
   and Castle Platformer play.
-- [ ] **Step 2: Homebrew.** Pin in `fetch_test_roms.py`'s `HOMEBREW` (URL, size, SHA-256; downloaded twice) the five
+- [x] **Step 2: Homebrew.** Pin in `fetch_test_roms.py`'s `HOMEBREW` (URL, size, SHA-256; downloaded twice) the five
   games of the table: `gothicvania.sfc`, `Castle.Platformer.v1.04.zip`, `PinkWall.sfc`, `bot-manager.sfc`,
   `SNES_12.sfc`, with a comment naming each licence (MIT, MIT, GPL-3.0, MIT, MIT).
-- [ ] **Step 3: The game check** accepts `.sfc` / `.smc` (and a zip holding one). SNES games keep their own file name in
+- [x] **Step 3: The game check** accepts `.sfc` / `.smc` (and a zip holding one). SNES games keep their own file name in
   the run (add them to `OWN_NAME_ENDINGS`: the header decides first, the name when the header is invalid). The
   buttons `X` and `Y` are accepted for SNES games and refused for the others; L and R are allowed for SNES games.
   Contact sheets keep 256 × 224. Tool tests first (`python tools/test_game_check.py`). Then list the homebrew in
   `tests/games/games.txt` (`snes_gothicvania`, `snes_castle`, `snes_pinkwall`, `snes_bot_manager`,
   `snes_example12`) with the standard button script (`200-5400/40:A,900-5400/700:START,…`, Y and X taps added), and
   `snes_bot_manager_save`, which starts from the save file its first run wrote.
-- [ ] **Step 4: The user's games** (spec §2, §10.1): `ls "$GBA_GAMES"` (default `~/Downloads`) for `.sfc` / `.smc` /
+- [x] **Step 4: The user's games** (spec §2, §10.1): `ls "$GBA_GAMES"` (default `~/Downloads`) for `.sfc` / `.smc` /
   zips. For each plain, DSP-1 and European game there: an entry in the gitignored `tests/games/games.local.txt` (names
   "game H", "game I", … in PROGRESS.md; the real names only in that file), a button script that gets past its title
   screen into play, one battery game through a save and a reload, a scene in the gitignored `scenes.local.txt`.
   Contact sheets and sound checked by eye and `wav_probe.py`; fixed test-first where wrong; locked. **A missing game
   blocks nothing** (spec §2): PROGRESS.md names each cartridge type that no real game has proven yet, for the user's
   decision before the release.
-- [ ] **Step 5:** `bash tools/dev.sh games` → look at every new contact sheet (status bars steady, no garbage lines,
+- [x] **Step 5:** `bash tools/dev.sh games` → look at every new contact sheet (status bars steady, no garbage lines,
   sprites where expected, the split screens still) and probe every sound file (no silence or clipping; the length =
   frames ÷ the game's fps). Anything wrong is a core bug: fix it test-first. Then `games --lock` each new game;
   `games --check` → all pass (54 + the new ones).
-- [ ] **Step 6: The bench.** `gbabench` runs SNES scenes through `machine_*` (the TV system from `snes_tv_auto`; ×
+- [x] **Step 6: The bench.** `gbabench` runs SNES scenes through `machine_*` (the TV system from `snes_tv_auto`; ×
   real time from `machine_fps`). Add to `tests/bench/scenes.txt`: `snes_demo` (own), `snes_dsp1` (own; the DSP-1
   scene), `snes_gothicvania`, `snes_castle`, `snes_pinkwall`, `snes_240p_pal` (`snes/240p/240pSuite-PAL.sfc`), with
   their hashes. On a quiet PC: `bash tools/dev.sh bench --runs 3` → record every SNES scene's fps in PROGRESS.md
   **against spec §5.10's table** (plain and DSP-1: floor ≈ 1,080, aim ≈ 1,620 PC fps for 60 Hz games; PAL scenes
   scaled by 50.0070 / 60.0988). This is no gate (21c judges on the phone). Also check: GBA within its 97 % floors and
   the other cores within 97 % of Task 1 Step 7's numbers.
-- [ ] **Step 7: Exit checks:** `bash tools/dev.sh test` (all, the slow ones included), `games --check`,
+- [x] **Step 7: Exit checks:** `bash tools/dev.sh test` (all, the slow ones included), `games --check`,
   `bench --check`, `bash tools/dev.sh apk`, `python tools/public_scan.py --history` clean, and `ponytail-review` of the
   whole branch diff with its findings fixed. Go through §10.1's list point by point and write the result of each in
   PROGRESS.md.
-- [ ] **Step 8: Documents:** PROGRESS.md (21a done; a results table of every test-ROM group: passed / time-boxed and
+- [x] **Step 8: Documents:** PROGRESS.md (21a done; a results table of every test-ROM group: passed / time-boxed and
   why; the speed numbers against §5.10; the cartridge types proven by a real game; Next = write 21b's plan), this
   plan's boxes, the spec's status line and §10.1, `CLAUDE.md`'s key files, the parent spec's §10 row 21,
   `docs/BUILDING.md`'s layout (`core_snes/`), and `third_party/README.md` (the Gaussian formula, from Task 14). README
   is **not** changed yet: the app cannot play these games until 21d.
-- [ ] **Step 9:** Commit `milestone 21a done: the SNES core on the PC for plain and DSP-1 cartridges`. Stay on branch
+- [x] **Step 9:** Commit `milestone 21a done: the SNES core on the PC for plain and DSP-1 cartridges`. Stay on branch
   `milestone-21`: 21b continues there.
 
 ## Self-review notes

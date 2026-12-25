@@ -163,7 +163,9 @@ fun AppTheme(dark: Boolean = isSystemInDarkTheme(), accentSeed: Int = AccentColo
         }
     }
     val bright = remember(accentSeed) { Color(AccentColors.dark(accentSeed).color) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalPak provides pak, LocalBrightAccent provides bright) {
+    // The words' colour too: on a see-through bar (no colour of the scheme) they would stay black, also in dark mode.
+    androidx.compose.runtime.CompositionLocalProvider(LocalPak provides pak, LocalBrightAccent provides bright,
+        androidx.compose.material3.LocalContentColor provides colors.onSurface) {
         MaterialTheme(colorScheme = colors, typography = AppTypography, shapes = AppShapes, content = content)
     }
 }
